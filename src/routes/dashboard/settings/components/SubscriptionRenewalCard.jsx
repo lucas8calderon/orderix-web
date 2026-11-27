@@ -97,20 +97,30 @@ export function SubscriptionRenewalCard() {
         </Typography>
         {summary ? (
           <Box sx={{ mt: 2, display: 'grid', gap: 0.5 }}>
-            <Typography variant="body2">Faixa: {planLabel(summary.plan)}</Typography>
+            <Typography variant="body2">Plano: {summary.planName || planLabel(summary.plan)}</Typography>
+            <Typography variant="body2">Faixa: {summary.revenueBand || planLabel(summary.plan)}</Typography>
             {summary.price != null ? <Typography variant="body2">Mensalidade: {formatPrice(summary.price)}</Typography> : null}
+            {summary.monthRevenue != null ? (
+              <Typography variant="body2">Faturamento do mês: {formatPrice(summary.monthRevenue)}</Typography>
+            ) : null}
+            {summary.utilizationPercent != null ? (
+              <Typography variant="body2">Uso da faixa: {summary.utilizationPercent}%</Typography>
+            ) : null}
             <Typography variant="body2">Situação: {STATUS_LABEL[summary.status] || summary.status}</Typography>
             <Typography variant="body2">
-              {done ? 'Acesso até' : 'Próxima cobrança'}: {formatDay(summary.expiresAt)}
+              {done ? 'Acesso até' : 'Próximo vencimento'}: {formatDay(summary.expiresAt)}
             </Typography>
             {METHOD_LABEL[summary.billingType] ? (
-              <Typography variant="body2">Meio: {METHOD_LABEL[summary.billingType]}</Typography>
+              <Typography variant="body2">Forma de pagamento: {METHOD_LABEL[summary.billingType]}</Typography>
             ) : null}
           </Box>
         ) : null}
+        {summary?.bandMessage ? (
+          <Alert severity="info" sx={{ mt: 2 }}>{summary.bandMessage}</Alert>
+        ) : null}
         {summary?.access === 'GRACE' ? (
           <Alert severity="warning" sx={{ mt: 2 }}>
-            A mensalidade venceu. A loja segue operando por até 7 dias, com aviso.
+            A mensalidade venceu. A loja segue operando por até 8 dias, com aviso.
           </Alert>
         ) : null}
         {summary?.access === 'LIMITED' ? (

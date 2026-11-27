@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { formatPrice } from '../../config/pricingTiers';
+import { loadCommercialPlans } from '../../services/commercialPlans';
 import {
   PARTNER_COMMISSION_RATES,
   PARTNER_DEFAULT_PERIOD,
@@ -19,6 +20,7 @@ import {
   PARTNER_MAX_STORES,
   PARTNER_MIN_STORES,
   PARTNER_PERIODS,
+  commissionReferenceRows,
   getPartnerPlans,
   getPartnerReferencePlan,
   simulatePartnerEarnings,
@@ -91,7 +93,18 @@ function Choice({ name, value, checked, onChange, children }) {
 }
 
 export default function PartnersSimulator() {
-  const plans = useMemo(() => getPartnerPlans(), []);
+  const [catalogTick, setCatalogTick] = useState(0);
+  useEffect(() => {
+    let active = true;
+    loadCommercialPlans().then((plans) => {
+      if (active && plans) setCatalogTick((value) => value + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const plans = useMemo(() => getPartnerPlans(), [catalogTick]);
+  const referenceRows = useMemo(() => commissionReferenceRows(plans), [plans]);
   const reference = useMemo(() => getPartnerReferencePlan(plans), [plans]);
   const [planId, setPlanId] = useState(reference.id);
   const [stores, setStores] = useState(PARTNER_DEFAULT_STORES);
@@ -150,8 +163,36 @@ export default function PartnersSimulator() {
                   </Choice>
                 ))}
               </div>
-              <p id="partner-plan-note">Mensalidades públicas da Weper, conforme a faixa de volume do estabelecimento.</p>
+              <p id="partner-plan-note">Mensalidades públicas da Weper. A comissão usa o valor pago pelo estabelecimento, não um preço fixo desta tela.</p>
             </fieldset>
+            <div className="wp-partners-reference">
+              <h3>Referência de comissão</h3>
+              <p>A primeira mensalidade elegível é integral para o parceiro. Nas seguintes, 10%, 15% ou 20% do valor pago.</p>
+              <div className="wp-partners-reference-scroll">
+                <table aria-label="Comissão ilustrativa por plano">
+                  <thead>
+                    <tr>
+                      <th>Plano</th>
+                      <th>Primeira mensalidade</th>
+                      <th>Recorrência 10%</th>
+                      <th>Recorrência 15%</th>
+                      <th>Recorrência 20%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {referenceRows.map((row) => (
+                      <tr key={row.code}>
+                        <td>{row.name}</td>
+                        <td>{formatPrice(row.firstMonthCents / 100)}</td>
+                        {row.recurring.map((item) => (
+                          <td key={item.rate}>{formatPrice(item.cents / 100)}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
 
             <div className="wp-partners-slider-block">
               <div className="wp-partners-slider-head">

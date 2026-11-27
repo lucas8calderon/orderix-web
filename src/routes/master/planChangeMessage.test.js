@@ -11,8 +11,8 @@ test('a mensagem copia plano, valores, data e nome sem dizer que já foi aplicad
   });
 
   expect(text).toContain('Padaria Sol');
-  expect(text).toContain('Plano 1');
-  expect(text).toContain('Plano 5');
+  expect(text).toContain('plano Inicial');
+  expect(text).toContain('plano Avançado');
   expect(text).toContain('39,90');
   expect(text).toContain('149,90');
   expect(text).toContain('10/03/2027');
@@ -33,6 +33,6 @@ test('o histórico mostra a troca do plano 5 para o plano 2', () => {
     status: 'APPLIED',
   });
   expect(line.replaceAll('\u00a0', ' ')).toBe(
-    '10/03/2027 — Plano 5 → Plano 2 — R$ 149,90 → R$ 69,90 — Aplicado.',
+    '10/03/2027 — Avançado → Essencial — R$ 149,90 → R$ 69,90 — Aplicado.',
   );
 });

@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatPrice, getPlanTier, getSignupPlanOptions, TEST_PLAN } from '../../config/pricingTiers';
+import { loadCommercialPlans } from '../../services/commercialPlans';
 import { capturePartnerRef, getStoredPartnerRef, normalizePartnerRef } from '../../services/partnerReferral';
 import { PATHS } from '../../services/accessControl';
 import { trackMetaEvent } from '../../services/metaPixel';
@@ -258,9 +259,20 @@ export default function SignupPage() {
   const testPlanRequested = requestedPlan === TEST_PLAN.code;
   const includeTestPlan = testPlanRequested || isStagingHost();
 
+  const [catalogTick, setCatalogTick] = useState(0);
+  useEffect(() => {
+    let active = true;
+    loadCommercialPlans().then((plans) => {
+      if (active && plans) setCatalogTick((value) => value + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const signupPlans = useMemo(
     () => getSignupPlanOptions({ includeTest: includeTestPlan }),
-    [includeTestPlan],
+    [includeTestPlan, catalogTick],
   );
 
   const initialPlan = useMemo(() => {
@@ -274,7 +286,11 @@ export default function SignupPage() {
   // Cartão vem selecionado (cobrança automática); Pix continua disponível, pago mês a mês.
   const [billingType, setBillingType] = useState('CREDIT_CARD');
   const [form, setForm] = useState(EMPTY);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => (
+    requestedPlan && !getPlanTier(requestedPlan)
+      ? 'Esse plano não está disponível. Escolha outra faixa de faturamento.'
+      : ''
+  ));
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState(() => readStoredSignupResult());
   const [copied, setCopied] = useState(false);
@@ -765,7 +781,10 @@ export default function SignupPage() {
                         </button>
                       </div>
                       <p id="plan-hint" className="ct-hint-text" hidden={!planHintOpen}>
-                        O faturamento mensal determina a faixa de mensalidade da sua assinatura.
+                        O faturamento mensal é a referência para escolher a faixa. Ele não bloqueia pedidos se o movimento crescer.
+                      </p>
+                      <p className="ct-hint-text">
+                        Todos os planos incluem as funcionalidades da Weper. O valor da mensalidade acompanha o porte do seu negócio.
                       </p>
                       <select
                         id="plan"
@@ -792,7 +811,7 @@ export default function SignupPage() {
                     >
                       <div className="ct-plan-summary-top">
                         <div>
-                          <span>{isTestPlan ? 'Plano de teste' : 'Seu plano Weper'}</span>
+                          <span>{isTestPlan ? 'Plano de teste' : (plan?.name || 'Seu plano Weper')}</span>
                           {planSelected ? (
                             <strong>
                               {formatPrice(plan.monthlyPrice)}
@@ -803,7 +822,7 @@ export default function SignupPage() {
                           )}
                         </div>
                         {planSelected ? (
-                          <span className="ct-plan-badge">{isTestPlan ? 'Homologação' : 'Plano completo'}</span>
+                          <span className="ct-plan-badge">{isTestPlan ? 'Homologação' : plan.code}</span>
                         ) : null}
                       </div>
                       {planSelected ? (

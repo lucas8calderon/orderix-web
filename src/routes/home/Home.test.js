@@ -28,19 +28,20 @@ const setup = () => render(<MemoryRouter><Home /></MemoryRouter>);
 test('selected price and contact context follow the central pricing configuration', () => {
   setup();
   const tier = PRICING_TIERS[4];
-  fireEvent.change(screen.getByLabelText('Quanto sua loja processa por mês?'), { target: { value: tier.id } });
+  fireEvent.change(screen.getByLabelText('Qual é o faturamento mensal do seu estabelecimento?'), { target: { value: tier.id } });
   expect(document.querySelector('.wp-price-value')).toHaveTextContent(formatPrice(tier.monthlyPrice).replace(/\s/g, ' '));
   fireEvent.click(screen.getByRole('button', { name: 'Assinar esta faixa' }));
   const dialog = screen.getByRole('dialog', { name: 'Você está a um passo de começar!' });
-  expect(dialog).toHaveTextContent(tier.label);
+  expect(dialog.textContent.replace(/\s/g, ' ')).toContain(tier.label.replace(/\s/g, ' '));
   expect(dialog.textContent.replace(/\s/g, ' ')).toContain(formatPrice(tier.monthlyPrice).replace(/\s/g, ' '));
   expect(within(dialog).getByRole('button', { name: 'Continuar' })).toBeDisabled();
   expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
   expect(dialog).not.toHaveTextContent('Autorizo');
-  const planSelect = within(dialog).getByLabelText('Quanto sua loja fatura por mês?');
+  const planSelect = within(dialog).getByLabelText('Qual é o faturamento mensal do seu estabelecimento?');
   expect(planSelect).toHaveValue(tier.code);
   fireEvent.change(planSelect, { target: { value: PRICING_TIERS[0].code } });
-  expect(dialog).toHaveTextContent('Até R$ 1.000');
+  expect(dialog).toHaveTextContent('Até R$ 2.000');
+  expect(dialog).toHaveTextContent('Inicial');
   expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
   expect(openWhatsApp).not.toHaveBeenCalled();
 });
@@ -119,11 +120,12 @@ test('sales channels tab and footer link to the delivery page', () => {
 
 test('public pricing table shows the amount without the internal plan code', () => {
   setup();
-  fireEvent.click(screen.getByText(/Ver todas as faixas de preço/i));
+  fireEvent.click(screen.getByText(/Ver os sete planos/i));
   const table = screen.getByRole('table', { name: 'Mensalidade por volume processado' });
-  expect(table).toHaveTextContent('Até R$ 1.000');
+  expect(table).toHaveTextContent('Até R$ 2.000');
   expect(table).toHaveTextContent('R$ 39,90');
-  expect(table).toHaveTextContent('Acima de R$ 7.000');
+  expect(table).toHaveTextContent('Acima de R$ 100.000');
+  expect(table).toHaveTextContent('R$ 249,90');
   expect(table).toHaveTextContent('R$ 149,90');
   expect(table).not.toHaveTextContent('Plano I');
   expect(table).not.toHaveTextContent('Plano V');
@@ -175,7 +177,7 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.change(screen.getByLabelText('Quanto sua loja processa por mês?'), { target: { value: 'tier-5' } });
+  fireEvent.change(screen.getByLabelText('Qual é o faturamento mensal do seu estabelecimento?'), { target: { value: 'tier-5' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assinar esta faixa' }));
   const dialog = screen.getByRole('dialog', { name: 'Você está a um passo de começar!' });
   fireEvent.change(within(dialog).getByLabelText('Nome completo'), { target: { value: 'Lucas Calderon' } });

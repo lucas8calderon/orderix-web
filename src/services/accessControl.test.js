@@ -223,11 +223,13 @@ describe('roles auxiliares', () => {
 });
 
 describe('faixas comerciais', () => {
-  it('expõe as cinco faixas internas com o preço do site', () => {
-    expect(Object.keys(PLANS)).toEqual(['PLAN_01', 'PLAN_02', 'PLAN_03', 'PLAN_04', 'PLAN_05']);
-    expect(Object.values(PLANS).map((plan) => plan.price)).toEqual([39.9, 69.9, 89.9, 99.9, 149.9]);
-    expect(formatPlanSummary('PLAN_01')).toBe('Plano 1 · Até R$ 1.000');
-    expect(formatPlanSummary('PLAN_05')).toBe('Plano 5 · Acima de R$ 7.000');
+  it('expõe as sete faixas comerciais com o preço do site', () => {
+    expect(Object.keys(PLANS)).toEqual(['PLAN_01', 'PLAN_02', 'PLAN_03', 'PLAN_04', 'PLAN_05', 'PLAN_06', 'PLAN_07']);
+    expect(Object.values(PLANS).map((plan) => plan.price)).toEqual([39.9, 69.9, 89.9, 99.9, 149.9, 199.9, 249.9]);
+    const summary = (code) => formatPlanSummary(code).replaceAll('\u00a0', ' ');
+    expect(summary('PLAN_01')).toBe('Inicial · Até R$ 2.000');
+    expect(summary('PLAN_05')).toBe('Avançado · De R$ 20.000,01 até R$ 50.000');
+    expect(summary('PLAN_07')).toBe('Enterprise · Acima de R$ 100.000');
     expect(formatPlanSummary('PLAN_TEST')).toBe('Plano teste · Homologação R$ 5,00');
     expect(formatPlanSummary('BASIC')).toBe('BASIC');
   });

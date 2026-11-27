@@ -118,3 +118,10 @@
 @media(prefers-reduced-motion:reduce){
   .wp-partners-fill{transition:none}
 }
+.wp-partners-reference{margin-top:18px}
+.wp-partners-reference h3{margin:0 0 6px;font-size:1rem}
+.wp-partners-reference p{margin:0 0 10px;color:var(--wp-muted,#64748b)}
+.wp-partners-reference-scroll{overflow-x:auto}
+.wp-partners-reference table{width:100%;border-collapse:collapse;font-size:.92rem}
+.wp-partners-reference th,.wp-partners-reference td{text-align:left;padding:8px 10px;border-bottom:1px solid rgba(148,163,184,.35);white-space:nowrap}
+.wp-partners-reference th{font-weight:650}

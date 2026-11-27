@@ -34,7 +34,7 @@ const ACCESS_OPTIONS = [
   { value: 'LIMITED', label: 'Suspensos' },
 ];
 
-const PLAN_OPTIONS = ['', 'PLAN_01', 'PLAN_02', 'PLAN_03', 'PLAN_04', 'PLAN_05', 'PLAN_TEST'];
+const PLAN_OPTIONS = ['', 'PLAN_01', 'PLAN_02', 'PLAN_03', 'PLAN_04', 'PLAN_05', 'PLAN_06', 'PLAN_07', 'PLAN_TEST'];
 
 const STATUS_LABEL = {
   OPEN: 'Em aberto',

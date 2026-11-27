@@ -1,4 +1,4 @@
-import { PRICING_TIERS } from '../config/pricingTiers';
+import { getPricingTiers } from '../config/pricingTiers';
 
 export const ROLES = {
   MASTER: 'MASTER',
@@ -46,27 +46,31 @@ export const SUBSCRIPTION_STATUS_LABELS = {
 };
 
 /**
- * Planos 1 a 5. O código coincide com SubscriptionPlan no backend.
- * Preço e volume vêm das mesmas faixas do site; o cliente vê só o valor.
+ * Oferta comercial PLAN_01 a PLAN_07. O código coincide com SubscriptionPlan.
+ * O preço exibido acompanha pricingTiers, que a tela atualiza com o catálogo público.
  */
-export const PLANS = Object.fromEntries(
-  PRICING_TIERS.map((tier) => [
-    tier.code,
-    {
-      id: tier.code,
-      label: `Plano ${tier.number}`,
-      price: tier.monthlyPrice,
-      volumeLabel: tier.label,
-    },
-  ])
-);
+export function getCommercialPlanMap() {
+  return Object.fromEntries(
+    getPricingTiers().map((tier) => [
+      tier.code,
+      {
+        id: tier.code,
+        label: tier.name,
+        price: tier.monthlyPrice,
+        volumeLabel: tier.label,
+      },
+    ])
+  );
+}
+
+export const PLANS = getCommercialPlanMap();
 
 export const PLAN_LABELS = Object.fromEntries(
   Object.values(PLANS).map((plan) => [plan.id, plan.label])
 );
 
 export function getPlan(planId) {
-  return PLANS[planId] || null;
+  return getCommercialPlanMap()[planId] || null;
 }
 
 /** Nome interno da faixa, com o volume quando for uma faixa atual. */

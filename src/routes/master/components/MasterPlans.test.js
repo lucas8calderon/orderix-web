@@ -1,7 +1,12 @@
 import { render, screen } from '@testing-library/react';
+import axios from 'axios';
 import { MasterPlans } from './MasterPlans';
 
-test('mostra os planos 1 a 5 e agrupa os estabelecimentos do plano 5', () => {
+beforeEach(() => {
+  axios.get.mockResolvedValue({ data: [] });
+});
+
+test('mostra os sete planos comerciais e agrupa os estabelecimentos pelo código', () => {
   render(
     <MasterPlans
       stores={[
@@ -12,15 +17,16 @@ test('mostra os planos 1 a 5 e agrupa os estabelecimentos do plano 5', () => {
     />
   );
 
-  expect(screen.getByText('Plano 1')).toBeInTheDocument();
-  expect(screen.getByText('Plano 2')).toBeInTheDocument();
-  expect(screen.getByText('Plano 3')).toBeInTheDocument();
-  expect(screen.getByText('Plano 4')).toBeInTheDocument();
-  expect(screen.getByText('Plano 5')).toBeInTheDocument();
-  expect(screen.getByText('Até R$ 1.000')).toBeInTheDocument();
-  expect(screen.getByText('Acima de R$ 7.000')).toBeInTheDocument();
+  expect(screen.getByText('Inicial')).toBeInTheDocument();
+  expect(screen.getByText('Essencial')).toBeInTheDocument();
+  expect(screen.getByText('Crescimento')).toBeInTheDocument();
+  expect(screen.getByText('Profissional')).toBeInTheDocument();
+  expect(screen.getByText('Avançado')).toBeInTheDocument();
+  expect(screen.getByText('Premium')).toBeInTheDocument();
+  expect(screen.getByText('Enterprise')).toBeInTheDocument();
+  expect(screen.getByText('Até R$ 2.000')).toBeInTheDocument();
+  expect(screen.getByText('Acima de R$ 100.000')).toBeInTheDocument();
   expect(screen.queryByText('Básico')).not.toBeInTheDocument();
-  expect(screen.queryByText('Profissional')).not.toBeInTheDocument();
-  expect(screen.queryByText('Premium')).not.toBeInTheDocument();
   expect(screen.queryByText('Planos anteriores')).not.toBeInTheDocument();
+  expect(axios.get).toHaveBeenCalledWith('/api/admin/billing/plan-usage');
 });

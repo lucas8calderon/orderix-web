@@ -177,12 +177,29 @@ export const PARTNER_FAQS = [
   },
 ];
 
+export const PARTNER_RECURRING_RATES = [10, 15, 20];
+
 export function getPartnerPlans() {
   return PRICING_TIERS.map((tier) => ({
     id: tier.id,
+    code: tier.code,
+    name: tier.name,
     label: tier.label,
     monthlyPrice: tier.monthlyPrice,
     description: tier.description,
+  }));
+}
+
+/** Primeira mensalidade integral e recorrência ilustrativa. Arredondamento igual ao de commissionPerStoreCents. */
+export function commissionReferenceRows(plans = getPartnerPlans()) {
+  return plans.map((plan) => ({
+    code: plan.code,
+    name: plan.name || plan.label,
+    firstMonthCents: priceToCents(plan.monthlyPrice),
+    recurring: PARTNER_RECURRING_RATES.map((rate) => ({
+      rate,
+      cents: commissionPerStoreCents(plan.monthlyPrice, rate),
+    })),
   }));
 }
 

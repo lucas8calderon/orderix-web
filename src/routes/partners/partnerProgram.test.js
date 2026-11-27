@@ -6,6 +6,7 @@ import {
   PARTNER_SOLUTIONS,
   buildPartnerExamples,
   commissionPerStoreCents,
+  commissionReferenceRows,
   getPartnerPlans,
   getPartnerReferencePlan,
   simulatePartnerEarnings,
@@ -16,9 +17,23 @@ describe('simulador do programa de parceiros', () => {
 
   it('usa as faixas públicas de preço, com referência de R$ 99,90', () => {
     const plans = getPartnerPlans();
-    expect(plans.map((plan) => plan.monthlyPrice)).toEqual([39.9, 69.9, 89.9, 99.9, 149.9]);
+    expect(plans.map((plan) => plan.monthlyPrice)).toEqual([39.9, 69.9, 89.9, 99.9, 149.9, 199.9, 249.9]);
     expect(reference.monthlyPrice).toBe(99.9);
-    expect(reference.label).toMatch(/7\.000/);
+    expect(reference.name).toBe('Profissional');
+    expect(reference.label).toMatch(/20\.000/);
+  });
+
+  it('projeta a primeira mensalidade e a recorrência com arredondamento half up', () => {
+    const rows = commissionReferenceRows();
+    const byName = Object.fromEntries(rows.map((row) => [row.name, row]));
+    expect(byName.Inicial.firstMonthCents).toBe(3990);
+    expect(byName.Inicial.recurring.map((item) => item.cents)).toEqual([399, 599, 798]);
+    expect(byName.Essencial.recurring.map((item) => item.cents)).toEqual([699, 1049, 1398]);
+    expect(byName.Crescimento.recurring.map((item) => item.cents)).toEqual([899, 1349, 1798]);
+    expect(byName.Profissional.recurring.map((item) => item.cents)).toEqual([999, 1499, 1998]);
+    expect(byName.Avançado.recurring.map((item) => item.cents)).toEqual([1499, 2249, 2998]);
+    expect(byName.Premium.recurring.map((item) => item.cents)).toEqual([1999, 2999, 3998]);
+    expect(byName.Enterprise.recurring.map((item) => item.cents)).toEqual([2499, 3749, 4998]);
   });
 
   it('arredonda a comissão por estabelecimento em centavos', () => {

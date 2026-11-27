@@ -1,18 +1,16 @@
-const PLAN_NUMBER = {
-  PLAN_01: '1',
-  PLAN_02: '2',
-  PLAN_03: '3',
-  PLAN_04: '4',
-  PLAN_05: '5',
+const PLAN_NAMES = {
+  PLAN_01: 'Inicial',
+  PLAN_02: 'Essencial',
+  PLAN_03: 'Crescimento',
+  PLAN_04: 'Profissional',
+  PLAN_05: 'Avançado',
+  PLAN_06: 'Premium',
+  PLAN_07: 'Enterprise',
+  PLAN_TEST: 'Homologação',
 };
 
-export function planNumber(code) {
-  return PLAN_NUMBER[code] || '';
-}
-
 export function planLabel(code) {
-  const number = planNumber(code);
-  return number ? `Plano ${number}` : 'Plano';
+  return PLAN_NAMES[code] || 'plano';
 }
 
 export function formatPlanDate(value) {
@@ -27,16 +25,25 @@ export function formatPlanMoney(value) {
 }
 
 /** Mensagem para o administrador copiar. Não diz que a alteração já foi feita. */
-export function planChangeMessage({ storeName, currentPlan, currentAmount, newPlan, newAmount, firstBillingDate }) {
+export function planChangeMessage({
+  storeName,
+  currentPlan,
+  currentAmount,
+  newPlan,
+  newAmount,
+  firstBillingDate,
+  currentPlanLabel,
+  newPlanLabel,
+}) {
   const name = String(storeName || '').trim() || 'seu estabelecimento';
   return [
     'Olá! Tudo bem? 😊',
     '',
     `Passando para confirmar nossa combinação sobre a assinatura da Weper para o estabelecimento ${name}.`,
     '',
-    `Atualmente, seu estabelecimento está no Plano ${planNumber(currentPlan)}, no valor de ${formatPlanMoney(currentAmount)} por mês.`,
+    `Atualmente, seu estabelecimento está no plano ${currentPlanLabel || planLabel(currentPlan)}, no valor de ${formatPlanMoney(currentAmount)} por mês.`,
     '',
-    `Conforme conversamos, a partir de ${formatPlanDate(firstBillingDate)}, sua mensalidade passará para o Plano ${planNumber(newPlan)}, no valor de ${formatPlanMoney(newAmount)}.`,
+    `Conforme conversamos, a partir de ${formatPlanDate(firstBillingDate)}, sua mensalidade passará para o plano ${newPlanLabel || planLabel(newPlan)}, no valor de ${formatPlanMoney(newAmount)}.`,
     '',
     'Até essa data, sua mensalidade atual permanece normalmente.',
     '',

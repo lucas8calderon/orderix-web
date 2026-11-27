@@ -54,7 +54,7 @@ test('copia a mensagem com loja, planos, valores em reais e data DD/MM/AAAA', as
   expect(copied).toBe(message.value);
   expect(copied).toContain('Pizzaria Bella Napoli');
   expect(copied).toMatch(/Plano 2, no valor de R\$\s?69,90 por mês/);
-  expect(copied).toMatch(/a partir de 10\/03\/2027, sua mensalidade passará para o Plano 5, no valor de R\$\s?149,90/);
+  expect(copied).toMatch(/a partir de 10\/03\/2027, sua mensalidade passará para o plano Plano 5, no valor de R\$\s?149,90/);
   expect(copied).toContain('Até essa data, sua mensalidade atual permanece normalmente.');
   expect(copied).not.toMatch(/PLAN_|storeId|id[: ]\d/i);
   expect(await screen.findByText('Mensagem copiada.')).toBeInTheDocument();

@@ -56,12 +56,17 @@ export default function PlanChangeDialog({ storeId, onClose, onChanged }) {
     ? planChangeMessage({
       storeName: options.storeName,
       currentPlan: options.currentPlan,
+      currentPlanLabel: options.currentPlanLabel,
       currentAmount: options.currentAmount,
       newPlan,
+      newPlanLabel: selected?.label,
       newAmount: selected?.amount,
       firstBillingDate: billingDate,
     })
     : '';
+  const difference = selected && options
+    ? Number(selected.amount) - Number(options.currentAmount)
+    : null;
 
   async function copyMessage() {
     setCopied(false);
@@ -172,10 +177,18 @@ export default function PlanChangeDialog({ storeId, onClose, onChanged }) {
         {notice ? <Alert severity="success" sx={{ mb: 2 }}>{notice}</Alert> : null}
         {copied ? <Alert severity="success" sx={{ mb: 2 }}>Mensagem copiada.</Alert> : null}
         <Typography variant="body2" sx={{ mb: 2 }}>
-          Plano atual: {options ? planLabel(options.currentPlan) : '—'}
+          Plano atual: {options ? (options.currentPlanLabel || planLabel(options.currentPlan)) : '—'}
           {' · '}
           {options ? formatCurrency(options.currentAmount) : '—'}
         </Typography>
+        {selected && billingDate ? (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Novo plano: {selected.label} · {formatCurrency(selected.amount)}.
+            {' '}Diferença de mensalidade: {formatCurrency(difference)}.
+            {' '}Vigência: {formatPlanDate(billingDate)}.
+            {' '}A próxima cobrança nessa data passa a usar o novo valor. Não há cobrança proporcional nem reajuste de mensalidade já emitida.
+          </Alert>
+        ) : null}
         <Stack spacing={2}>
           <TextField
             select

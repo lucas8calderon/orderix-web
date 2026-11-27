@@ -7,19 +7,21 @@
 
 ## Modelo de Preços
 
-A Weper utiliza um modelo de **assinatura única** com mensalidade variável baseada no volume mensal processado pela plataforma.
+A oferta vigente fica no catálogo do backend (`GET /api/public/billing/plans`). Este arquivo só descreve a tabela. O checkout envia o código do plano; o valor cobrado é o do backend.
 
-### Faixas Atuais
+### Faixas vigentes (versão comercial 2)
 
-| Volume Mensal Processado | Mensalidade |
-|--------------------------|-------------|
-| Até R$ 1.000 | R$ 39,90 |
-| R$ 1.000,01 até R$ 2.000 | R$ 69,90 |
-| R$ 2.000,01 até R$ 4.000 | R$ 89,90 |
-| R$ 4.000,01 até R$ 7.000 | R$ 99,90 |
-| Acima de R$ 7.000 | R$ 149,90 |
+| Plano | Faturamento mensal | Mensalidade |
+|---|---|---:|
+| Inicial | Até R$ 2.000,00 | R$ 39,90 |
+| Essencial | R$ 2.000,01 até R$ 5.000,00 | R$ 69,90 |
+| Crescimento | R$ 5.000,01 até R$ 10.000,00 | R$ 89,90 |
+| Profissional | R$ 10.000,01 até R$ 20.000,00 | R$ 99,90 |
+| Avançado | R$ 20.000,01 até R$ 50.000,00 | R$ 149,90 |
+| Premium | R$ 50.000,01 até R$ 100.000,00 | R$ 199,90 |
+| Enterprise | Acima de R$ 100.000,00 | R$ 249,90 |
 
-**Teto da mensalidade:** R$ 149,90/mês
+Todas as faixas incluem as mesmas funcionalidades. Enterprise não tem teto de faturamento.
 
 ## Funcionalidades
 

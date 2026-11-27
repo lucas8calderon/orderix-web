@@ -15,10 +15,6 @@ import {
 } from '../../services/subscriptionLead';
 import './SubscriptionCaptureModal.css';
 
-function bandLabel(tier) {
-  return tier.label.replace(' até ', ' a ');
-}
-
 function StoreArt() {
   return (
     <svg className="lead-modal__art" viewBox="0 0 168 132" aria-hidden="true">
@@ -138,7 +134,8 @@ export default function SubscriptionCaptureModal({ plan, open, onClose, onReady,
           <StoreArt />
         </div>
         <div className="lead-modal__field lead-modal__select">
-          <label htmlFor="lead-plan">Quanto sua loja fatura por mês?</label>
+          <label htmlFor="lead-plan">Qual é o faturamento mensal do seu estabelecimento?</label>
+          <p className="lead-modal__subtitle">Todos os planos incluem as funcionalidades da Weper. O valor da mensalidade acompanha o porte do seu negócio.</p>
           <div className="lead-modal__control">
             <select
               id="lead-plan"
@@ -150,16 +147,16 @@ export default function SubscriptionCaptureModal({ plan, open, onClose, onReady,
               }}
             >
               {PRICING_TIERS.map((item) => (
-                <option key={item.code} value={item.code}>{bandLabel(item)}</option>
+                <option key={item.code} value={item.code}>{item.label}</option>
               ))}
             </select>
             <ChevronDown size={18} aria-hidden="true" />
           </div>
         </div>
         <div className="lead-modal__plan">
-          <span className="lead-modal__badge">Plano {selected.number}</span>
+          <span className="lead-modal__badge">{selected.name}</span>
           <div className="lead-modal__plan-copy">
-            <strong>{bandLabel(selected)}</strong>
+            <strong>{selected.label}</strong>
             <span>Faturamento mensal desta faixa</span>
           </div>
           <div className="lead-modal__price">

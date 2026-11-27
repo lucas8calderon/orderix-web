@@ -29,8 +29,8 @@ test('store admin cancels renewal and keeps access through the paid cycle', asyn
 
   expect(screen.getByText(/acesso desta loja segue até o fim do ciclo já pago/i)).toBeInTheDocument();
   expect(await screen.findByText(/Mensalidade: R\$ 39,90/)).toBeInTheDocument();
-  expect(screen.getByText(/Meio: Pix/)).toBeInTheDocument();
-  expect(screen.getByText(/Próxima cobrança: 18\/11\/2026/)).toBeInTheDocument();
+  expect(screen.getByText(/Forma de pagamento: Pix/)).toBeInTheDocument();
+  expect(screen.getByText(/Próximo vencimento: 18\/11\/2026/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Cancelar renovação' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar renovação' }));
   fireEvent.click(screen.getByRole('button', { name: 'Encerrar renovação' }));
@@ -62,7 +62,7 @@ test('date sent as a list is shown as a day', async () => {
   getCurrentUser.mockReturnValue({ role: 'STORE_ADMIN' });
   axios.get.mockResolvedValue({ data: { ...ACTIVE, expiresAt: [2026, 11, 18] } });
   render(<SubscriptionRenewalCard />);
-  expect(await screen.findByText(/Próxima cobrança: 18\/11\/2026/)).toBeInTheDocument();
+  expect(await screen.findByText(/Próximo vencimento: 18\/11\/2026/)).toBeInTheDocument();
 });
 
 test('grace and the eighth day explain the access without offering boleto', async () => {
@@ -71,7 +71,7 @@ test('grace and the eighth day explain the access without offering boleto', asyn
     data: { ...ACTIVE, access: 'GRACE', billingType: null, status: 'OVERDUE' },
   });
   const grace = render(<SubscriptionRenewalCard />);
-  expect(await screen.findByText(/até 7 dias/i)).toBeInTheDocument();
+  expect(await screen.findByText(/até 8 dias/i)).toBeInTheDocument();
   expect(screen.queryByText(/Boleto/)).not.toBeInTheDocument();
   grace.unmount();
 

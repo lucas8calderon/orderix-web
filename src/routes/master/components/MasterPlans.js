@@ -1,7 +1,9 @@
 import { PageHeader } from '../../../commons/components/PageHeader';
-import React from 'react';
-import { Box, Grid, Paper, Typography } from '@mui/material';
-import { PLANS, formatCurrency } from '../../../services/accessControl';
+import React, { useEffect, useState } from 'react';
+import { Alert, Box, Chip, Grid, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import axios from 'axios';
+import '../../../services/apiConfig';
+import { getCommercialPlanMap, formatCurrency } from '../../../services/accessControl';
 
 function PlanCard({ plan, stores }) {
   const planStores = stores.filter((store) => store.plan === plan.id);
@@ -35,18 +37,80 @@ function PlanCard({ plan, stores }) {
   );
 }
 
+const BAND_LABEL = {
+  NORMAL: 'Normal',
+  NEAR_LIMIT: 'Próximo do limite',
+  OVER_LIMIT: 'Faixa ultrapassada',
+  UNBOUNDED: 'Sem teto',
+};
+
 export function MasterPlans({ stores = [] }) {
+  const plans = Object.values(getCommercialPlanMap());
+  const [usage, setUsage] = useState([]);
+  const [filter, setFilter] = useState('ALL');
+
+  useEffect(() => {
+    let active = true;
+    axios.get('/api/admin/billing/plan-usage')
+      .then((response) => {
+        if (active) setUsage(Array.isArray(response?.data) ? response.data : []);
+      })
+      .catch(() => {
+        if (active) setUsage([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const visible = usage.filter((row) => filter === 'ALL' || row.bandStatus === filter);
+
   return (
     <Box>
       <PageHeader
         title="Planos"
-        description="Planos 1 a 5, conforme o faturamento informado. No site o cliente vê apenas a mensalidade."
+        description="Sete faixas comerciais, com as mesmas funcionalidades. A mensalidade contratada pode ser diferente da tabela vigente."
       />
       <Grid container spacing={2}>
-        {Object.values(PLANS).map((plan) => (
+        {plans.map((plan) => (
           <PlanCard key={plan.id} plan={plan} stores={stores} />
         ))}
       </Grid>
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 3, mb: 1 }}>
+        <Chip label="Todos" color={filter === 'ALL' ? 'primary' : 'default'} onClick={() => setFilter('ALL')} />
+        <Chip label="Próximo do limite" color={filter === 'NEAR_LIMIT' ? 'warning' : 'default'} onClick={() => setFilter('NEAR_LIMIT')} />
+        <Chip label="Faixa ultrapassada" color={filter === 'OVER_LIMIT' ? 'error' : 'default'} onClick={() => setFilter('OVER_LIMIT')} />
+      </Box>
+      {visible.length === 0 ? (
+        <Alert severity="info">Nenhum estabelecimento neste indicador. O alerta não bloqueia pedidos nem muda a cobrança.</Alert>
+      ) : (
+        <Table size="small" aria-label="Uso da faixa contratada">
+          <TableHead>
+            <TableRow>
+              <TableCell>Estabelecimento</TableCell>
+              <TableCell>Plano contratado</TableCell>
+              <TableCell>Mensalidade</TableCell>
+              <TableCell>Tabela vigente</TableCell>
+              <TableCell>Faturamento do mês</TableCell>
+              <TableCell>Faixa</TableCell>
+              <TableCell>Uso</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {visible.map((row) => (
+              <TableRow key={row.storeId}>
+                <TableCell>{row.storeName}</TableCell>
+                <TableCell>{row.planName}{row.negotiated ? ' · condição especial' : ''}</TableCell>
+                <TableCell>{formatCurrency(row.contractedPrice)}</TableCell>
+                <TableCell>{row.catalogPrice == null ? '—' : formatCurrency(row.catalogPrice)}</TableCell>
+                <TableCell>{formatCurrency(row.monthRevenue)}</TableCell>
+                <TableCell>{BAND_LABEL[row.bandStatus] || row.bandStatus}</TableCell>
+                <TableCell>{row.utilizationPercent == null ? '—' : `${row.utilizationPercent}%`}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
     </Box>
   );
 }
