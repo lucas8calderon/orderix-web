@@ -6,7 +6,7 @@ import { WHATSAPP_NUMBER } from '../home/landingAssets';
 import { PAY_RETURN_KEY } from './subscriptionBlockedModel';
 import SubscriptionBlocked from './SubscriptionBlocked';
 
-jest.mock('axios', () => ({ get: jest.fn() }));
+jest.mock('axios', () => ({ get: jest.fn(), post: jest.fn() }));
 jest.mock('../../services/apiConfig', () => ({}));
 
 function renderPage() {
@@ -22,12 +22,12 @@ function renderPage() {
   );
 }
 
-function mockReads({ me, subscription, invoices, failBilling = false }) {
+function mockReads({ me, center, failBilling = false }) {
   axios.get.mockImplementation((url) => {
     if (url === '/api/auth/me') return Promise.resolve({ data: me });
     if (failBilling) return Promise.reject({ response: { status: 503, data: {} } });
-    if (url === '/api/billing/subscription') return Promise.resolve({ data: subscription });
-    if (url === '/api/billing/subscription/invoices') return Promise.resolve({ data: invoices });
+    if (url === '/api/billing/subscription/center') return Promise.resolve({ data: center });
+    if (url === '/api/billing/subscription/invoices') return Promise.resolve({ data: { invoices: [] } });
     return Promise.reject(new Error(`unexpected ${url}`));
   });
 }
@@ -46,40 +46,36 @@ test('assinatura suspensa mostra a cobrança real e as ações permitidas ao adm
   });
   mockReads({
     me: { subscriptionActive: false, subscriptionStatus: 'BLOCKED', role: 'STORE_ADMIN' },
-    subscription: {
-      plan: 'PLAN_01',
+    center: {
       price: 39.9,
-      status: 'BLOCKED',
-      billingType: 'PIX',
-      expiresAt: '2026-11-22',
-    },
-    invoices: {
-      billingMethod: 'PIX',
-      gateway: 'MERCADO_PAGO',
-      invoices: [{ id: 9, status: 'OPEN', amount: 29.9, dueDate: '2026-11-22' }],
+      payableInvoiceId: 9,
+      attention: 'SUSPENDED',
+      installments: [{
+        id: 'invoice-9',
+        invoiceId: 9,
+        competenceLabel: 'Novembro 2026',
+        amount: 29.9,
+        status: 'OVERDUE',
+        needsAttention: true,
+      }],
     },
   });
+  axios.post.mockResolvedValue({ data: { id: 9, status: 'OPEN', pix: { qrCode: '000201', expiresAt: '2026-11-23T00:00:00' } } });
 
   renderPage();
 
-  expect(screen.getByRole('heading', { name: 'Sua assinatura está temporariamente suspensa' })).toBeInTheDocument();
-  expect(screen.getByText(/histórico de vendas continuam preservados/i)).toBeInTheDocument();
-  expect(screen.getByText('Do pedido ao resultado')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Sua assinatura está suspensa' })).toBeInTheDocument();
   expect(await screen.findByText('R$ 29,90')).toBeInTheDocument();
-  expect(screen.getByText('22/11/2026')).toBeInTheDocument();
-  expect(screen.getByText(/Plano 1/)).toBeInTheDocument();
-  expect(screen.getByText('Pagamento pendente · Pix')).toBeInTheDocument();
+  expect(screen.getByText('Novembro 2026')).toBeInTheDocument();
   expect(screen.queryByText('R$ 39,90')).not.toBeInTheDocument();
 
-  expect(screen.getByRole('link', { name: /Regularizar mensalidade/ })).toHaveAttribute(
-    'href',
-    '/app/configuracoes/empresa#mensalidades',
-  );
   expect(screen.getByRole('link', { name: 'Consultar minha loja' })).toHaveAttribute('href', '/app/dashboard');
   expect(screen.getByRole('link', { name: 'Concluir pedidos em andamento' })).toHaveAttribute('href', '/app/atendimento');
 
-  fireEvent.click(screen.getByRole('link', { name: /Regularizar mensalidade/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Regularizar assinatura' }));
   expect(sessionStorage.getItem(PAY_RETURN_KEY)).toBe('1');
+  expect(await screen.findByRole('heading', { name: 'Regularizar mensalidade' })).toBeInTheDocument();
+  expect(axios.post).toHaveBeenCalledWith('/api/billing/subscription/invoices/9/pix');
 });
 
 test('falha ao carregar a cobrança não esconde as ações', async () => {
@@ -97,7 +93,10 @@ test('falha ao carregar a cobrança não esconde as ações', async () => {
   renderPage();
 
   expect(await screen.findByText(/não foi possível carregar os dados da mensalidade/i)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: /Regularizar mensalidade/ })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Regularizar assinatura' })).toHaveAttribute(
+    'href',
+    '/app/configuracoes/empresa#mensalidades',
+  );
   expect(screen.getByRole('link', { name: 'Consultar minha loja' })).toBeInTheDocument();
 });
 
@@ -111,16 +110,22 @@ test('pagamento ainda não confirmado pelo backend não libera o painel', async 
   sessionStorage.setItem(PAY_RETURN_KEY, '1');
   mockReads({
     me: { subscriptionActive: false, subscriptionStatus: 'BLOCKED', role: 'STORE_ADMIN' },
-    subscription: { plan: 'PLAN_01', price: 39.9, status: 'BLOCKED', billingType: 'CREDIT_CARD' },
-    invoices: { billingMethod: 'CREDIT_CARD', gateway: 'ASAAS', invoices: [] },
+    center: {
+      price: 39.9,
+      payableInvoiceId: null,
+      attention: 'SUSPENDED',
+      cardNotice: 'A cobrança no cartão está em processamento. Aguarde a confirmação do gateway.',
+      installments: [],
+    },
   });
 
   renderPage();
 
   expect(await screen.findByText(/ainda está em confirmação/i)).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: /reativada/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /confirmado/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Painel' })).not.toBeInTheDocument();
-  expect(await screen.findByText('Pagamento pendente · Cartão')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Regularizar assinatura' })).not.toBeInTheDocument();
+  expect(await screen.findByText(/cobrança no cartão está em processamento/i)).toBeInTheDocument();
 });
 
 test('reativação confirmada pelo backend atualiza a sessão e abre o painel', async () => {
@@ -136,9 +141,9 @@ test('reativação confirmada pelo backend atualiza a sessão e abre o painel', 
 
   renderPage();
 
-  expect(await screen.findByRole('heading', { name: 'Sua assinatura foi reativada!' })).toBeInTheDocument();
-  expect(screen.getByText(/ótimas vendas/i)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Ir para o painel' }));
+  expect(await screen.findByRole('heading', { name: 'Pagamento confirmado!' })).toBeInTheDocument();
+  expect(screen.getByText(/voltar a utilizar todos os recursos da Weper/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar utilizando a Weper' }));
   expect(await screen.findByRole('heading', { name: 'Painel' })).toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem('weper.user')).subscriptionActive).toBe(true);
 });
@@ -158,9 +163,9 @@ test('assinatura pendente não oferece rotas operacionais', async () => {
 
   expect(screen.getByRole('heading', { name: 'Assinatura indisponível' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Consultar minha loja' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: /Regularizar mensalidade/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Regularizar assinatura' })).not.toBeInTheDocument();
   await waitFor(() => expect(axios.get).toHaveBeenCalledWith('/api/auth/me'));
-  expect(axios.get).not.toHaveBeenCalledWith('/api/billing/subscription');
+  expect(axios.get).not.toHaveBeenCalledWith('/api/billing/subscription/center');
 });
 
 test('cozinha conclui pedidos em andamento e não regulariza', async () => {
@@ -178,9 +183,9 @@ test('cozinha conclui pedidos em andamento e não regulariza', async () => {
 
   expect(screen.getByRole('link', { name: 'Consultar e concluir pedidos em andamento' })).toHaveAttribute('href', '/app/cozinha');
   expect(screen.getByText(/administrador da loja/i)).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: /Regularizar mensalidade/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Regularizar assinatura' })).not.toBeInTheDocument();
   await waitFor(() => expect(axios.get).toHaveBeenCalledWith('/api/auth/me'));
-  expect(axios.get).not.toHaveBeenCalledWith('/api/billing/subscription/invoices');
+  expect(axios.get).not.toHaveBeenCalledWith('/api/billing/subscription/center');
 });
 
 test('suporte abre o WhatsApp oficial e sair encerra a sessão', async () => {

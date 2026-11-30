@@ -1,0 +1,78 @@
+.pix-pay {
+  padding: 28px 24px 22px;
+  text-align: center;
+  background: var(--color-surface, #fff);
+  color: var(--color-text-primary, #0f172a);
+}
+
+.pix-pay h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.pix-pay__competence {
+  margin: 0;
+  color: var(--color-text-secondary, #64748b);
+}
+
+.pix-pay__amount {
+  margin: 8px 0 16px;
+  font-size: 1.75rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+
+.pix-pay__status {
+  margin: 0 0 16px;
+  font-weight: 600;
+}
+
+.pix-pay__status--error {
+  color: #b91c1c;
+}
+
+.pix-pay__qr {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  padding: 12px;
+  width: fit-content;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.pix-pay__hint,
+.pix-pay__footer {
+  margin: 12px 0 0;
+  color: var(--color-text-secondary, #64748b);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.pix-pay__footer {
+  font-size: 0.75rem;
+}
+
+.pix-pay .MuiButton-root {
+  margin-top: 8px;
+  border-radius: 12px;
+  text-transform: none;
+  font-weight: 650;
+  min-height: 44px;
+}
+
+.pix-pay__close {
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-secondary, #64748b);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .pix-pay {
+    padding: 22px 16px 18px;
+  }
+}

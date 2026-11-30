@@ -34,7 +34,7 @@ test('usa o valor da cobrança em aberto e ignora o preço de catálogo', () => 
   expect(rows.find((row) => row.id === 'amount').value).not.toBe(formatChargeAmount(69.9));
   expect(rows.find((row) => row.id === 'due').value).toBe('22/12/2026');
   expect(formatChargeDate([2026, 11, 22])).toBe('22/11/2026');
-  expect(rows.find((row) => row.id === 'plan').value).toMatch(/Plano 2/);
+  expect(rows.find((row) => row.id === 'plan').value).toMatch(/Essencial/);
   expect(rows.find((row) => row.id === 'status').value).toBe('Pagamento pendente · Pix');
 });
 

@@ -35,8 +35,7 @@ import { OnlineDeliveryPayments } from './components/OnlineDeliveryPayments';
 import { FeesSection } from './components/FeesSection';
 import { PermissionsSection } from './components/PermissionsSection';
 import { CompanySection } from './components/CompanySection';
-import { SubscriptionRenewalCard } from './components/SubscriptionRenewalCard';
-import { SubscriptionPixInvoices } from './components/SubscriptionPixInvoices';
+import { SubscriptionBillingCenter } from './components/SubscriptionBillingCenter';
 import { SettingsSectionCard } from './components/SettingsSectionCard';
 import './Settings.css';
 import { SettingsFinder } from './components/SettingsFinder';
@@ -325,8 +324,7 @@ export function Settings() {
     case 'empresa':
       sectionContent = (
         <div className="settings-section-stack">
-          <SubscriptionPixInvoices />
-          <SubscriptionRenewalCard />
+          <SubscriptionBillingCenter />
           {companySection}
         </div>
       );
