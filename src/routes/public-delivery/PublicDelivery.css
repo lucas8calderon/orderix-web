@@ -1876,4 +1876,12 @@ html[data-theme="dark"] .dt-help-card.is-disabled .dt-help-chevron {
   }
 }
 
+.delivery-whatsapp-follow {
+  background: #128c7e !important;
+  margin-top: 8px;
+}
 
+.delivery-whatsapp-consent {
+  align-items: flex-start;
+  margin: 0 0 12px;
+}

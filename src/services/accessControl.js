@@ -102,6 +102,7 @@ export const PATHS = {
   APP_COZINHA: '/app/cozinha',
   APP_COLABORADORES: '/app/colaboradores',
   APP_CONFIGURACOES: '/app/configuracoes',
+  APP_WHATSAPP: '/app/whatsapp',
   APP_GARCOM: '/app/garcom',
   ADMIN: '/admin',
   ADMIN_DASHBOARD: '/admin/dashboard',
@@ -161,6 +162,7 @@ const STORE_ADMIN_APP_ROUTES = [
   PATHS.APP_COZINHA,
   PATHS.APP_COLABORADORES,
   PATHS.APP_CONFIGURACOES,
+  PATHS.APP_WHATSAPP,
 ];
 
 const PLATFORM_ADMIN_ROUTES = [
@@ -359,6 +361,7 @@ export function limitedSubscriptionPaths(user) {
     return [
       PATHS.APP_DASHBOARD,
       PATHS.APP_CONFIGURACOES,
+      PATHS.APP_WHATSAPP,
       PATHS.APP_ATENDIMENTO,
       PATHS.APP_COZINHA,
     ];

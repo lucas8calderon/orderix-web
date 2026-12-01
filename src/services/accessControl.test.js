@@ -164,6 +164,11 @@ describe('canAccessRoute', () => {
     expect(canAccessRoute(user({ role: ROLES.CASHIER }), PATHS.APP_CONFIGURACOES)).toBe(false);
   });
 
+  it('ADMIN acessa WhatsApp e o caixa não', () => {
+    expect(canAccessRoute(user({ role: ROLES.ADMIN }), PATHS.APP_WHATSAPP)).toBe(true);
+    expect(canAccessRoute(user({ role: ROLES.CASHIER }), PATHS.APP_WHATSAPP)).toBe(false);
+  });
+
   it('ADMIN acessa sub-rotas de configurações', () => {
     expect(canAccessRoute(user({ role: ROLES.ADMIN }), `${PATHS.APP_CONFIGURACOES}/geral`)).toBe(true);
     expect(canAccessRoute(user({ role: ROLES.ADMIN }), `${PATHS.APP_CONFIGURACOES}/delivery`)).toBe(true);
@@ -181,9 +186,11 @@ describe('canAccessRoute', () => {
     expect(limitedSubscriptionPaths(admin)).toEqual([
       PATHS.APP_DASHBOARD,
       PATHS.APP_CONFIGURACOES,
+      PATHS.APP_WHATSAPP,
       PATHS.APP_ATENDIMENTO,
       PATHS.APP_COZINHA,
     ]);
+    expect(canAccessRoute(admin, PATHS.APP_WHATSAPP)).toBe(true);
     expect(canAccessRoute(admin, PATHS.APP_DASHBOARD)).toBe(true);
     expect(canAccessRoute(admin, `${PATHS.APP_CONFIGURACOES}/empresa`)).toBe(true);
     expect(canAccessRoute(admin, PATHS.APP_ATENDIMENTO)).toBe(true);

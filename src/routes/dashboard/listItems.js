@@ -6,6 +6,7 @@ import SoupKitchenOutlinedIcon from '@mui/icons-material/SoupKitchenOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import RoomServiceOutlinedIcon from '@mui/icons-material/RoomServiceOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
@@ -82,6 +83,13 @@ export const dashboardItems = [
     path: PATHS.APP_GARCOM,
     icon: <RoomServiceOutlinedIcon />,
     roles: [ROLES.WAITER],
+  },
+  {
+    title: 'WhatsApp',
+    slug: 'whatsapp',
+    path: PATHS.APP_WHATSAPP,
+    icon: <WhatsAppIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
   },
   {
     title: 'Configurações',

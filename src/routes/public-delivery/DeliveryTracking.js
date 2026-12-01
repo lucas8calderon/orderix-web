@@ -21,6 +21,8 @@ import DeliveryBottomNav from './components/DeliveryBottomNav';
 import DeliveryTrackingView from './DeliveryTrackingView';
 import { INFINITEPAY_ADDRESS_NOTICE } from './infinitePayAddressNotice';
 import { useDeliveryOrderPolling } from './useDeliveryOrderPolling';
+import { getOrderWhatsApp, registerOrderWhatsAppClick } from '../../services/whatsappService';
+import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import './PublicDelivery.css';
 
 function TrackingSkeleton() {
@@ -63,7 +65,27 @@ export default function DeliveryTracking() {
   const [paymentNotice, setPaymentNotice] = useState(location.state?.paymentNotice || '');
   const [paymentError, setPaymentError] = useState(location.state?.paymentError || '');
   const [retryingPayment, setRetryingPayment] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState('');
   const returnedPayment = readInfinitePayReturn(location.search);
+
+  useEffect(() => {
+    if (!publicToken || order?.status === 'CANCELLED') {
+      setWhatsappUrl('');
+      return undefined;
+    }
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => getOrderWhatsApp(publicToken))
+      .then((response) => {
+        if (!cancelled) setWhatsappUrl(response?.data?.available ? response.data.url : '');
+      })
+      .catch(() => {
+        if (!cancelled) setWhatsappUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [publicToken, order?.status]);
 
   useEffect(() => {
     if (!publicToken || !returnedPayment?.orderNsu) return undefined;
@@ -195,6 +217,21 @@ export default function DeliveryTracking() {
           refreshError={refreshError}
           onRetryRefresh={retry}
           banner={paymentBanner}
+          actions={whatsappUrl ? (
+            <Button
+              className="delivery-whatsapp-follow"
+              variant="contained"
+              startIcon={<WhatsAppIcon />}
+              onClick={() => {
+                Promise.resolve()
+                  .then(() => registerOrderWhatsAppClick(publicToken))
+                  .catch(() => {});
+                window.location.assign(whatsappUrl);
+              }}
+            >
+              Acompanhar pedido pelo WhatsApp
+            </Button>
+          ) : null}
         />
       </Container>
       {storeSlug ? (
