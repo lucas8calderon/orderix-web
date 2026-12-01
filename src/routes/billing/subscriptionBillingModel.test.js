@@ -16,6 +16,12 @@ test('assinatura ativa não tem aviso e cartão em atraso não libera o Pix', ()
   expect(attentionCopy({ attention: 'OVERDUE', nextChargeDate: '2026-11-10' }).title).toBe('Assinatura em atraso');
   expect(attentionCopy({ attention: 'RENEWAL_CANCELED', nextChargeDate: '2026-12-10' }).description)
     .toContain('10/12/2026');
+  expect(attentionCopy({ attention: 'RENEWAL_CANCELED', nextChargeDate: '2026-12-10' }).action).toBeNull();
+  expect(attentionCopy({
+    attention: 'RENEWAL_CANCELED',
+    nextChargeDate: '2026-11-29',
+    payableInvoiceId: 9,
+  }).action).toBe('Pagar agora');
   expect(canPay({ payableInvoiceId: 9 })).toBe(true);
   expect(canPay({ payableInvoiceId: 9, cardNotice: 'Aguarde o cartão.' })).toBe(false);
   expect(formatMoney(149.9)).toMatch(/149,90/);

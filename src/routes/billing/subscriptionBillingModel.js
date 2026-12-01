@@ -67,11 +67,14 @@ export function attentionCopy(center) {
     };
   }
   if (center.attention === 'RENEWAL_CANCELED') {
+    const payable = Boolean(center.payableInvoiceId) && !center.cardNotice;
     return {
-      tone: 'neutral',
+      tone: payable ? 'danger' : 'neutral',
       title: 'Renovação automática desativada',
-      description: `Você poderá continuar utilizando a Weper até ${formatDay(center.nextChargeDate)}.`,
-      action: null,
+      description: payable
+        ? 'Há uma mensalidade em aberto. O Pix quita essa cobrança e libera o acesso.'
+        : `Você poderá continuar utilizando a Weper até ${formatDay(center.nextChargeDate)}.`,
+      action: payable ? 'Pagar agora' : null,
     };
   }
   return null;
