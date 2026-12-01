@@ -88,6 +88,11 @@ import {
 import { clearServiceAddress, readServiceAddress, writeServiceAddress } from './utils/serviceAddress';
 import WeperPlatformPromo, { WEPER_PLATFORM_NOTE_DELIVERY } from '../../components/WeperPlatformPromo';
 import LoyaltyMenuBanner from './loyalty/LoyaltyMenuBanner';
+import FirstPurchaseModal from './marketing/FirstPurchaseModal';
+import FirstPurchaseCartSection from './marketing/FirstPurchaseCartSection';
+import { useFirstPurchase, useFirstPurchasePreview } from './marketing/useFirstPurchase';
+import { FirstPurchaseBannerView } from '../../commons/marketing/FirstPurchasePromo';
+import { captureCampaignSource, trackFirstPurchaseEvent } from '../../services/firstPurchaseService';
 import LoyaltyCartSection from './loyalty/LoyaltyCartSection';
 import { readSelectedReward, useDeliveryLoyalty, writeSelectedReward } from './loyalty/useDeliveryLoyalty';
 import './PublicDelivery.css';
@@ -165,6 +170,11 @@ export default function PublicDelivery() {
   useEffect(() => {
     if (location.state?.openCart) setCartOpen(true);
   }, [location.state]);
+  // Weper Primeira Compra: oferta pública + elegibilidade do backend. utm_* só serve para atribuição.
+  const firstPurchase = useFirstPurchase(slug, customer?.token);
+  const [fpManual, setFpManual] = useState(false);
+  const [fpModalForce, setFpModalForce] = useState(false);
+  useEffect(() => { captureCampaignSource(); }, []);
   const selectedLoyaltyReward = customer?.token && loyaltyRewardId
     ? (loyalty.progress?.rewards || []).find((reward) => reward.id === loyaltyRewardId && reward.status === 'AVAILABLE') || null
     : null;
@@ -551,6 +561,24 @@ export default function PublicDelivery() {
     fulfillment: checkout.fulfillment,
   });
   const closed = catalog && (!catalog.acceptingOrders || !catalog.open);
+  const fpPreview = useFirstPurchasePreview(slug, Boolean(customer?.token) && firstPurchase.potentiallyEligible, {
+    subtotal: totals.subtotal,
+    deliveryFee: totals.deliveryFee,
+    fulfillment: checkout.fulfillment,
+    neighborhoodId: serviceAddress?.neighborhoodId,
+    sessionToken: customer?.token,
+  });
+  const fpApplied = Boolean(customer?.token && fpPreview?.applied
+    && (firstPurchase.offer?.automaticApplication || fpManual));
+  const fpSavings = fpApplied ? Number(fpPreview.savings || 0) : 0;
+  const displayTotal = Math.max(0, totals.total - fpSavings);
+  const brandColor = loyalty.program?.primaryColor || null;
+  useEffect(() => {
+    if (cart.items.length > 0 && firstPurchase.potentiallyEligible) trackFirstPurchaseEvent(slug, 'ADD_TO_CART');
+  }, [cart.items.length, firstPurchase.potentiallyEligible, slug]);
+  useEffect(() => {
+    if (checkoutOpen && firstPurchase.potentiallyEligible) trackFirstPurchaseEvent(slug, 'CHECKOUT_STARTED');
+  }, [checkoutOpen, firstPurchase.potentiallyEligible, slug]);
   const selectedVariations = selected ? activeVariations(selected) : [];
   const selectedTotal = selected
     ? draftLineTotal(selected, draftQty, draftExtras, draftSelections, draftVariationId)
@@ -694,7 +722,7 @@ export default function PublicDelivery() {
     }
     if (checkout.paymentMethod === 'CASH' && checkout.needsChange) {
       const changeFor = Number(checkout.changeFor);
-      if (!(changeFor > totals.total)) return 'O troco precisa ser maior que o total.';
+      if (!(changeFor > displayTotal)) return 'O troco precisa ser maior que o total.';
     }
     return '';
   };
@@ -775,6 +803,9 @@ export default function PublicDelivery() {
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
         loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
+        applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual ? true : null),
+        firstPurchaseExpectedSavings: fpApplied ? Number(fpPreview.savings || 0) : null,
+        campaignSource: captureCampaignSource().source,
         items: cart.items.map((item) => ({
           productId: item.productId,
           variationId: item.variationId || null,
@@ -799,6 +830,7 @@ export default function PublicDelivery() {
         selectLoyaltyReward(null);
         loyalty.reload();
       }
+      if (fpApplied) firstPurchase.reload();
       const publicToken = response.data?.publicToken;
       if (publicToken) {
         writeLastOrder(slug, {
@@ -917,6 +949,17 @@ export default function PublicDelivery() {
       className={pageClass}
       style={storePrimary ? { '--delivery-primary': storePrimary } : undefined}
     >
+      <FirstPurchaseModal
+        slug={slug}
+        storeName={catalog?.storeName}
+        logoUrl={catalog?.logoUrl}
+        color={brandColor}
+        firstPurchase={firstPurchase}
+        loggedIn={Boolean(customer?.token)}
+        onLogin={() => setAuthOpen(true)}
+        forceOpen={fpModalForce}
+        onForceClose={() => setFpModalForce(false)}
+      />
       <DeliveryStoreHeader
         catalog={catalog}
         fulfillmentModes={fulfillmentModes}
@@ -935,7 +978,10 @@ export default function PublicDelivery() {
               />
             ) : null}
 
-            {!query.trim() ? (
+            {!query.trim() && firstPurchase.potentiallyEligible && firstPurchase.offer?.showBanner ? (
+              <FirstPurchaseBannerView offer={firstPurchase.offer} color={brandColor} onOpen={() => setFpModalForce(true)} />
+            ) : null}
+            {!query.trim() && !(firstPurchase.potentiallyEligible && firstPurchase.offer?.showBanner) ? (
               <LoyaltyMenuBanner
                 program={loyalty.program}
                 progress={loyalty.progress}
@@ -1017,6 +1063,16 @@ export default function PublicDelivery() {
                   closed={closed}
                   showContinue={false}
                   loyaltySlot={(
+                    <>
+                    <FirstPurchaseCartSection
+                      firstPurchase={firstPurchase}
+                      preview={fpPreview}
+                      color={brandColor}
+                      loggedIn={Boolean(customer?.token)}
+                      manualApplied={fpManual}
+                      onToggleManual={setFpManual}
+                      onLogin={() => setAuthOpen(true)}
+                    />
                     <LoyaltyCartSection
                       program={loyalty.program}
                       progress={loyalty.progress}
@@ -1026,6 +1082,7 @@ export default function PublicDelivery() {
                       loggedIn={Boolean(customer?.token)}
                       onLogin={() => setAuthOpen(true)}
                     />
+                    </>
                   )}
                   onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
                   onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
@@ -1198,6 +1255,16 @@ export default function PublicDelivery() {
             onContinue={() => setCartOpen(false)}
             onCheckout={beginCheckout}
             loyaltySlot={(
+              <>
+              <FirstPurchaseCartSection
+                firstPurchase={firstPurchase}
+                preview={fpPreview}
+                color={brandColor}
+                loggedIn={Boolean(customer?.token)}
+                manualApplied={fpManual}
+                onToggleManual={setFpManual}
+                onLogin={() => setAuthOpen(true)}
+              />
               <LoyaltyCartSection
                 program={loyalty.program}
                 progress={loyalty.progress}
@@ -1207,6 +1274,7 @@ export default function PublicDelivery() {
                 loggedIn={Boolean(customer?.token)}
                 onLogin={() => setAuthOpen(true)}
               />
+              </>
             )}
           />
         </DialogContent>
@@ -1215,7 +1283,7 @@ export default function PublicDelivery() {
       <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="sm" className="delivery-checkout-dialog">
         <DialogTitle className="delivery-checkout-title">
           <span>Finalizar pedido</span>
-          <strong className="delivery-checkout-title-total">{formatCurrency(totals.total)}</strong>
+          <strong className="delivery-checkout-title-total">{formatCurrency(displayTotal)}</strong>
         </DialogTitle>
         <DialogContent className="delivery-checkout-content">
           {checkoutError ? <Alert severity="error" sx={{ mb: 2 }}>{checkoutError}</Alert> : null}
@@ -1457,6 +1525,15 @@ export default function PublicDelivery() {
           />
           <Box className="delivery-checkout-summary">
             <Box className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></Box>
+            {fpApplied && Number(fpPreview.discount) > 0 ? (
+              <Box className="delivery-line"><span>Desconto primeira compra</span><span>− {formatCurrency(fpPreview.discount)}</span></Box>
+            ) : null}
+            {fpApplied && Number(fpPreview.deliveryDiscount) > 0 ? (
+              <Box className="delivery-line"><span>Desconto na entrega (primeira compra)</span><span>− {formatCurrency(fpPreview.deliveryDiscount)}</span></Box>
+            ) : null}
+            {fpApplied && fpPreview.rewardProductName ? (
+              <Box className="delivery-line"><span>Brinde primeira compra · {fpPreview.rewardProductName}</span><span>R$ 0,00</span></Box>
+            ) : null}
             {selectedLoyaltyReward ? (
               <Box className="delivery-line">
                 <span>Brinde fidelidade · {selectedLoyaltyReward.productName}</span>
@@ -1473,7 +1550,7 @@ export default function PublicDelivery() {
             </Box>
             <Box className="delivery-checkout-total-main">
               <span>Total</span>
-              <strong>{formatCurrency(totals.total)}</strong>
+              <strong>{formatCurrency(displayTotal)}</strong>
             </Box>
           </Box>
           <Typography className="delivery-checkout-trust" component="p">Pagamento protegido.</Typography>

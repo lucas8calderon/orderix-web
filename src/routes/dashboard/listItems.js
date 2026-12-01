@@ -8,6 +8,8 @@ import RoomServiceOutlinedIcon from '@mui/icons-material/RoomServiceOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
+import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
 import { PATHS, ROLES } from '../../services/accessControl';
 
 export const dashboardItems = [
@@ -40,7 +42,21 @@ export const dashboardItems = [
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
   },
   {
-    title: 'Fidelização',
+    title: 'Visão geral de marketing',
+    slug: 'marketing',
+    path: PATHS.APP_MARKETING,
+    icon: <CampaignOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Primeira compra',
+    slug: 'primeira-compra',
+    path: PATHS.APP_PRIMEIRA_COMPRA,
+    icon: <ConfirmationNumberOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Programa de fidelidade',
     slug: 'fidelizacao',
     path: PATHS.APP_FIDELIZACAO,
     icon: <LoyaltyOutlinedIcon />,

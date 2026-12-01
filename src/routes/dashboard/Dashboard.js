@@ -10,6 +10,9 @@ import { WaiterHome } from './WaiterHome';
 import { Settings } from './settings/Settings';
 import InventoryPanel from './inventory/Inventory';
 import LoyaltyAdmin from './loyalty/LoyaltyAdmin';
+import MarketingHub from './marketing/MarketingHub';
+import FirstPurchaseAdmin from './marketing/FirstPurchaseAdmin';
+import FirstPurchaseSuggestion from './marketing/FirstPurchaseSuggestion';
 import { getCurrentUser, logout } from '../../services/authService';
 import { canAccessRoute, getPostLoginPath, getRoleLabel, getVisibleDashboardItems, PATHS } from '../../services/accessControl';
 import { AppShell } from '../../commons/components/AppShell';
@@ -28,7 +31,7 @@ const GROUPS = [
   { label: 'Visão geral', slugs: ['dashboard'] },
   { label: 'Operação', slugs: ['atendimento', 'cozinha', 'garcom'] },
   { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
-  { label: 'Marketing', slugs: ['fidelizacao'] },
+  { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra'] },
   { label: 'Sistema', slugs: ['configuracoes'] },
 ];
 
@@ -60,6 +63,8 @@ export default function Dashboard() {
     produtos: <Menu />,
     estoque: <InventoryPanel />,
     fidelizacao: <LoyaltyAdmin />,
+    marketing: <MarketingHub />,
+    'primeira-compra': <FirstPurchaseAdmin />,
     atendimento: <Atendimento />,
     cozinha: <Kitchen initialFilter={navIntent?.kitchenFilter} />,
     garcom: <WaiterHome user={user} />,
@@ -120,6 +125,7 @@ export default function Dashboard() {
         <div className="workspace-launchpad__intro"><span>Seu centro de controle</span><strong>Vamos cuidar do seu negócio.</strong><p>Acompanhe os resultados e vá direto para a próxima tarefa.</p></div>
         <div className="workspace-launchpad__links">{visibleItems.filter(item => ['atendimento', 'cozinha', 'produtos', 'configuracoes'].includes(item.slug)).map(item => <Link key={item.slug} to={item.path}>{item.icon}<span>{item.title}</span></Link>)}</div>
       </section>}
+      {selectedItem.slug === 'dashboard' ? <FirstPurchaseSuggestion /> : null}
       {selectedItem.slug === 'dashboard' && onboarding.eligible ? (
         <SetupChecklist
           checklist={onboarding.checklist}

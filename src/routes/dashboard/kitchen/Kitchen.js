@@ -234,6 +234,9 @@ const OrderCard = ({ order, onStatusChange, index, onCardClick, getTimeAgo, focu
                                 <Typography variant="body2" color="text.secondary">
                                     {order.customerName}
                                 </Typography>
+                                {order.promoLabel ? (
+                                    <Chip label={order.promoLabel} size="small" color="success" variant="outlined" sx={{ ml: 1 }} />
+                                ) : null}
                                 <Chip
                                     label={orderTypeLabel(order.orderType)}
                                     size="small"
