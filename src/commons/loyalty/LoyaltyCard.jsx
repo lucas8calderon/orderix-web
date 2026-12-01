@@ -4,11 +4,28 @@ import { headline, missingLabel, onColor, percent, progressMessage, safeColor } 
 import { stampIconFor } from './stampIcons';
 import './LoyaltyCard.css';
 
-/** Tema da campanha: cor do programa ou a cor do delivery (variável CSS), nunca fixa no código. */
-export function loyaltyThemeStyle(color) {
+/**
+ * Tema da campanha: cor principal e fundo do cartão escolhidos pela loja (ou os padrões do CSS:
+ * cor do delivery e cartão claro). Texto, linhas e selos bloqueados seguem o contraste do fundo.
+ */
+export function loyaltyThemeStyle(color, background) {
+  const style = {};
   const primary = safeColor(color);
-  if (!primary) return undefined;
-  return { '--loyalty-primary': primary, '--loyalty-on-primary': onColor(primary) };
+  if (primary) {
+    style['--loyalty-primary'] = primary;
+    style['--loyalty-on-primary'] = onColor(primary);
+  }
+  const surface = safeColor(background);
+  if (surface) {
+    const dark = onColor(surface) === '#ffffff';
+    style['--loyalty-surface'] = surface;
+    style['--loyalty-surface-2'] = `color-mix(in srgb, ${surface} 88%, ${dark ? '#ffffff' : '#111827'})`;
+    style['--loyalty-text'] = dark ? '#f5f6f8' : '#111827';
+    style['--loyalty-muted'] = dark ? '#a3a9b6' : '#6b7280';
+    style['--loyalty-line'] = dark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(17, 24, 39, 0.10)';
+    style['--loyalty-line-strong'] = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(17, 24, 39, 0.22)';
+  }
+  return Object.keys(style).length ? style : undefined;
 }
 
 export function LoyaltyStamp({ index, earned, fresh, icon, imageUrl, size = 'md' }) {
@@ -68,7 +85,7 @@ export default function LoyaltyCard({
   return (
     <section
       className={`loyalty-card${ready ? ' is-ready' : ''}${celebrate ? ' is-celebrating' : ''}${preview ? ' is-preview' : ''}`}
-      style={loyaltyThemeStyle(program?.primaryColor)}
+      style={loyaltyThemeStyle(program?.primaryColor, program?.cardBackgroundColor)}
       aria-label={`${programName} de ${storeName || 'loja'}`}
     >
       <header className="loyalty-card__header">

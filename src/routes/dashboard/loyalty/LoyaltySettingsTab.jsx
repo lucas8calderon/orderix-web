@@ -25,6 +25,7 @@ function toForm(program) {
     description: program?.description || '',
     stampImageUrl: program?.stampImageUrl || '',
     primaryColor: program?.primaryColor || '',
+    cardBackgroundColor: program?.cardBackgroundColor || '',
     minimumOrderAmount: String(program?.minimumOrderAmount ?? 0),
     minimumRedemptionAmount: String(program?.minimumRedemptionAmount ?? 0),
     rewardValidityDays: String(program?.rewardValidityDays ?? 30),
@@ -34,6 +35,32 @@ function toForm(program) {
 function toMoney(value) {
   const number = Number(String(value || '0').replace(',', '.'));
   return Number.isFinite(number) && number >= 0 ? Number(number.toFixed(2)) : NaN;
+}
+
+/** Campo de cor com seletor nativo e texto #RRGGBB (mesmo padrão para cor principal e fundo). */
+function ColorField({ label, value, fallback, helperText, onChange }) {
+  return (
+    <TextField
+      label={label} value={value} onChange={(e) => onChange(e.target.value)} placeholder="#RRGGBB"
+      helperText={helperText} sx={{ flex: 1 }}
+      InputProps={{
+        startAdornment: (
+          <InputAdornment position="start">
+            <input
+              type="color" aria-label={`Escolher ${label.toLowerCase()}`} value={safeColor(value) || fallback}
+              onChange={(e) => onChange(e.target.value.toUpperCase())}
+              style={{ width: 28, height: 28, border: 0, padding: 0, background: 'none', cursor: 'pointer' }}
+            />
+          </InputAdornment>
+        ),
+        endAdornment: value ? (
+          <InputAdornment position="end">
+            <Button size="small" onClick={() => onChange('')}>Padrão</Button>
+          </InputAdornment>
+        ) : null,
+      }}
+    />
+  );
 }
 
 export default function LoyaltySettingsTab({ program, onSaved }) {
@@ -79,7 +106,7 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
     if (!Number.isInteger(rewardValidityDays) || rewardValidityDays < 1 || rewardValidityDays > 365) {
       return setMessage({ severity: 'error', text: 'A validade do brinde deve ficar entre 1 e 365 dias.' });
     }
-    if (next.primaryColor && !safeColor(next.primaryColor)) {
+    if ((next.primaryColor && !safeColor(next.primaryColor)) || (next.cardBackgroundColor && !safeColor(next.cardBackgroundColor))) {
       return setMessage({ severity: 'error', text: 'Use uma cor no formato #RRGGBB.' });
     }
     setSaving(true);
@@ -96,6 +123,7 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
         stampIcon: next.stampIcon,
         stampImageUrl: next.stampIcon === 'CUSTOM' ? next.stampImageUrl : '',
         primaryColor: next.primaryColor,
+        cardBackgroundColor: next.cardBackgroundColor,
       });
       onSaved(response.data);
       setMessage({ severity: 'success', text: 'Configurações salvas. Recompensas já conquistadas continuam valendo.' });
@@ -246,21 +274,20 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
             <Alert severity="info" sx={{ mt: 1 }}>Sua loja ainda não tem logo no delivery. Envie em Configurações › Delivery.</Alert>
           ) : null}
 
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }} alignItems={{ sm: 'center' }}>
-            <TextField
-              label="Cor principal da campanha" value={form.primaryColor} onChange={set('primaryColor')} placeholder="#RRGGBB"
-              helperText="Vazio = cor do seu delivery." sx={{ flex: 1 }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <input
-                      type="color" aria-label="Escolher cor" value={safeColor(form.primaryColor) || '#2563eb'}
-                      onChange={(e) => setForm((c) => ({ ...c, primaryColor: e.target.value.toUpperCase() }))}
-                      style={{ width: 28, height: 28, border: 0, padding: 0, background: 'none', cursor: 'pointer' }}
-                    />
-                  </InputAdornment>
-                ),
-              }}
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}>
+            <ColorField
+              label="Cor principal da campanha"
+              value={form.primaryColor}
+              fallback="#2563eb"
+              helperText="Vazio = cor do seu delivery."
+              onChange={(value) => setForm((c) => ({ ...c, primaryColor: value }))}
+            />
+            <ColorField
+              label="Cor de fundo do cartão"
+              value={form.cardBackgroundColor}
+              fallback="#ffffff"
+              helperText="Vazio = cartão claro (branco)."
+              onChange={(value) => setForm((c) => ({ ...c, cardBackgroundColor: value }))}
             />
           </Stack>
 

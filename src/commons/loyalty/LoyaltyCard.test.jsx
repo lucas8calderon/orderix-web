@@ -33,10 +33,18 @@ describe('LoyaltyCard', () => {
   });
 
   it('usa a cor da campanha sem cor fixa no código', () => {
-    const { container } = render(<LoyaltyCard program={program} stamps={1} />);
-    const card = container.querySelector('.loyalty-card');
-    expect(card.style.getPropertyValue('--loyalty-primary')).toBe('#FACC15');
-    const { container: other } = render(<LoyaltyCard program={{ ...program, primaryColor: null }} stamps={1} />);
-    expect(other.querySelector('.loyalty-card').getAttribute('style')).toBeNull();
+    render(<LoyaltyCard storeName="Loja A" program={program} stamps={1} />);
+    expect(screen.getByRole('region', { name: /Loja A/ }).style.getPropertyValue('--loyalty-primary')).toBe('#FACC15');
+  });
+
+  it('é claro por padrão e segue a cor de fundo escolhida, com texto legível', () => {
+    render(<LoyaltyCard storeName="Padrão" program={{ ...program, primaryColor: null }} stamps={1} />);
+    expect(screen.getByRole('region', { name: /Padrão/ })).not.toHaveAttribute('style');
+    render(<LoyaltyCard storeName="Escuro" program={{ ...program, cardBackgroundColor: '#111827' }} stamps={1} />);
+    const dark = screen.getByRole('region', { name: /Escuro/ }).style;
+    expect(dark.getPropertyValue('--loyalty-surface')).toBe('#111827');
+    expect(dark.getPropertyValue('--loyalty-text')).toBe('#f5f6f8');
+    render(<LoyaltyCard storeName="Creme" program={{ ...program, cardBackgroundColor: '#FFF7E6' }} stamps={1} />);
+    expect(screen.getByRole('region', { name: /Creme/ }).style.getPropertyValue('--loyalty-text')).toBe('#111827');
   });
 });

@@ -331,6 +331,6 @@
 .loyalty-order-stamp.is-EARNED { color: #16a34a; font-weight: 700; }
 .loyalty-order-stamp.is-PENDING { opacity: 0.75; }
 .loyalty-order-stamp.is-REVERSED { color: #9ca3af; }
-.loyalty-skeleton { height: 360px; border-radius: 20px; background: linear-gradient(90deg, #1b1e24, #262a32, #1b1e24); background-size: 200% 100%; animation: loyalty-skel 1.4s linear infinite; }
+.loyalty-skeleton { height: 360px; border-radius: 20px; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); background-size: 200% 100%; animation: loyalty-skel 1.4s linear infinite; }
 @keyframes loyalty-skel { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .loyalty-skeleton { animation: none; } }

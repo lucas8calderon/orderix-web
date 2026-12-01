@@ -63,8 +63,8 @@ describe('LoyaltyRewardExperience', () => {
     claimDeliveryLoyaltyReward.mockResolvedValue({ data: reward });
     renderXp();
     fireEvent.click(await screen.findByRole('radio', { name: /Porção de batata frita/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ })); });
-    expect(claimDeliveryLoyaltyReward).toHaveBeenCalledWith('minions', { productId: 100, claimKey: 'claim-key-0001' });
+    fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ }));
+    await waitFor(() => expect(claimDeliveryLoyaltyReward).toHaveBeenCalledWith('minions', { productId: 100, claimKey: 'claim-key-0001' }));
     expect(screen.getByText(String(COUNTDOWN_SECONDS))).toBeInTheDocument();
     expect(screen.queryByText('Recompensa desbloqueada')).not.toBeInTheDocument();
     for (let i = 0; i < COUNTDOWN_SECONDS; i += 1) {
@@ -82,8 +82,8 @@ describe('LoyaltyRewardExperience', () => {
     claimDeliveryLoyaltyReward.mockResolvedValue({ data: reward });
     renderXp();
     fireEvent.click(await screen.findByRole('radio', { name: /Porção de batata frita/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ })); });
-    fireEvent.click(screen.getByRole('button', { name: 'Pular animação' }));
+    fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pular animação' }));
     expect(await screen.findByText('Recompensa desbloqueada')).toBeInTheDocument();
   });
 
@@ -92,7 +92,7 @@ describe('LoyaltyRewardExperience', () => {
     claimDeliveryLoyaltyReward.mockResolvedValue({ data: reward });
     renderXp();
     fireEvent.click(await screen.findByRole('radio', { name: /Porção de batata frita/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ })); });
+    fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ }));
     expect(await screen.findByText('Recompensa desbloqueada')).toBeInTheDocument();
     expect(screen.queryByText('Pular animação')).not.toBeInTheDocument();
   });
@@ -104,9 +104,10 @@ describe('LoyaltyRewardExperience', () => {
       .mockResolvedValueOnce({ data: reward });
     renderXp();
     fireEvent.click(await screen.findByRole('radio', { name: /Porção de batata frita/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ })); });
+    fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ }));
     expect(await screen.findByText(/Não foi possível registrar seu brinde/)).toBeInTheDocument();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ })); });
+    await screen.findByRole('button', { name: /Revelar meu brinde/ });
+    fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ }));
     await waitFor(() => expect(claimDeliveryLoyaltyReward).toHaveBeenCalledTimes(2));
     const keys = claimDeliveryLoyaltyReward.mock.calls.map((call) => call[1].claimKey);
     expect(new Set(keys).size).toBe(1);
@@ -117,7 +118,7 @@ describe('LoyaltyRewardExperience', () => {
     claimDeliveryLoyaltyReward.mockRejectedValue({ response: { data: { message: 'Você ainda não tem selos suficientes para recuperar um brinde.' } } });
     renderXp();
     fireEvent.click(await screen.findByRole('radio', { name: /Porção de batata frita/ }));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ })); });
+    fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ }));
     expect(await screen.findByText(/selos suficientes/)).toBeInTheDocument();
     expect(screen.queryByText('Recompensa desbloqueada')).not.toBeInTheDocument();
   });
