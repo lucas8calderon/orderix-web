@@ -1,4 +1,4 @@
-import { PHASE, detectQuality, msUntilNextPhase, orbitSample, phaseAt, secondsLeft } from './rewardTimeline';
+import { PHASE, decorAssets, decorSegment, detectQuality, msUntilNextPhase, phaseAt, secondsLeft } from './rewardTimeline';
 import { rewardReducer } from './useRewardSequence';
 
 describe('linha do tempo da experiência', () => {
@@ -35,11 +35,16 @@ describe('linha do tempo da experiência', () => {
     expect(detectQuality(env({ hardwareConcurrency: 8 }, true))).toBe('reduced');
   });
 
-  it('órbita mostra só amostra de produtos disponíveis', () => {
-    const list = Array.from({ length: 9 }, (_, i) => ({ productId: i, available: i !== 1 }));
-    const sample = orbitSample(list, 6);
-    expect(sample).toHaveLength(6);
-    expect(sample.some((p) => p.productId === 1)).toBe(false);
+  it('órbita usa ilustrações locais por segmento, nunca fotos do catálogo', () => {
+    expect(decorSegment('PIZZA')).toBe('pizza');
+    expect(decorSegment('ICECREAM')).toBe('acai');
+    expect(decorSegment('LOGO')).toBe('generic');
+    expect(decorSegment(undefined)).toBe('generic');
+    const burger = decorAssets('BURGER', 5, '');
+    expect(burger.map((a) => a.name)).toEqual(['burger', 'fries', 'soda', 'gift', 'star']);
+    expect(burger[0].src).toBe('/weper-fideliza/v1/burger.svg');
+    expect(decorAssets('PIZZA', 4, '').map((a) => a.name)).toEqual(['pizza', 'soda', 'ice-cream', 'gift']);
+    expect(decorAssets('ACAI', 0, '')).toEqual([]);
   });
 });
 

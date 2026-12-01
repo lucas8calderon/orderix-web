@@ -75,13 +75,36 @@ export function detectQuality(env = typeof window !== 'undefined' ? window : und
 }
 
 export const QUALITY = {
-  full: { orbitCount: 6, particles: 18, sparkles: 8 },
+  full: { orbitCount: 5, particles: 18, sparkles: 8 },
   lite: { orbitCount: 4, particles: 10, sparkles: 0 },
   reduced: { orbitCount: 0, particles: 0, sparkles: 0 },
 };
 
-/** Amostra visual dos produtos (no máximo N), sem relação com a recompensa concedida. */
-export function orbitSample(products, count) {
-  const list = (products || []).filter((p) => p && p.available !== false);
-  return list.slice(0, Math.max(0, count));
+/**
+ * Ilustrações próprias do Weper Fideliza (public/weper-fideliza/v1, SVG locais e versionados).
+ * São só decoração: não representam os brindes disponíveis nem chances de sorteio.
+ */
+export const DECOR_VERSION = 'v1';
+const DECOR_SETS = {
+  burger: ['burger', 'fries', 'soda', 'gift', 'star'],
+  pizza: ['pizza', 'soda', 'ice-cream', 'gift', 'star'],
+  acai: ['acai', 'ice-cream', 'star', 'gift', 'soda'],
+  hotdog: ['hot-dog', 'fries', 'soda', 'gift', 'star'],
+  generic: ['burger', 'pizza', 'soda', 'gift', 'star'],
+};
+/** O ícone de selo escolhido pela loja já indica o segmento; sem ele, composição genérica. */
+const SEGMENT_BY_STAMP = {
+  BURGER: 'burger', FRIES: 'burger', SODA: 'burger',
+  PIZZA: 'pizza',
+  ACAI: 'acai', ICECREAM: 'acai',
+  HOTDOG: 'hotdog',
+};
+
+export function decorSegment(stampIcon) {
+  return SEGMENT_BY_STAMP[stampIcon] || 'generic';
+}
+
+export function decorAssets(stampIcon, count, base = process.env.PUBLIC_URL || '') {
+  return DECOR_SETS[decorSegment(stampIcon)].slice(0, Math.max(0, count))
+    .map((name) => ({ name, src: `${base}/weper-fideliza/${DECOR_VERSION}/${name}.svg` }));
 }

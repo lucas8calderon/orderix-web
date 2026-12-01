@@ -137,15 +137,16 @@
   animation: rx-orbit var(--rx-orbit-ms, 12s) linear infinite; animation-delay: var(--rx-delay);
   will-change: transform;
 }
-.rx-orbit__disc {
-  display: block; box-sizing: border-box; /* span inline partia borda e sombra em fragmentos */
-  width: 100%; height: 100%; border-radius: 50%; padding: 5px;
-  background: rgba(37, 99, 235, .22); border: 1px solid rgba(191, 219, 254, .45);
-  box-shadow: 0 8px 18px rgba(2, 6, 23, .45);
+.rx-orbit__art {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  animation: rx-bob 2.6s ease-in-out var(--rx-float-delay, 0s) infinite; will-change: transform;
 }
-.rx-orbit__disc span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: rgba(255, 255, 255, .94); overflow: hidden; }
-.rx-orbit__disc img { width: 84%; height: 84%; object-fit: contain; }
-.rx-orbit__disc svg { width: 50%; height: 50%; color: var(--rx-primary); }
+.rx-orbit__lines {
+  position: absolute; left: 50%; top: 50%; width: calc(var(--rx-rx) * 2 + 40px); height: calc(var(--rx-ry) * 2 + 36px);
+  transform: translate(-50%, -50%); overflow: visible; opacity: .55;
+}
+.rx-orbit__lines ellipse { fill: none; stroke: rgba(147, 197, 253, .28); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 3 6; }
+.rx-orbit__lines ellipse + ellipse { stroke: rgba(147, 197, 253, .14); }
 
 /* ------------------------------------------------------------ partículas */
 .rx-sparkles { position: absolute; inset: 0; pointer-events: none; }
@@ -259,6 +260,7 @@
 @keyframes rx-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .82; transform: scale(1.06); } }
 @keyframes rx-gift-in { from { opacity: 0; transform: scale(.86) translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
 @keyframes rx-gift-out { to { opacity: 0; transform: scale(.9); } }
+@keyframes rx-bob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -5px, 0); } }
 @keyframes rx-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -7px, 0); } }
 @keyframes rx-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1.6deg); } 75% { transform: rotate(1.6deg); } }
 @keyframes rx-lid-open {

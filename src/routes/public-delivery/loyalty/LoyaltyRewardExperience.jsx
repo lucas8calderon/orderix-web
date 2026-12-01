@@ -5,12 +5,12 @@ import { Gift, Volume2, VolumeX, X } from 'lucide-react';
 import { formatCurrency } from '../../../services/accessControl';
 import { claimDeliveryLoyaltyReward, getDeliveryLoyaltyEligibleProducts, newClaimKey } from '../../../services/loyaltyService';
 import {
-  ANIMATED_PHASES, PHASE, PHASE_COPY, QUALITY, SEQUENCE_MS, detectQuality, orbitSample,
+  ANIMATED_PHASES, PHASE, PHASE_COPY, QUALITY, SEQUENCE_MS, decorAssets, detectQuality,
 } from './reward/rewardTimeline';
 import { useRewardSequence } from './reward/useRewardSequence';
 import { useRewardSound } from './reward/useRewardSound';
 import {
-  AmbientSparkles, OrbitingRewardProducts, ParticleBurst, PremiumGiftBox, RewardCountdownRing, weperMark,
+  AmbientSparkles, OrbitingRewardDecor, ParticleBurst, PremiumGiftBox, RewardCountdownRing, weperMark,
 } from './reward/RewardVisuals';
 import RewardReveal from './reward/RewardReveal';
 import './reward/reward.css';
@@ -103,7 +103,8 @@ export default function LoyaltyRewardExperience({ open, slug, storeName, program
   const revealed = phase === PHASE.REVEAL || phase === PHASE.COMPLETED;
   const beforeClaim = phase === PHASE.IDLE || phase === PHASE.LOADING_REWARD || phase === PHASE.ERROR;
   const available = useMemo(() => products.filter((p) => p.available), [products]);
-  const orbit = useMemo(() => orbitSample(available, settings.orbitCount), [available, settings.orbitCount]);
+  // Decoração padronizada por segmento (ícone de selo da loja); a foto real só aparece na revelação.
+  const decor = useMemo(() => decorAssets(program?.stampIcon, settings.orbitCount), [program?.stampIcon, settings.orbitCount]);
   const copy = PHASE_COPY[phase] || PHASE_COPY[PHASE.INTRO];
   const busy = phase === PHASE.LOADING_REWARD;
   const shownError = error || loadError;
@@ -167,7 +168,7 @@ export default function LoyaltyRewardExperience({ open, slug, storeName, program
             <div className="rx-stage">
               <span className="rx-glow" aria-hidden="true" />
               <span className="rx-beam" aria-hidden="true" />
-              <OrbitingRewardProducts products={orbit} />
+              <OrbitingRewardDecor items={decor} />
               <PremiumGiftBox />
               {phase === PHASE.ORBITING ? <AmbientSparkles count={settings.sparkles} /> : null}
               {phase === PHASE.OPENING ? <ParticleBurst count={settings.particles} distance={130} /> : null}

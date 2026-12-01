@@ -23,7 +23,7 @@ export default function RewardReveal({ reward, particles, minimumRedemption, onO
         <span className="rx-pedestal__plate">
           {reward.productImage
             ? <img src={reward.productImage} alt={reward.productName} width="180" height="180" decoding="async" />
-            : <Gift aria-label={reward.productName} />}
+            : <img src={`${process.env.PUBLIC_URL || ''}/weper-fideliza/v1/gift.svg`} alt={reward.productName} width="140" height="140" />}
         </span>
         <ParticleBurst count={particles} distance={150} />
       </div>

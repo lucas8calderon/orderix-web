@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Gift } from 'lucide-react';
 import weperMark from '../../../../assets/images/weper-mark-w.webp';
 import { SEQUENCE_MS, secondsLeft } from './rewardTimeline';
 
@@ -20,22 +19,24 @@ export function PremiumGiftBox() {
 }
 
 /**
- * Amostra visual dos produtos em órbita elíptica (CSS puro, sem re-render).
- * Cada item usa a mesma animação com atraso diferente; a profundidade vem da escala e do z-index.
+ * Ilustrações padronizadas em órbita elíptica (CSS puro, sem re-render), com linhas orbitais
+ * discretas. A flutuação vertical fica numa camada interna, separada do movimento orbital.
  */
-export function OrbitingRewardProducts({ products, durationMs = 12000 }) {
-  if (!products.length) return null;
+export function OrbitingRewardDecor({ items, durationMs = 13000 }) {
+  if (!items.length) return null;
   return (
     <div className="rx-orbit" aria-hidden="true">
-      {products.map((product, i) => (
+      <svg className="rx-orbit__lines" viewBox="0 0 300 120" preserveAspectRatio="none">
+        <ellipse cx="150" cy="60" rx="148" ry="58" />
+        <ellipse cx="150" cy="60" rx="118" ry="44" />
+      </svg>
+      {items.map((item, i) => (
         <span
-          key={product.productId}
+          key={item.name}
           className="rx-orbit__item"
-          style={{ '--rx-delay': `${-(durationMs * i) / products.length}ms`, '--rx-orbit-ms': `${durationMs}ms` }}
+          style={{ '--rx-delay': `${-(durationMs * i) / items.length}ms`, '--rx-orbit-ms': `${durationMs}ms`, '--rx-float-delay': `${-i * 0.7}s` }}
         >
-          <span className="rx-orbit__disc">
-            <span>{product.image ? <img src={product.image} alt="" width="48" height="48" loading="eager" decoding="async" /> : <Gift />}</span>
-          </span>
+          <img className="rx-orbit__art" src={item.src} alt="" width="56" height="56" decoding="async" />
         </span>
       ))}
     </div>
