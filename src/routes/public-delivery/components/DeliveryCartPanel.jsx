@@ -15,6 +15,7 @@ export default function DeliveryCartPanel({
   onContinue,
   onCheckout,
   showContinue = true,
+  loyaltySlot = null,
 }) {
   if (!items?.length) {
     return (
@@ -59,6 +60,7 @@ export default function DeliveryCartPanel({
           </li>
         ))}
       </ul>
+      {loyaltySlot}
       <Divider sx={{ my: 1 }} />
       <div className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></div>
       <div className="delivery-line"><span>Entrega</span><span>{deliveryFeeText || formatCurrency(totals.deliveryFee)}</span></div>

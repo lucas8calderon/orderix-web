@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -87,6 +87,9 @@ import {
 } from './utils/neighborhoodPlace';
 import { clearServiceAddress, readServiceAddress, writeServiceAddress } from './utils/serviceAddress';
 import WeperPlatformPromo, { WEPER_PLATFORM_NOTE_DELIVERY } from '../../components/WeperPlatformPromo';
+import LoyaltyMenuBanner from './loyalty/LoyaltyMenuBanner';
+import LoyaltyCartSection from './loyalty/LoyaltyCartSection';
+import { readSelectedReward, useDeliveryLoyalty, writeSelectedReward } from './loyalty/useDeliveryLoyalty';
 import './PublicDelivery.css';
 import './components/DeliveryCheckout.css';
 
@@ -113,6 +116,7 @@ const emptyCheckout = {
 export default function PublicDelivery() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobile = useMediaQuery('(max-width:600px)');
   const isDesktop = useMediaQuery('(min-width:1024px)');
   const [catalog, setCatalog] = useState(null);
@@ -151,6 +155,19 @@ export default function PublicDelivery() {
   const [pixCreating, setPixCreating] = useState(false);
   const [serviceAddress, setServiceAddress] = useState(() => readServiceAddress(slug));
   const [addressGateOpen, setAddressGateOpen] = useState(false);
+  // Weper Fideliza: o brinde vai como loyaltyRewardId; preço e validade são conferidos no backend.
+  const loyalty = useDeliveryLoyalty(slug, customer?.token);
+  const [loyaltyRewardId, setLoyaltyRewardId] = useState(() => readSelectedReward(slug));
+  const selectLoyaltyReward = (rewardId) => {
+    setLoyaltyRewardId(rewardId);
+    writeSelectedReward(slug, rewardId);
+  };
+  useEffect(() => {
+    if (location.state?.openCart) setCartOpen(true);
+  }, [location.state]);
+  const selectedLoyaltyReward = customer?.token && loyaltyRewardId
+    ? (loyalty.progress?.rewards || []).find((reward) => reward.id === loyaltyRewardId && reward.status === 'AVAILABLE') || null
+    : null;
   const checkoutAfterAddressRef = useRef(false);
 
   useEffect(() => {
@@ -757,6 +774,7 @@ export default function PublicDelivery() {
             : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
+        loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
         items: cart.items.map((item) => ({
           productId: item.productId,
           variationId: item.variationId || null,
@@ -777,6 +795,10 @@ export default function PublicDelivery() {
         ? window.crypto.randomUUID()
         : `${Date.now()}-${Math.random()}`;
       const response = await createDeliveryOrder(slug, payload, idempotencyKey);
+      if (payload.loyaltyRewardId) {
+        selectLoyaltyReward(null);
+        loyalty.reload();
+      }
       const publicToken = response.data?.publicToken;
       if (publicToken) {
         writeLastOrder(slug, {
@@ -913,6 +935,16 @@ export default function PublicDelivery() {
               />
             ) : null}
 
+            {!query.trim() ? (
+              <LoyaltyMenuBanner
+                program={loyalty.program}
+                progress={loyalty.progress}
+                loggedIn={Boolean(customer?.token)}
+                onOpenCard={() => navigate(`/delivery/${encodeURIComponent(slug)}/conta/pedidos`)}
+                onLogin={() => setAuthOpen(true)}
+              />
+            ) : null}
+
             <DeliveryMenuSearch value={query} onChange={setQuery} />
 
             {!query.trim() && navCategories.length > 0 ? (
@@ -984,6 +1016,17 @@ export default function PublicDelivery() {
                   deliveryFeeText={distancePricing ? 'Calculada no endereço' : ''}
                   closed={closed}
                   showContinue={false}
+                  loyaltySlot={(
+                    <LoyaltyCartSection
+                      program={loyalty.program}
+                      progress={loyalty.progress}
+                      paidSubtotal={totals.subtotal}
+                      selectedRewardId={loyaltyRewardId}
+                      onSelect={selectLoyaltyReward}
+                      loggedIn={Boolean(customer?.token)}
+                      onLogin={() => setAuthOpen(true)}
+                    />
+                  )}
                   onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
                   onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
                   onClear={() => { clearCart(slug); setCart({ items: [] }); }}
@@ -1154,6 +1197,17 @@ export default function PublicDelivery() {
             onClear={() => { clearCart(slug); setCart({ items: [] }); }}
             onContinue={() => setCartOpen(false)}
             onCheckout={beginCheckout}
+            loyaltySlot={(
+              <LoyaltyCartSection
+                program={loyalty.program}
+                progress={loyalty.progress}
+                paidSubtotal={totals.subtotal}
+                selectedRewardId={loyaltyRewardId}
+                onSelect={selectLoyaltyReward}
+                loggedIn={Boolean(customer?.token)}
+                onLogin={() => setAuthOpen(true)}
+              />
+            )}
           />
         </DialogContent>
       </Dialog>
@@ -1403,6 +1457,12 @@ export default function PublicDelivery() {
           />
           <Box className="delivery-checkout-summary">
             <Box className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></Box>
+            {selectedLoyaltyReward ? (
+              <Box className="delivery-line">
+                <span>Brinde fidelidade · {selectedLoyaltyReward.productName}</span>
+                <span><s>{formatCurrency(selectedLoyaltyReward.originalPrice)}</s> R$ 0,00</span>
+              </Box>
+            ) : null}
             <Box className="delivery-line">
               <span>Entrega</span>
               <span>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import LoyaltyTrackingNote from './loyalty/LoyaltyTrackingNote';
 import {
   Alert,
   Box,
@@ -238,6 +239,8 @@ export default function DeliveryTrackingView({
         </ol>
       ) : null}
 
+      <LoyaltyTrackingNote order={order} />
+
       <section className="dt-summary-card" aria-label="Resumo do pedido">
         <div className="dt-summary-head">
           <Typography className="dt-summary-title" component="h2">Resumo do pedido</Typography>
@@ -365,6 +368,11 @@ export default function DeliveryTrackingView({
           {order.observation ? (
             <Typography className="dt-details-obs" sx={{ mt: 2 }}>
               Obs. do pedido: {order.observation}
+            </Typography>
+          ) : null}
+          {Number(order.loyaltyDiscount) > 0 ? (
+            <Typography className="dt-details-obs" sx={{ mt: 2 }}>
+              Brinde de fidelidade: {formatCurrency(order.loyaltyDiscount)} concedidos de graça (não somados ao total).
             </Typography>
           ) : null}
           <Collapse in>

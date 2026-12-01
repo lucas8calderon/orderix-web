@@ -7,6 +7,7 @@ import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import RoomServiceOutlinedIcon from '@mui/icons-material/RoomServiceOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
 import { PATHS, ROLES } from '../../services/accessControl';
 
 export const dashboardItems = [
@@ -36,6 +37,13 @@ export const dashboardItems = [
     slug: 'estoque',
     path: PATHS.APP_ESTOQUE,
     icon: <Inventory2OutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Fidelização',
+    slug: 'fidelizacao',
+    path: PATHS.APP_FIDELIZACAO,
+    icon: <LoyaltyOutlinedIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
   },
   {

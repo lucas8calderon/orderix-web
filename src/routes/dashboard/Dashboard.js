@@ -9,6 +9,7 @@ import { Employees } from './employees/Employees';
 import { WaiterHome } from './WaiterHome';
 import { Settings } from './settings/Settings';
 import InventoryPanel from './inventory/Inventory';
+import LoyaltyAdmin from './loyalty/LoyaltyAdmin';
 import { getCurrentUser, logout } from '../../services/authService';
 import { canAccessRoute, getPostLoginPath, getRoleLabel, getVisibleDashboardItems, PATHS } from '../../services/accessControl';
 import { AppShell } from '../../commons/components/AppShell';
@@ -27,6 +28,7 @@ const GROUPS = [
   { label: 'Visão geral', slugs: ['dashboard'] },
   { label: 'Operação', slugs: ['atendimento', 'cozinha', 'garcom'] },
   { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
+  { label: 'Marketing', slugs: ['fidelizacao'] },
   { label: 'Sistema', slugs: ['configuracoes'] },
 ];
 
@@ -57,6 +59,7 @@ export default function Dashboard() {
     colaboradores: <Employees />,
     produtos: <Menu />,
     estoque: <InventoryPanel />,
+    fidelizacao: <LoyaltyAdmin />,
     atendimento: <Atendimento />,
     cozinha: <Kitchen initialFilter={navIntent?.kitchenFilter} />,
     garcom: <WaiterHome user={user} />,
