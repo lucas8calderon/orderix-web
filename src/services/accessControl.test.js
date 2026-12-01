@@ -191,8 +191,10 @@ describe('canAccessRoute', () => {
     expect(canAccessRoute(admin, PATHS.SUBSCRIPTION_BLOCKED)).toBe(true);
 
     const pending = user({ subscriptionActive: false, subscriptionStatus: 'PENDING' });
-    expect(isLimitedSubscription(pending)).toBe(false);
-    expect(canAccessRoute(pending, PATHS.APP_DASHBOARD)).toBe(false);
+    expect(isLimitedSubscription(pending)).toBe(true);
+    expect(canAccessRoute(pending, PATHS.APP_DASHBOARD)).toBe(true);
+    expect(canAccessRoute(pending, `${PATHS.APP_CONFIGURACOES}/empresa`)).toBe(true);
+    expect(canAccessRoute(pending, PATHS.APP_PRODUTOS)).toBe(false);
 
     const kitchen = user({ role: ROLES.KITCHEN, subscriptionActive: false, subscriptionStatus: 'BLOCKED' });
     expect(canAccessRoute(kitchen, PATHS.APP_COZINHA)).toBe(true);

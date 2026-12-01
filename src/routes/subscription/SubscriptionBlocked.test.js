@@ -148,7 +148,7 @@ test('reativação confirmada pelo backend atualiza a sessão e abre o painel', 
   expect(JSON.parse(localStorage.getItem('weper.user')).subscriptionActive).toBe(true);
 });
 
-test('assinatura pendente não oferece rotas operacionais', async () => {
+test('assinatura pendente mostra a mensalidade e o Pix de liberação', async () => {
   saveSession('token', {
     role: 'STORE_ADMIN',
     storeId: 10,
@@ -157,15 +157,30 @@ test('assinatura pendente não oferece rotas operacionais', async () => {
   });
   mockReads({
     me: { subscriptionActive: false, subscriptionStatus: 'PENDING', role: 'STORE_ADMIN' },
+    center: {
+      price: 39.9,
+      payableInvoiceId: 9,
+      attention: 'SUSPENDED',
+      installments: [{
+        id: 'invoice-9',
+        invoiceId: 9,
+        competenceLabel: 'Novembro 2026',
+        amount: 39.9,
+        status: 'OVERDUE',
+        needsAttention: true,
+      }],
+    },
   });
+  axios.post.mockResolvedValue({ data: { id: 9, status: 'OPEN', pix: { qrCode: '000201', expiresAt: '2026-11-23T00:00:00' } } });
 
   renderPage();
 
-  expect(screen.getByRole('heading', { name: 'Assinatura indisponível' })).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Consultar minha loja' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Regularizar assinatura' })).not.toBeInTheDocument();
-  await waitFor(() => expect(axios.get).toHaveBeenCalledWith('/api/auth/me'));
-  expect(axios.get).not.toHaveBeenCalledWith('/api/billing/subscription/center');
+  expect(screen.getByRole('heading', { name: 'Sua assinatura está suspensa' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Consultar minha loja' })).toBeInTheDocument();
+  expect(await screen.findByText('R$ 39,90')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Regularizar assinatura' }));
+  expect(await screen.findByRole('heading', { name: 'Regularizar mensalidade' })).toBeInTheDocument();
+  expect(axios.get).toHaveBeenCalledWith('/api/billing/subscription/center');
 });
 
 test('cozinha conclui pedidos em andamento e não regulariza', async () => {
