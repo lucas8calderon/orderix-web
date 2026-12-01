@@ -8,6 +8,9 @@ import RoomServiceOutlinedIcon from '@mui/icons-material/RoomServiceOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
+import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
 import { PATHS, ROLES } from '../../services/accessControl';
 
 export const dashboardItems = [
@@ -37,6 +40,27 @@ export const dashboardItems = [
     slug: 'estoque',
     path: PATHS.APP_ESTOQUE,
     icon: <Inventory2OutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Visão geral de marketing',
+    slug: 'marketing',
+    path: PATHS.APP_MARKETING,
+    icon: <CampaignOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Primeira compra',
+    slug: 'primeira-compra',
+    path: PATHS.APP_PRIMEIRA_COMPRA,
+    icon: <ConfirmationNumberOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Programa de fidelidade',
+    slug: 'fidelizacao',
+    path: PATHS.APP_FIDELIZACAO,
+    icon: <LoyaltyOutlinedIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
   },
   {

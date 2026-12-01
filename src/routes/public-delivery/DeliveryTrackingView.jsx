@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import FirstPurchaseTrackingNote from './marketing/FirstPurchaseTrackingNote';
 import {
   Alert,
   Box,
@@ -238,6 +239,8 @@ export default function DeliveryTrackingView({
         </ol>
       ) : null}
 
+      <FirstPurchaseTrackingNote order={order} />
+
       <section className="dt-summary-card" aria-label="Resumo do pedido">
         <div className="dt-summary-head">
           <Typography className="dt-summary-title" component="h2">Resumo do pedido</Typography>
@@ -365,6 +368,21 @@ export default function DeliveryTrackingView({
           {order.observation ? (
             <Typography className="dt-details-obs" sx={{ mt: 2 }}>
               Obs. do pedido: {order.observation}
+            </Typography>
+          ) : null}
+          {Number(order.promoDiscount) > 0 ? (
+            <Typography className="dt-details-obs" sx={{ mt: 2 }}>
+              Desconto primeira compra: − {formatCurrency(order.promoDiscount)}
+            </Typography>
+          ) : null}
+          {Number(order.promoDeliveryDiscount) > 0 ? (
+            <Typography className="dt-details-obs" sx={{ mt: 1 }}>
+              Desconto na entrega (primeira compra): − {formatCurrency(order.promoDeliveryDiscount)}
+            </Typography>
+          ) : null}
+          {Number(order.loyaltyDiscount) > 0 ? (
+            <Typography className="dt-details-obs" sx={{ mt: 2 }}>
+              Brinde de fidelidade: {formatCurrency(order.loyaltyDiscount)} concedidos de graça (não somados ao total).
             </Typography>
           ) : null}
           <Collapse in>

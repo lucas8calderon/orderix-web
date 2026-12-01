@@ -223,8 +223,11 @@ function deliveryOrderBlock(order, options) {
     ${cancelled ? `<strong>Cancelado${reason ? `: ${escape(reason)}` : ''}</strong>` : ''}
     ${productArticles(order)}
     ${text(order?.observation) ? `<p><strong>Observação do pedido:</strong> ${escape(order.observation)}</p>` : ''}
+    ${Number(order?.promoDiscountAmount) > 0 ? `<div class="line"><span>Desconto ${escape(order?.promoLabel || 'promocional').toLowerCase()}</span><span>- ${escape(money(order.promoDiscountAmount))}</span></div>` : ''}
+    ${Number(order?.promoDeliveryDiscount) > 0 ? `<div class="line"><span>Desconto na entrega</span><span>- ${escape(money(order.promoDeliveryDiscount))}</span></div>` : ''}
     <div class="line"><span>Taxa entrega</span><span>${escape(money(fee))}</span></div>
     <div class="line"><strong>TOTAL</strong><span>${escape(money(orderPrintTotal(order)))}</span></div>
+    ${order?.promoLabel ? `<p class="center"><strong>${escape(String(order.promoLabel).toUpperCase())}</strong></p>` : ''}
     ${paymentReceiptHtml(order)}
     <h3 class="center route-title">ROTA DE ENTREGA</h3>
     ${qr ? `<img class="qr" src="${escape(qr)}" alt="QR Code da rota" width="280" height="280" />` : ''}

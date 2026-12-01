@@ -1,7 +1,7 @@
 import { EmptyState } from '../../commons/components/EmptyState';
 import { Loading } from '../../commons/components/Loading';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { formatCurrency } from '../../services/accessControl';
 import { listDeliveryCustomerOrders } from '../../services/deliveryCustomerService';
@@ -9,6 +9,7 @@ import { readDeliveryCustomerSession } from '../../services/deliveryCustomerSess
 import { getCurrentStatusCard } from './orderTrackingConfig';
 import DeliveryAccountBar from './components/DeliveryAccountBar';
 import DeliveryBottomNav from './components/DeliveryBottomNav';
+import DeliveryLoyaltyPanel from './loyalty/DeliveryLoyaltyPanel';
 import './PublicDelivery.css';
 
 function formatWhen(value) {
@@ -28,6 +29,7 @@ function formatWhen(value) {
 export default function DeliveryOrdersPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [session, setSession] = useState(() => readDeliveryCustomerSession());
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState('');
@@ -86,6 +88,10 @@ export default function DeliveryOrdersPage() {
           <Alert severity="info">Entre na sua conta para ver o histórico de pedidos.</Alert>
         ) : null}
         {error ? <Alert severity="error" sx={{ mt: 2 }} action={<Button color="inherit" onClick={() => setRetryKey(value => value + 1)}>Tentar novamente</Button>}>{error}</Alert> : null}
+        {session?.token ? (
+          <DeliveryLoyaltyPanel slug={slug} sessionToken={session.token} autoOpenClaim={Boolean(location.state?.openClaim)} />
+        ) : null}
+        {session && orders.length > 0 ? <h2 className="loyalty-orders__section-title">Histórico de pedidos</h2> : null}
         {loading ? <Loading loadingMessage="Carregando seus pedidos..." /> : null}
 
         {!loading && session && orders.length === 0 && !error ? (
@@ -108,6 +114,9 @@ export default function DeliveryOrdersPage() {
                   <div>
                     <em>{card.title}</em>
                     <span>{formatCurrency(order.total)}</span>
+                    {order.loyaltyStampStatus === 'EARNED' ? <span className="loyalty-order-stamp is-EARNED">+1 selo conquistado</span> : null}
+                    {order.loyaltyStampStatus === 'PENDING' ? <span className="loyalty-order-stamp is-PENDING">Vale 1 selo ao ser finalizado</span> : null}
+                    {order.loyaltyStampStatus === 'REVERSED' ? <span className="loyalty-order-stamp is-REVERSED">Selo revertido</span> : null}
                   </div>
                 </Link>
               </li>

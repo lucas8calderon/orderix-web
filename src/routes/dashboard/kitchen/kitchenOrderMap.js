@@ -95,6 +95,8 @@ export function mapKitchenOrder(order) {
     onlinePayment: order.onlinePayment === true,
     paymentMethod: order.paymentMethod || '',
     customerIdentificationNote: identification,
+    // Rótulo de campanha do backend (ex.: "Primeira compra"); brindes já vêm com o nome marcado.
+    promoLabel: order.promoLabel || '',
     // Pedido como veio da API, no formato da comanda térmica (o mesmo do atendimento).
     printAccount: { orders: [order] },
   };

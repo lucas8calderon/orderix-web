@@ -1,0 +1,48 @@
+/* Weper Fideliza no delivery: experiência do brinde, carrinho e Meus brindes. */
+
+/* ------------------------------------------------------------ carrinho */
+.loyalty-cart { display: grid; gap: 8px; margin: 10px 0 4px; }
+.loyalty-cart__login { border: 0; width: 100%; font: inherit; cursor: pointer; text-align: left; }
+.loyalty-cart__available { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--loyalty-primary) 45%, transparent); }
+.loyalty-cart__title { display: flex; align-items: center; gap: 6px; }
+.loyalty-cart__title svg { width: 18px; height: 18px; color: var(--loyalty-primary); }
+.loyalty-cart__reward { display: flex; align-items: center; gap: 10px; }
+.loyalty-cart__reward.is-added { padding: 10px; border-radius: 14px; background: color-mix(in srgb, var(--loyalty-primary) 8%, transparent); border: 1px solid color-mix(in srgb, var(--loyalty-primary) 35%, transparent); }
+.loyalty-cart__reward img, .loyalty-cart__thumb { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: 0 0 auto; }
+.loyalty-cart__thumb { display: grid; place-items: center; background: color-mix(in srgb, var(--loyalty-primary) 14%, transparent); color: var(--loyalty-primary); }
+.loyalty-cart__info { flex: 1; min-width: 0; display: grid; gap: 2px; justify-items: start; }
+.loyalty-cart__chip { height: 20px !important; font-size: 11px !important; background: var(--loyalty-primary) !important; color: var(--loyalty-on-primary, #fff) !important; }
+.loyalty-cart__price s { opacity: 0.6; }
+.loyalty-cart__add { background: var(--loyalty-primary) !important; color: var(--loyalty-on-primary, #fff) !important; white-space: nowrap; }
+
+/* ------------------------------------------------------------ Meus pedidos / Meus brindes */
+.loyalty-orders { display: grid; gap: 16px; margin: 8px 0 20px; }
+.loyalty-orders__section-title { margin: 8px 0 4px; font-size: 18px; font-weight: 800; }
+.loyalty-other-cards { display: grid; gap: 8px; }
+.loyalty-rewards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.loyalty-reward-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border, rgba(0, 0, 0, 0.12));
+  background: var(--color-surface, #fff);
+}
+.loyalty-reward-card.is-soon { border-color: #f59e0b; }
+.loyalty-reward-card.is-inactive { opacity: 0.65; }
+.loyalty-reward-card img, .loyalty-reward-card .loyalty-cart__thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: 0 0 auto; }
+.loyalty-reward-card__body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.loyalty-reward-card__status { font-size: 12px; font-weight: 700; }
+.loyalty-reward-card__status.is-AVAILABLE { color: #16a34a; }
+.loyalty-reward-card__status.is-RESERVED { color: #2563eb; }
+.loyalty-reward-card__status.is-EXPIRED, .loyalty-reward-card__status.is-REVOKED { color: #9ca3af; }
+.loyalty-order-stamp { display: block; font-size: 12px; margin-top: 2px; }
+.loyalty-order-stamp.is-EARNED { color: #16a34a; font-weight: 700; }
+.loyalty-order-stamp.is-PENDING { opacity: 0.75; }
+.loyalty-order-stamp.is-REVERSED { color: #9ca3af; }
+.loyalty-skeleton { height: 360px; border-radius: 20px; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); background-size: 200% 100%; animation: loyalty-skel 1.4s linear infinite; }
+@keyframes loyalty-skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .loyalty-skeleton { animation: none; } }
+
+@keyframes loyalty-shimmer { 50% { opacity: 0.5; } }

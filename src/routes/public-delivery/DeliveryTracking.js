@@ -74,9 +74,10 @@ export default function DeliveryTracking() {
       return undefined;
     }
     let cancelled = false;
-    getOrderWhatsApp(publicToken)
+    Promise.resolve()
+      .then(() => getOrderWhatsApp(publicToken))
       .then((response) => {
-        if (!cancelled) setWhatsappUrl(response.data?.available ? response.data.url : '');
+        if (!cancelled) setWhatsappUrl(response?.data?.available ? response.data.url : '');
       })
       .catch(() => {
         if (!cancelled) setWhatsappUrl('');
@@ -222,7 +223,9 @@ export default function DeliveryTracking() {
               variant="contained"
               startIcon={<WhatsAppIcon />}
               onClick={() => {
-                registerOrderWhatsAppClick(publicToken).catch(() => {});
+                Promise.resolve()
+                  .then(() => registerOrderWhatsAppClick(publicToken))
+                  .catch(() => {});
                 window.location.assign(whatsappUrl);
               }}
             >

@@ -1,0 +1,329 @@
+/* Weper Fideliza — cartão de selos. A cor vem do programa (--loyalty-primary) ou do delivery. */
+.loyalty-card {
+  --loyalty-primary: var(--delivery-primary, #2563eb);
+  --loyalty-on-primary: var(--delivery-on-primary, #ffffff);
+  /* Padrão: cartão claro. Uma cor de fundo da loja recalcula estas variáveis (loyaltyThemeStyle). */
+  --loyalty-surface: #ffffff;
+  --loyalty-surface-2: #f3f4f6;
+  --loyalty-text: #111827;
+  --loyalty-muted: #6b7280;
+  --loyalty-line: rgba(17, 24, 39, 0.10);
+  --loyalty-line-strong: rgba(17, 24, 39, 0.22);
+  --loyalty-accent-text: color-mix(in srgb, var(--loyalty-primary) 72%, var(--loyalty-text));
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  padding: 20px 18px 16px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--loyalty-primary) 18%, transparent) 0%, transparent 55%),
+    var(--loyalty-surface);
+  color: var(--loyalty-text);
+  border: 1px solid var(--loyalty-line);
+  box-shadow: 0 18px 40px -28px rgba(17, 24, 39, 0.35);
+  font-family: inherit;
+}
+
+.loyalty-card__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.loyalty-card__eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--loyalty-accent-text);
+}
+
+.loyalty-card__title {
+  margin: 6px 0 2px;
+  font-size: clamp(20px, 4.8vw, 26px);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.loyalty-card__message {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--loyalty-muted);
+}
+
+.loyalty-card__gift {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--loyalty-primary) 16%, transparent);
+  color: var(--loyalty-primary);
+}
+.loyalty-card__gift svg { width: 26px; height: 26px; }
+.loyalty-card.is-ready .loyalty-card__gift { animation: loyalty-wiggle 2.6s ease-in-out infinite; }
+
+.loyalty-card__stamps {
+  list-style: none;
+  margin: 18px 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px 8px;
+}
+@media (min-width: 900px) {
+  .loyalty-card:not(.is-preview) .loyalty-card__stamps.is-goal-10,
+  .loyalty-card:not(.is-preview) .loyalty-card__stamps.is-goal-20 {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+.loyalty-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.loyalty-stamp__disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 64px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transition: transform 0.3s ease, filter 0.3s ease, opacity 0.3s ease;
+}
+.loyalty-stamp__disc svg { width: 46%; height: 46%; }
+.loyalty-stamp__disc img { width: 72%; height: 72%; object-fit: cover; border-radius: 50%; }
+
+.loyalty-stamp.is-locked .loyalty-stamp__disc {
+  border: 2px dashed var(--loyalty-line-strong);
+  color: var(--loyalty-muted);
+  filter: grayscale(1);
+  opacity: 0.25;
+}
+
+.loyalty-stamp.is-earned .loyalty-stamp__disc,
+.loyalty-stamp.is-fresh .loyalty-stamp__disc {
+  border: 2px solid var(--loyalty-primary);
+  background: color-mix(in srgb, var(--loyalty-primary) 22%, var(--loyalty-surface-2));
+  color: var(--loyalty-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--loyalty-primary) 14%, transparent),
+    0 0 18px -4px color-mix(in srgb, var(--loyalty-primary) 70%, transparent);
+}
+
+.loyalty-stamp__check {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 38%;
+  max-width: 24px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--loyalty-primary);
+  color: var(--loyalty-on-primary);
+  border: 2px solid var(--loyalty-surface);
+}
+.loyalty-stamp__check svg { width: 64%; height: 64%; stroke-width: 3.2; }
+
+.loyalty-stamp__number {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--loyalty-muted);
+}
+.loyalty-stamp.is-earned .loyalty-stamp__number,
+.loyalty-stamp.is-fresh .loyalty-stamp__number { color: var(--loyalty-accent-text); }
+
+/* Selo recém-conquistado: cinza → cor, brilho, escala e partículas (uma vez). */
+.loyalty-stamp.is-fresh .loyalty-stamp__disc { animation: loyalty-stamp-in 1.1s cubic-bezier(.2,.9,.3,1.3) both; }
+.loyalty-stamp__particles { position: absolute; inset: 0; pointer-events: none; }
+.loyalty-stamp__particles i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--loyalty-primary);
+  opacity: 0;
+  animation: loyalty-particle 0.9s ease-out 0.35s both;
+  transform: rotate(calc(var(--i) * 45deg)) translateY(0);
+}
+
+.loyalty-card__progress-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.loyalty-card__progress-row span { color: var(--loyalty-accent-text); font-weight: 800; }
+
+.loyalty-card__bar {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--loyalty-line);
+  overflow: hidden;
+}
+.loyalty-card__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--loyalty-primary);
+  transition: width 0.8s cubic-bezier(.2,.8,.2,1);
+}
+
+.loyalty-card__claim {
+  margin-top: 16px;
+  width: 100%;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 800;
+  font-size: 15px;
+  cursor: pointer;
+  background: var(--loyalty-primary);
+  color: var(--loyalty-on-primary);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--loyalty-primary) 80%, transparent);
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+.loyalty-card__claim svg { width: 18px; height: 18px; }
+.loyalty-card__claim:not(:disabled):hover { transform: translateY(-1px); }
+.loyalty-card__claim:focus-visible { outline: 3px solid var(--loyalty-text); outline-offset: 2px; }
+.loyalty-card__claim:disabled {
+  cursor: not-allowed;
+  background: var(--loyalty-surface-2);
+  color: var(--loyalty-muted);
+  box-shadow: none;
+  font-weight: 700;
+}
+.loyalty-card.is-ready .loyalty-card__claim:not(:disabled) { animation: loyalty-pulse 2.2s ease-in-out infinite; }
+.loyalty-card.is-preview.is-ready .loyalty-card__claim:disabled {
+  background: var(--loyalty-primary);
+  color: var(--loyalty-on-primary);
+  opacity: 0.9;
+}
+
+.loyalty-card__celebrate {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--loyalty-accent-text);
+  font-weight: 700;
+}
+
+.loyalty-card__link {
+  display: block;
+  margin: 12px auto 0;
+  border: 0;
+  background: none;
+  color: var(--loyalty-muted);
+  font: inherit;
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.loyalty-card__link:focus-visible { outline: 2px solid var(--loyalty-primary); border-radius: 4px; }
+
+@keyframes loyalty-stamp-in {
+  0% { transform: scale(0.6); filter: grayscale(1) brightness(0.7); opacity: 0.3; }
+  55% { transform: scale(1.18); filter: grayscale(0) brightness(1.5); opacity: 1; }
+  100% { transform: scale(1); filter: none; }
+}
+@keyframes loyalty-particle {
+  0% { opacity: 1; transform: rotate(calc(var(--i) * 45deg)) translateY(0) scale(1); }
+  100% { opacity: 0; transform: rotate(calc(var(--i) * 45deg)) translateY(-44px) scale(0.4); }
+}
+@keyframes loyalty-pulse {
+  0%, 100% { box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--loyalty-primary) 80%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--loyalty-primary) 22%, transparent); }
+}
+@keyframes loyalty-wiggle {
+  0%, 86%, 100% { transform: rotate(0); }
+  90% { transform: rotate(-10deg); }
+  94% { transform: rotate(8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loyalty-card *,
+  .loyalty-card *::before,
+  .loyalty-card *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Banner compacto (cardápio) */
+.loyalty-banner {
+  --loyalty-primary: var(--delivery-primary, #2563eb);
+  --loyalty-on-primary: var(--delivery-on-primary, #ffffff);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--loyalty-primary) 28%, transparent);
+  background: color-mix(in srgb, var(--loyalty-primary) 8%, var(--color-surface, #ffffff));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.loyalty-banner:focus-visible { outline: 3px solid var(--loyalty-primary); outline-offset: 2px; }
+.loyalty-banner__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--loyalty-primary);
+  color: var(--loyalty-on-primary);
+}
+.loyalty-banner__icon svg { width: 22px; height: 22px; }
+.loyalty-banner__body { flex: 1; min-width: 0; }
+.loyalty-banner__body strong { display: block; font-size: 14px; }
+.loyalty-banner__body small { display: block; font-size: 12px; opacity: 0.75; margin-top: 2px; }
+.loyalty-banner__bar {
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--loyalty-primary) 16%, transparent);
+  overflow: hidden;
+}
+.loyalty-banner__bar span { display: block; height: 100%; background: var(--loyalty-primary); border-radius: inherit; }
+.loyalty-banner.is-ready .loyalty-banner__icon { animation: loyalty-wiggle 2.6s ease-in-out infinite; }
+.loyalty-banner.is-quiet { border-style: dashed; background: transparent; }
+
+/* Aviso no carrinho e no acompanhamento */
+.loyalty-note {
+  --loyalty-primary: var(--delivery-primary, #2563eb);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--loyalty-primary) 9%, transparent);
+  color: inherit;
+}
+.loyalty-note svg { flex: 0 0 auto; width: 18px; height: 18px; color: var(--loyalty-primary); }
+.loyalty-note.is-highlight { background: var(--loyalty-primary); color: var(--loyalty-on-primary, #fff); }
+.loyalty-note.is-highlight svg { color: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .loyalty-banner, .loyalty-banner * { animation: none !important; }
+}
