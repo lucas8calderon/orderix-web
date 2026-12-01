@@ -12,6 +12,7 @@ import { formatCurrency } from '../../../services/accessControl';
 import {
   getLoyaltyProducts, updateLoyaltyProducts, updateLoyaltyProgram,
 } from '../../../services/loyaltyService';
+import { formatCurrencyInput, parseCurrencyInput } from '../../../utils/currencyInput';
 import { fileToCompressedDataUrl } from '../menu/utils/compressImage';
 
 function apiMessage(error, fallback) {
@@ -26,8 +27,9 @@ function toForm(program) {
     stampImageUrl: program?.stampImageUrl || '',
     primaryColor: program?.primaryColor || '',
     cardBackgroundColor: program?.cardBackgroundColor || '',
-    minimumOrderAmount: String(program?.minimumOrderAmount ?? 0),
-    minimumRedemptionAmount: String(program?.minimumRedemptionAmount ?? 0),
+    // Números no estado; a máscara (R$ 40,00) é só de exibição.
+    minimumOrderAmount: Number(program?.minimumOrderAmount ?? 0),
+    minimumRedemptionAmount: Number(program?.minimumRedemptionAmount ?? 0),
     rewardValidityDays: String(program?.rewardValidityDays ?? 30),
   };
 }
@@ -93,6 +95,7 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
   }, []);
 
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+  const setMoney = (field) => (event) => setForm((current) => ({ ...current, [field]: parseCurrencyInput(event.target.value) }));
 
   const save = async (overrides = {}) => {
     const next = { ...form, ...overrides };
@@ -228,15 +231,15 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
             </TextField>
             <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
               <TextField
-                label="Valor mínimo para ganhar selo" value={form.minimumOrderAmount} onChange={set('minimumOrderAmount')}
+                label="Valor mínimo para ganhar selo" value={formatCurrencyInput(form.minimumOrderAmount)} onChange={setMoney('minimumOrderAmount')} placeholder="0,00"
                 InputProps={{ startAdornment: <InputAdornment position="start">R$</InputAdornment> }}
-                inputProps={{ inputMode: 'decimal' }}
+                inputProps={{ inputMode: 'numeric' }}
                 helperText="Só produtos pagos; a taxa de entrega não conta."
               />
               <TextField
-                label="Valor mínimo para usar o brinde" value={form.minimumRedemptionAmount} onChange={set('minimumRedemptionAmount')}
+                label="Valor mínimo para usar o brinde" value={formatCurrencyInput(form.minimumRedemptionAmount)} onChange={setMoney('minimumRedemptionAmount')} placeholder="0,00"
                 InputProps={{ startAdornment: <InputAdornment position="start">R$</InputAdornment> }}
-                inputProps={{ inputMode: 'decimal' }}
+                inputProps={{ inputMode: 'numeric' }}
                 helperText="Produtos pagos no pedido que usa o brinde."
               />
             </Box>
