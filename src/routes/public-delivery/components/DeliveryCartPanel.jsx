@@ -16,6 +16,8 @@ export default function DeliveryCartPanel({
   onCheckout,
   showContinue = true,
   loyaltySlot = null,
+  promoLines = [],
+  totalOverride = null,
 }) {
   if (!items?.length) {
     return (
@@ -63,8 +65,11 @@ export default function DeliveryCartPanel({
       {loyaltySlot}
       <Divider sx={{ my: 1 }} />
       <div className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></div>
+      {promoLines.map((line) => (
+        <div key={line.label} className="delivery-line"><span>{line.label}</span><span style={{ whiteSpace: 'nowrap' }}>− {formatCurrency(line.amount)}</span></div>
+      ))}
       <div className="delivery-line"><span>Entrega</span><span>{deliveryFeeText || formatCurrency(totals.deliveryFee)}</span></div>
-      <div className="delivery-line"><strong>Total</strong><strong>{formatCurrency(totals.total)}</strong></div>
+      <div className="delivery-line"><strong>Total</strong><strong>{formatCurrency(totalOverride ?? totals.total)}</strong></div>
       <div className="delivery-cart-panel-actions">
         <Button onClick={onClear}>Limpar</Button>
         {showContinue ? <Button onClick={onContinue}>Continuar comprando</Button> : null}

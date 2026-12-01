@@ -572,6 +572,10 @@ export default function PublicDelivery() {
     && (firstPurchase.offer?.automaticApplication || fpManual));
   const fpSavings = fpApplied ? Number(fpPreview.savings || 0) : 0;
   const displayTotal = Math.max(0, totals.total - fpSavings);
+  const fpCartLines = fpApplied ? [
+    Number(fpPreview.discount) > 0 ? { label: 'Desconto primeira compra', amount: Number(fpPreview.discount) } : null,
+    Number(fpPreview.deliveryDiscount) > 0 ? { label: 'Desconto na entrega', amount: Number(fpPreview.deliveryDiscount) } : null,
+  ].filter(Boolean) : [];
   const brandColor = loyalty.program?.primaryColor || null;
   useEffect(() => {
     if (cart.items.length > 0 && firstPurchase.potentiallyEligible) trackFirstPurchaseEvent(slug, 'ADD_TO_CART');
@@ -1062,6 +1066,8 @@ export default function PublicDelivery() {
                   deliveryFeeText={distancePricing ? 'Calculada no endereço' : ''}
                   closed={closed}
                   showContinue={false}
+                  promoLines={fpCartLines}
+                  totalOverride={fpApplied ? displayTotal : null}
                   loyaltySlot={(
                     <>
                     <FirstPurchaseCartSection
@@ -1098,7 +1104,7 @@ export default function PublicDelivery() {
       {!isDesktop ? (
         <DeliveryCartBar
           itemCount={totals.itemCount}
-          total={totals.total}
+          total={displayTotal}
           onOpen={() => setCartOpen(true)}
         />
       ) : null}
@@ -1254,6 +1260,8 @@ export default function PublicDelivery() {
             onClear={() => { clearCart(slug); setCart({ items: [] }); }}
             onContinue={() => setCartOpen(false)}
             onCheckout={beginCheckout}
+            promoLines={fpCartLines}
+            totalOverride={fpApplied ? displayTotal : null}
             loyaltySlot={(
               <>
               <FirstPurchaseCartSection
@@ -1521,7 +1529,7 @@ export default function PublicDelivery() {
             acceptPayOnFulfillment={channelPaymentOptions(catalog, checkout.fulfillment).showPayOnFulfillment}
             acceptPrepaid={channelPaymentOptions(catalog, checkout.fulfillment).prepaid}
             fulfillment={checkout.fulfillment}
-            total={totals.total}
+            total={displayTotal}
           />
           <Box className="delivery-checkout-summary">
             <Box className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></Box>
