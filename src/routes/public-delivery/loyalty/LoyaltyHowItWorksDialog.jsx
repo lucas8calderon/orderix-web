@@ -16,7 +16,11 @@ export default function LoyaltyHowItWorksDialog({ open, onClose, program, storeN
             Cada pedido finalizado vale 1 selo
             {minimum > 0 ? `, a partir de ${formatCurrency(minimum)} em produtos (sem a taxa de entrega)` : ''}.
           </li>
-          <li>Com {required} selos, você escolhe um brinde do cardápio. O brinde é garantido, sem sorteio.</li>
+          <li>
+            {program?.rewardMode === 'RANDOM_DRAW'
+              ? `Com ${required} selos, você gira a roleta e ganha um dos brindes da loja. Todos têm a mesma chance e você sempre ganha um.`
+              : `Com ${required} selos, você escolhe um brinde do cardápio. O brinde é garantido, sem sorteio.`}
+          </li>
           <li>
             O brinde fica salvo na sua conta por {program?.rewardValidityDays || 30} dias. Use no carrinho da próxima compra
             {redeem > 0 ? ` (pedido a partir de ${formatCurrency(redeem)} em produtos)` : ''}.

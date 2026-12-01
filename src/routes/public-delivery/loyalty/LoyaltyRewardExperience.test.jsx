@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import LoyaltyRewardExperience, { COUNTDOWN_SECONDS, expectationMessage } from './LoyaltyRewardExperience';
+import { landingRotation } from './LoyaltyRoulette';
 import { claimDeliveryLoyaltyReward, getDeliveryLoyaltyEligibleProducts, newClaimKey } from '../../../services/loyaltyService';
 
 jest.mock('../../../services/loyaltyService', () => ({
@@ -121,5 +122,47 @@ describe('LoyaltyRewardExperience', () => {
     fireEvent.click(screen.getByRole('button', { name: /Revelar meu brinde/ }));
     expect(await screen.findByText(/selos suficientes/)).toBeInTheDocument();
     expect(screen.queryByText('Recompensa desbloqueada')).not.toBeInTheDocument();
+  });
+
+  describe('modo roleta', () => {
+    const drawProgram = { name: 'Clube de Fidelidade', rewardMode: 'RANDOM_DRAW' };
+    const spinButton = async () => {
+      const button = await screen.findByRole('button', { name: /Girar a roleta/ });
+      await waitFor(() => expect(button).toBeEnabled());
+      return button;
+    };
+
+    it('abre a roleta direto, sem tela de escolha, só com produtos disponíveis', async () => {
+      mockMotion(false);
+      renderXp({ program: drawProgram });
+      expect(await spinButton()).toBeEnabled();
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'Roleta com 1 brinde' })).toBeInTheDocument();
+    });
+
+    it('o sorteio é do backend: envia sem produto e mostra o brinde sorteado', async () => {
+      mockMotion(true);
+      claimDeliveryLoyaltyReward.mockResolvedValue({ data: reward });
+      renderXp({ program: drawProgram });
+      fireEvent.click(await spinButton());
+      await waitFor(() => expect(claimDeliveryLoyaltyReward).toHaveBeenCalledWith('minions', { productId: null, claimKey: 'claim-key-0001' }));
+      expect(await screen.findByText('Recompensa desbloqueada')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Porção de batata frita' })).toBeInTheDocument();
+    });
+
+    it('com animação, gira com contagem e permite pular', async () => {
+      mockMotion(false);
+      claimDeliveryLoyaltyReward.mockResolvedValue({ data: reward });
+      renderXp({ program: drawProgram });
+      fireEvent.click(await spinButton());
+      fireEvent.click(await screen.findByRole('button', { name: 'Pular animação' }));
+      expect(await screen.findByText('Recompensa desbloqueada')).toBeInTheDocument();
+    });
+
+    it('a roleta para no centro da fatia sorteada, debaixo do ponteiro', () => {
+      expect(landingRotation(0, 4, 6) % 360).toBe(315);
+      expect(landingRotation(2, 4, 6) % 360).toBe(135);
+      expect(landingRotation(0, 1, 6)).toBe(6 * 360 + 180);
+    });
   });
 });

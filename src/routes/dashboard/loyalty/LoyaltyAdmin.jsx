@@ -38,7 +38,7 @@ export default function LoyaltyAdmin() {
     <Box>
       <PageHeader
         title="Programa de fidelidade"
-        description="Weper Fideliza: cartão de selos do seu delivery. A cada ciclo de pedidos, o cliente escolhe um brinde do seu cardápio."
+        description="Weper Fideliza: cartão de selos do seu delivery. A cada ciclo de pedidos, o cliente ganha um brinde do seu cardápio."
         actions={program ? (
           <Chip label={program.enabled ? 'Programa ativo' : 'Programa desativado'} color={program.enabled ? 'success' : 'default'} />
         ) : null}

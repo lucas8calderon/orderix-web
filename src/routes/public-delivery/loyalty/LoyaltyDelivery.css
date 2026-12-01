@@ -334,3 +334,71 @@
 .loyalty-skeleton { height: 360px; border-radius: 20px; background: linear-gradient(90deg, #f3f4f6, #e5e7eb, #f3f4f6); background-size: 200% 100%; animation: loyalty-skel 1.4s linear infinite; }
 @keyframes loyalty-skel { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .loyalty-skeleton { animation: none; } }
+
+/* ------------------------------------------------------------ roleta */
+.loyalty-xp__wheel-stage { text-align: center; display: grid; justify-items: center; gap: 4px; }
+.loyalty-wheel {
+  position: relative;
+  width: min(80vw, 320px);
+  aspect-ratio: 1;
+  margin: 14px auto 8px;
+}
+.loyalty-wheel.is-skeleton { border-radius: 50%; background: #1f2229; animation: loyalty-shimmer 1.4s ease-in-out infinite; }
+.loyalty-wheel__disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 6px solid var(--loyalty-primary);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.06), 0 0 40px -6px color-mix(in srgb, var(--loyalty-primary) 70%, transparent);
+  will-change: transform;
+}
+.loyalty-wheel__disc svg { width: 100%; height: 100%; display: block; }
+.loyalty-wheel__disc path.is-primary { fill: var(--loyalty-primary); }
+.loyalty-wheel__disc path.is-dark { fill: #2a2d35; }
+.loyalty-wheel__item {
+  position: absolute;
+  width: 21%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  background: #ffffff;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+.loyalty-wheel__item img { width: 100%; height: 100%; object-fit: cover; }
+.loyalty-wheel__item svg { width: 55%; height: 55%; color: var(--loyalty-primary); }
+.loyalty-wheel__pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 16px solid transparent;
+  border-right: 16px solid transparent;
+  border-top: 28px solid #ffffff;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4));
+  z-index: 3;
+}
+.loyalty-wheel__hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #15171c;
+  border: 4px solid var(--loyalty-primary);
+  display: grid;
+  place-items: center;
+  color: var(--loyalty-primary);
+  z-index: 2;
+}
+.loyalty-wheel__hub svg { width: 50%; height: 50%; }
+.loyalty-xp__count.is-static { position: static; transform: none; display: inline-block; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .loyalty-wheel__disc { transition: none !important; } }

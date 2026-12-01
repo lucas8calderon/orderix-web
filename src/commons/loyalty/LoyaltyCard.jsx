@@ -138,7 +138,7 @@ export default function LoyaltyCard({
         {ready ? <Gift aria-hidden="true" /> : <Lock aria-hidden="true" />}
         <span>{ready ? 'Recuperar brinde' : `Recuperar brinde · ${missingLabel(stamps, required)}`}</span>
       </button>
-      {ready ? <p className="loyalty-card__celebrate">Você completou o cartão. Escolha seu presente!</p> : null}
+      {ready ? <p className="loyalty-card__celebrate">{program?.rewardMode === 'RANDOM_DRAW' ? 'Você completou o cartão. Gire a roleta e descubra seu presente!' : 'Você completou o cartão. Escolha seu presente!'}</p> : null}
 
       {onHowItWorks ? (
         <button type="button" className="loyalty-card__link" onClick={onHowItWorks}>

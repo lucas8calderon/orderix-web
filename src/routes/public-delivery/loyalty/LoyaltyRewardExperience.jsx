@@ -6,6 +6,7 @@ import { formatCurrency } from '../../../services/accessControl';
 import { claimDeliveryLoyaltyReward, getDeliveryLoyaltyEligibleProducts, newClaimKey } from '../../../services/loyaltyService';
 import { formatDate } from '../../../commons/loyalty/loyaltyCopy';
 import { loyaltyThemeStyle } from '../../../commons/loyalty/LoyaltyCard';
+import LoyaltyRoulette, { landingRotation } from './LoyaltyRoulette';
 import './LoyaltyDelivery.css';
 
 export const COUNTDOWN_SECONDS = 10;
@@ -66,27 +67,39 @@ export default function LoyaltyRewardExperience({ open, slug, storeName, program
   const claimKeyRef = useRef(null);
   const tick = useTick(sound);
   const reduced = useMemo(prefersReducedMotion, []);
+  // Modo roleta: sem tela de escolha; o backend sorteia e a roleta só mostra o resultado.
+  const isDraw = program?.rewardMode === 'RANDOM_DRAW';
+  const [wheelProducts, setWheelProducts] = useState([]);
+  const [rotation, setRotation] = useState(0);
+  const [spinning, setSpinning] = useState(false);
 
   useEffect(() => {
     if (!open) return undefined;
     let cancelled = false;
-    setStage('choose');
+    setStage(isDraw ? 'wheel' : 'choose');
     setChoice(null);
+    setRotation(0);
+    setSpinning(false);
     setError('');
     setReward(null);
     setSecondsLeft(COUNTDOWN_SECONDS);
     claimKeyRef.current = null;
     setLoadingProducts(true);
     getDeliveryLoyaltyEligibleProducts(slug)
-      .then((response) => !cancelled && setProducts(response.data || []))
+      .then((response) => {
+        if (cancelled) return;
+        const list = response.data || [];
+        setProducts(list);
+        setWheelProducts(list.filter((product) => product.available));
+      })
       .catch(() => !cancelled && setError('Não foi possível carregar os brindes. Tente novamente.'))
       .finally(() => !cancelled && setLoadingProducts(false));
     return () => { cancelled = true; };
-  }, [open, slug]);
+  }, [open, slug, isDraw]);
 
   // Contagem regressiva visual. O resultado só aparece quando a contagem acaba E o backend respondeu.
   useEffect(() => {
-    if (stage !== 'reveal') return undefined;
+    if (stage !== 'reveal' && stage !== 'spin') return undefined;
     if (secondsLeft <= 0) {
       if (reward) {
         tick(true);
@@ -125,6 +138,40 @@ export default function LoyaltyRewardExperience({ open, slug, storeName, program
     }
   };
 
+  /** Roleta: registra o sorteio no backend e só então gira até o produto sorteado. */
+  const spin = async () => {
+    if (spinning) return;
+    setError('');
+    setSpinning(true);
+    claimKeyRef.current = claimKeyRef.current || newClaimKey();
+    try {
+      const response = await claimDeliveryLoyaltyReward(slug, { productId: null, claimKey: claimKeyRef.current });
+      const won = response.data;
+      setReward(won);
+      onClaimed?.(won);
+      let list = wheelProducts;
+      let index = list.findIndex((product) => product.productId === won.productId);
+      if (index < 0) {
+        list = [...list, { productId: won.productId, name: won.productName, image: won.productImage, available: true }];
+        setWheelProducts(list);
+        index = list.length - 1;
+      }
+      if (reduced) {
+        setStage('done');
+        return;
+      }
+      setSecondsLeft(COUNTDOWN_SECONDS);
+      setStage('spin');
+      // Próximo quadro: a transição de 10 s começa já com a roleta montada.
+      requestAnimationFrame(() => setRotation(landingRotation(index, list.length)));
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Não foi possível girar a roleta. Tente novamente.');
+      if (err?.response) claimKeyRef.current = null;
+    } finally {
+      setSpinning(false);
+    }
+  };
+
   const skip = () => {
     if (reward) setStage('done');
     else setSecondsLeft(0);
@@ -136,7 +183,7 @@ export default function LoyaltyRewardExperience({ open, slug, storeName, program
   return (
     <Dialog
       open={open}
-      onClose={stage === 'reveal' ? undefined : onClose}
+      onClose={stage === 'reveal' || stage === 'spin' ? undefined : onClose}
       fullScreen={fullScreen}
       maxWidth="sm"
       fullWidth
@@ -151,10 +198,43 @@ export default function LoyaltyRewardExperience({ open, slug, storeName, program
           {sound ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
           <span className="loyalty-xp__sound-label">{sound ? 'Som ligado' : 'Som'}</span>
         </IconButton>
-        {stage !== 'reveal' ? (
+        {stage !== 'reveal' && stage !== 'spin' ? (
           <IconButton aria-label="Fechar" size="small" className="loyalty-xp__icon-btn" onClick={onClose}><X aria-hidden="true" /></IconButton>
         ) : null}
       </div>
+
+      {stage === 'wheel' || stage === 'spin' ? (
+        <section className="loyalty-xp__wheel-stage" aria-live="polite">
+          <p className="loyalty-xp__eyebrow">{storeName} • {program?.name || 'Clube de Fidelidade'}</p>
+          <h2 id="loyalty-xp-title" className="loyalty-xp__title">
+            {stage === 'spin' ? expectationMessage(secondsLeft) : 'Chegou a hora do seu brinde!'}
+          </h2>
+          <p className="loyalty-xp__subtitle">
+            {stage === 'spin' ? 'A roleta está girando…' : 'Você conquistou todos os selos. Gire a roleta e descubra seu brinde!'}
+          </p>
+          {error ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
+          {loadingProducts ? <div className="loyalty-wheel is-skeleton" aria-busy="true" /> : null}
+          {!loadingProducts && wheelProducts.length === 0 && !error ? (
+            <Alert severity="info">Nenhum brinde está disponível agora. Seus selos continuam guardados.</Alert>
+          ) : null}
+          {!loadingProducts && wheelProducts.length > 0 ? (
+            <LoyaltyRoulette products={wheelProducts} rotation={rotation} durationSeconds={stage === 'spin' ? COUNTDOWN_SECONDS : 0} />
+          ) : null}
+          {stage === 'spin' ? (
+            <>
+              <span className="loyalty-xp__count is-static" aria-label={`${secondsLeft} segundos`}>{secondsLeft}</span>
+              <button type="button" className="loyalty-xp__skip" onClick={skip}>Pular animação</button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="loyalty-xp__cta" disabled={spinning || loadingProducts || wheelProducts.length === 0} onClick={spin}>
+                <Gift aria-hidden="true" /> {spinning ? 'Sorteando…' : 'Girar a roleta'}
+              </button>
+              <p className="loyalty-xp__fine">Sorteio entre os brindes da loja, com a mesma chance para cada um. O resultado fica salvo na sua conta.</p>
+            </>
+          )}
+        </section>
+      ) : null}
 
       {stage === 'choose' ? (
         <section className="loyalty-xp__choose">

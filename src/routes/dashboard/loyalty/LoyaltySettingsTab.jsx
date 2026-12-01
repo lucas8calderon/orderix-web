@@ -27,6 +27,7 @@ function toForm(program) {
     stampImageUrl: program?.stampImageUrl || '',
     primaryColor: program?.primaryColor || '',
     cardBackgroundColor: program?.cardBackgroundColor || '',
+    rewardMode: program?.rewardMode || 'RANDOM_DRAW',
     // Números no estado; a máscara (R$ 40,00) é só de exibição.
     minimumOrderAmount: Number(program?.minimumOrderAmount ?? 0),
     minimumRedemptionAmount: Number(program?.minimumRedemptionAmount ?? 0),
@@ -127,6 +128,7 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
         stampImageUrl: next.stampIcon === 'CUSTOM' ? next.stampImageUrl : '',
         primaryColor: next.primaryColor,
         cardBackgroundColor: next.cardBackgroundColor,
+        rewardMode: next.rewardMode,
       });
       onSaved(response.data);
       setMessage({ severity: 'success', text: 'Configurações salvas. Recompensas já conquistadas continuam valendo.' });
@@ -251,6 +253,28 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
             <TextField label="Descrição do programa" value={form.description} onChange={set('description')} multiline minRows={2} inputProps={{ maxLength: 400 }} helperText="Aparece em “Como funciona?” no delivery." />
           </Stack>
 
+          <Typography component="h3" fontWeight={700} fontSize={15} sx={{ mt: 3, mb: 1 }}>Como o cliente recebe o brinde</Typography>
+          <Box role="radiogroup" aria-label="Como o cliente recebe o brinde" sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
+            {[
+              { value: 'RANDOM_DRAW', title: 'Roleta', text: 'O cliente gira a roleta e ganha um dos produtos habilitados, sorteado pela Weper.' },
+              { value: 'CUSTOMER_CHOICE', title: 'Cliente escolhe', text: 'O cliente escolhe qual dos produtos habilitados quer ganhar.' },
+            ].map((option) => (
+              <Button
+                key={option.value} role="radio" aria-checked={form.rewardMode === option.value}
+                variant={form.rewardMode === option.value ? 'contained' : 'outlined'}
+                onClick={() => setForm((c) => ({ ...c, rewardMode: option.value }))}
+                sx={{ textTransform: 'none', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left' }}
+              >
+                <strong>{option.title}</strong><span style={{ fontSize: 12, opacity: 0.85 }}>{option.text}</span>
+              </Button>
+            ))}
+          </Box>
+          {form.rewardMode === 'RANDOM_DRAW' ? (
+            <Typography color="text.secondary" fontSize={12} sx={{ mt: 1 }}>
+              Promoção com sorteio pode exigir autorização prévia do Ministério da Fazenda (Lei 5.768/1971). Confirme com seu contador ou advogado.
+            </Typography>
+          ) : null}
+
           <Typography component="h3" fontWeight={700} fontSize={15} sx={{ mt: 3, mb: 1 }}>Selo</Typography>
           <Box role="radiogroup" aria-label="Ícone do selo" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))', gap: 1 }}>
             {STAMP_ICON_OPTIONS.filter((o) => o.value !== 'CUSTOM').map(({ value, label, Icon }) => (
@@ -314,7 +338,9 @@ export default function LoyaltySettingsTab({ program, onSaved }) {
           <Box>
             <Typography component="h2" fontWeight={700} fontSize={17}>Produtos disponíveis como recompensa</Typography>
             <Typography color="text.secondary" fontSize={14}>
-              O cliente escolhe um destes produtos ao completar o cartão. A recompensa é garantida: não há sorteio.
+              {form.rewardMode === 'RANDOM_DRAW'
+                ? 'Estes produtos entram na roleta. Ao completar o cartão, o cliente gira e ganha um deles, com a mesma chance para cada um.'
+                : 'O cliente escolhe um destes produtos ao completar o cartão. A recompensa é garantida: não há sorteio.'}
             </Typography>
           </Box>
           <Chip label={`${selected.size} selecionado${selected.size === 1 ? '' : 's'}`} color={selected.size ? 'primary' : 'default'} sx={{ alignSelf: { sm: 'center' } }} />
