@@ -8,6 +8,7 @@ import { Kitchen } from './kitchen/Kitchen';
 import { Employees } from './employees/Employees';
 import { WaiterHome } from './WaiterHome';
 import { Settings } from './settings/Settings';
+import WhatsAppPanel from './whatsapp/WhatsAppPanel';
 import InventoryPanel from './inventory/Inventory';
 import { getCurrentUser, logout } from '../../services/authService';
 import { canAccessRoute, getPostLoginPath, getRoleLabel, getVisibleDashboardItems, PATHS } from '../../services/accessControl';
@@ -26,7 +27,7 @@ import './WorkspaceRebrand.css';
 const GROUPS = [
   { label: 'Visão geral', slugs: ['dashboard'] },
   { label: 'Operação', slugs: ['atendimento', 'cozinha', 'garcom'] },
-  { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
+  { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores', 'whatsapp'] },
   { label: 'Sistema', slugs: ['configuracoes'] },
 ];
 
@@ -61,6 +62,7 @@ export default function Dashboard() {
     cozinha: <Kitchen initialFilter={navIntent?.kitchenFilter} />,
     garcom: <WaiterHome user={user} />,
     configuracoes: <Settings />,
+    whatsapp: <WhatsAppPanel />,
   };
 
   if (!selectedItem) return <Navigate to={getPostLoginPath(user)} replace />;

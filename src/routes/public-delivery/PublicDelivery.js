@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -106,12 +106,14 @@ const emptyCheckout = {
   onlinePayment: false,
   needsChange: false,
   changeFor: '',
+  promotionalWhatsappConsent: false,
   addressId: '',
   saveAddress: true,
 };
 
 export default function PublicDelivery() {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const isMobile = useMediaQuery('(max-width:600px)');
   const isDesktop = useMediaQuery('(min-width:1024px)');
@@ -120,6 +122,12 @@ export default function PublicDelivery() {
   const [loading, setLoading] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
   const [query, setQuery] = useState('');
+  useEffect(() => {
+    const campaign = searchParams.get('wa');
+    if (slug && campaign && /^[A-Za-z0-9]{8,32}$/.test(campaign)) {
+      sessionStorage.setItem(`weper.wa.${slug}`, campaign);
+    }
+  }, [slug, searchParams]);
   const [cart, setCart] = useState(() => readCart(slug));
   const [lastOrder, setLastOrder] = useState(() => readLastOrder(slug));
   const [selected, setSelected] = useState(null);
@@ -757,6 +765,8 @@ export default function PublicDelivery() {
             : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
+        promotionalWhatsappConsent: checkout.promotionalWhatsappConsent === true,
+        whatsappCampaignToken: sessionStorage.getItem(`weper.wa.${slug}`) || null,
         items: cart.items.map((item) => ({
           productId: item.productId,
           variationId: item.variationId || null,
@@ -1235,6 +1245,19 @@ export default function PublicDelivery() {
               ...prev,
               customerPhone: formatPhoneInput(e.target.value),
             }))}
+          />
+          <FormControlLabel
+            className="delivery-whatsapp-consent"
+            control={(
+              <Checkbox
+                checked={checkout.promotionalWhatsappConsent === true}
+                onChange={(e) => setCheckout((prev) => ({
+                  ...prev,
+                  promotionalWhatsappConsent: e.target.checked,
+                }))}
+              />
+            )}
+            label="Quero receber ofertas, novidades e benefícios exclusivos deste estabelecimento pelo WhatsApp."
           />
           {deliverySelected ? (
             catalog?.usesNeighborhoodPricing && !distancePricing ? (
