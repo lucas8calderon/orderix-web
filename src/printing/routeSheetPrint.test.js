@@ -44,6 +44,7 @@ function installIframePrint() {
 
 beforeAll(() => { installIframePrint(); });
 afterEach(() => {
+  window.localStorage.removeItem('weper.thermal.paper');
   jest.restoreAllMocks();
   document.querySelectorAll('iframe').forEach((frame) => frame.remove());
 });
@@ -64,6 +65,15 @@ test('comprovante da rota lista as paradas e o QR sem distância', () => {
   expect(html).not.toMatch(/distância|km|minutos/i);
 });
 
+test('folha de rota na bobina 58 mm usa a página de 58 mm', () => {
+  const html = routeSheetHtml({ ...sheet, qrSvg: QR_SVG, paper: '58' });
+  expect(html).toContain('width: 58mm');
+  expect(html).toContain('width: 40mm');
+  expect(html).not.toContain('width: 48mm');
+  expect(html).not.toContain('width: 80mm');
+  expect(html).not.toContain('size: 80mm auto');
+  expect(html).toContain('Avenida Brasil com nome bem longo');
+});
 test('QR que não é o SVG do gerador não entra na folha', () => {
   const html = routeSheetHtml({ ...sheet, qrSvg: '<svg><script>alert(1)</script></svg>' });
   expect(html).not.toContain('<script');

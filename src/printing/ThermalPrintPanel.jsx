@@ -6,9 +6,12 @@ import {
   isDeliveryReceiptAccount,
   loadDeliveryReceiptOptions,
   openThermalPrint,
+  readThermalPaper,
   RECEIPT_COPY,
   TEST_ACCOUNT,
+  THERMAL_PAPER_58,
   thermalEnabled,
+  writeThermalPaper,
 } from './thermalPrint';
 
 const RESULTS = [
@@ -27,10 +30,11 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
   const [tone, setTone] = useState('info');
   const [report, setReport] = useState('');
   const [busy, setBusy] = useState(false);
+  const [paper, setPaper] = useState(readThermalPaper);
   if (!thermalEnabled()) return null;
   const finishPrint = (target, extra = {}) => {
     try {
-      setAttempt(openThermalPrint(target, { test: !account, placeLabel: account ? placeLabel : '', ...extra }));
+      setAttempt(openThermalPrint(target, { test: !account, placeLabel: account ? placeLabel : '', paper, ...extra }));
       setTone('info');
       setMessage('A janela de impressão foi aberta. Isso não confirma que o papel saiu. Se você cancelar essa janela, nada é impresso: escolha "Cancelei a impressão".');
     } catch (error) {
@@ -64,11 +68,16 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
     finishPrint(target);
   };
   const copy = async () => {
-    const text = diagnosticReport({ result, notes, attempt });
+    const text = diagnosticReport({ result, notes, attempt, paper });
     setReport(text);
     setTone('info');
     try { await navigator.clipboard.writeText(text); setMessage('Relatório copiado. Envie para o suporte Weper.'); }
     catch { setMessage('Selecione e copie o relatório abaixo para enviar ao suporte.'); }
+  };
+  const narrow = paper === THERMAL_PAPER_58;
+  const choosePaper = (value) => {
+    setPaper(writeThermalPaper(value));
+    setReport('');
   };
   if (account) {
     return <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
@@ -84,16 +93,20 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
     </Box>;
   }
   return <Box sx={{ my: 2, p: 2, maxWidth: 880, border: '1px solid', borderColor: 'divider', borderRadius: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-    <Typography component="h2" variant="h6">Impressão térmica USB — 80 mm</Typography>
-    <Typography variant="body2">No Windows, instale o driver da KP-IM609 e imprima a página de teste do sistema. No Chrome ou Edge, selecione a impressora, papel 80 mm, escala 100%, margens nenhuma e desative cabeçalhos e rodapés.</Typography>
+    <Typography component="h2" variant="h6">{narrow ? 'Impressão térmica — 58 mm' : 'Impressão térmica USB — 80 mm'}</Typography>
     <Typography variant="body2">
-      {account
-        ? 'A comanda lista os itens desta tela. Imprimir não cobra, não fecha a conta e não altera o pedido.'
-        : 'O teste não usa pedido de cliente. A janela do navegador não confirma a saída no papel.'}
+      {narrow
+        ? 'No Windows, conecte a impressora portátil por USB ou Bluetooth. A bobina é de 58 mm. No Chrome ou Edge, selecione essa impressora, papel 58 mm, escala 100%, margens nenhuma e desative cabeçalhos e rodapés.'
+        : 'No Windows, instale o driver da KP-IM609 e imprima a página de teste do sistema. No Chrome ou Edge, selecione a impressora, papel 80 mm, escala 100%, margens nenhuma e desative cabeçalhos e rodapés.'}
     </Typography>
+    <Typography variant="body2">O teste não usa pedido de cliente. A janela do navegador não confirma a saída no papel. A bobina fica neste computador e vale para a comanda, a cozinha e a rota.</Typography>
     <Typography variant="body2">Não inclua dados de clientes no diagnóstico. A confirmação física é sua, no papel.</Typography>
+    <TextField select fullWidth label="Bobina" value={paper} onChange={(event) => choosePaper(event.target.value)} margin="none">
+      <MenuItem value="80">80 mm — balcão (KP-IM609)</MenuItem>
+      <MenuItem value="58">58 mm — portátil USB/Bluetooth</MenuItem>
+    </TextField>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-      <Button type="button" variant={account ? 'outlined' : 'contained'} onClick={() => print()}>{account ? 'Imprimir comanda 80 mm' : 'Imprimir teste KP-IM609'}</Button>
+      <Button type="button" variant="contained" onClick={() => print()}>{narrow ? 'Imprimir teste 58 mm' : 'Imprimir teste KP-IM609'}</Button>
       <Button type="button" variant="outlined" onClick={copy}>Copiar relatório de teste</Button>
     </Box>
     <TextField select fullWidth label="Resultado no papel" value={result} onChange={e => { setResult(e.target.value); setReport(''); }} margin="none">

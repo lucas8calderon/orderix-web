@@ -1,4 +1,4 @@
-import { diagnosticReport, loadDeliveryReceiptOptions, openThermalPrint, RECEIPT_COPY, receiptHtml, TEST_ACCOUNT, thermalEnabled } from './thermalPrint';
+import { diagnosticReport, loadDeliveryReceiptOptions, openThermalPrint, readThermalPaper, RECEIPT_COPY, receiptHtml, resolveThermalPaper, TEST_ACCOUNT, thermalEnabled, thermalPageWidth, writeThermalPaper } from './thermalPrint';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 
@@ -29,7 +29,50 @@ afterEach(() => {
   clearSession();
   jest.restoreAllMocks();
   delete process.env.REACT_APP_THERMAL_PRINT_SCOPE;
+  window.localStorage.removeItem('weper.thermal.paper');
   document.querySelectorAll('iframe').forEach((frame) => frame.remove());
+});
+test('bobina 58 mm formata a página em 58 mm e fica neste navegador', () => {
+  expect(readThermalPaper()).toBe('80');
+  expect(writeThermalPaper('estreita')).toBe('80');
+  expect(window.localStorage.getItem('weper.thermal.paper')).toBe('80');
+  expect(writeThermalPaper('58')).toBe('58');
+  expect(readThermalPaper()).toBe('58');
+  expect(resolveThermalPaper('80')).toBe('80');
+  expect(resolveThermalPaper()).toBe('58');
+  expect(thermalPageWidth('58')).toBe('58mm');
+  expect(thermalPageWidth('80mm')).toBe('80mm');
+
+  const html = receiptHtml(TEST_ACCOUNT, { test: true });
+  expect(html).toContain('width: 58mm');
+  expect(html).toContain('font: 11pt/1.35 monospace');
+  expect(html).not.toContain('width: 80mm');
+  expect(html).not.toContain('width: 48mm');
+  expect(html).not.toContain('size: 58mm');
+  expect(html).toContain('Hambúrguer com queijo');
+  expect(receiptHtml(TEST_ACCOUNT, { paper: '80' })).toContain('width: 80mm');
+
+  const delivery = receiptHtml({
+    orders: [{
+      id: 158,
+      displayCode: '0158',
+      customerName: 'João',
+      deliveryFulfillment: 'DELIVERY',
+      products: [{ name: 'X-Burger', quantity: 1, value: 10 }],
+    }],
+  }, { paper: '58', routeQrByOrderId: { 158: QR_SVG } });
+  expect(delivery).toContain('width: 58mm');
+  expect(delivery).toContain('width: 40mm');
+  expect(delivery).not.toContain('width: 80mm');
+  expect(delivery).not.toContain('width: 48mm');
+
+  saveSession('test', { storeId: 1 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  openThermalPrint(TEST_ACCOUNT);
+  expect(document.querySelector('iframe').getAttribute('style').replace(/\s/g, '')).toContain('width:58mm');
+  const report = diagnosticReport({ result: 'Imprimiu corretamente' });
+  expect(report).toContain('"paper": "58mm"');
+  expect(diagnosticReport({ result: 'Imprimiu corretamente', paper: '80' })).toContain('"paper": "80mm"');
 });
 test('flag desativada, loja permitida e liberação global exigem contexto da loja', () => {
   expect(thermalEnabled({ storeId: 1 }, '')).toBe(false);

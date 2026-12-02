@@ -1,4 +1,4 @@
-import { safeQrSvg } from './thermalPrint';
+import { resolveThermalPaper, safeQrSvg, thermalPageWidth, THERMAL_PAPER_58 } from './thermalPrint';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -22,8 +22,10 @@ export function routeSheetHtml({
   publicUrl,
   pin,
   qrSvg,
+  paper,
 }) {
   const qr = safeQrSvg(qrSvg);
+  const narrow = resolveThermalPaper(paper) === THERMAL_PAPER_58;
   const rows = (stops || []).map((stop) => `
     <article>
       <p><strong>${escapeHtml(stop.sequence)}. Pedido ${escapeHtml(stop.orderLabel)}</strong></p>
@@ -31,7 +33,20 @@ export function routeSheetHtml({
       ${stop.neighborhood ? `<p>${escapeHtml(stop.neighborhood)}</p>` : ''}
       ${stop.complement ? `<p>Compl.: ${escapeHtml(stop.complement)}</p>` : ''}
     </article>`).join('');
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Rota de entregas</title><style>
+  const style = narrow
+    ? `<style>
+    @page { margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { width: 58mm; margin: 0; }
+    body { padding: 2mm; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: anywhere; }
+    h1 { font-size: 14pt; margin: 0 0 1.5mm; }
+    h2 { font-size: 12pt; margin: 0 0 2mm; }
+    p { margin: 1.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    article { border-top: 1px dashed #000; padding-top: 1.5mm; margin-top: 1.5mm; }
+    .qr { display: block; width: 40mm; height: 40mm; max-width: 100%; margin: 2mm auto; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qr svg { display: block; width: 100%; height: 100%; }
+    </style>`
+    : `<style>
     @page { size: 80mm auto; margin: 4mm; }
     * { box-sizing: border-box; }
     html, body { width: 80mm; margin: 0; }
@@ -42,7 +57,8 @@ export function routeSheetHtml({
     article { border-top: 1px dashed #000; padding-top: 2mm; margin-top: 2mm; }
     .qr { display: block; width: 48mm; height: 48mm; max-width: 100%; margin: 4mm auto; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .qr svg { display: block; width: 100%; height: 100%; }
-    </style></head><body>
+    </style>`;
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Rota de entregas</title>${style}</head><body>
     <h1>WEPER</h1>
     <h2>ROTA DE ENTREGAS</h2>
     <p>Rota ${escapeHtml(routeLabel || '')}</p>
@@ -75,7 +91,7 @@ export async function openRouteSheetPrint(model) {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('title', 'Rota de entregas');
-  frame.style.cssText = 'position:fixed;left:-10000px;top:0;width:80mm;height:200mm;border:0;';
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${thermalPageWidth(model?.paper)};height:200mm;border:0;`;
   document.body.appendChild(frame);
   const win = frame.contentWindow;
   const doc = frame.contentDocument || win?.document;

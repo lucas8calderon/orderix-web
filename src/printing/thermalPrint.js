@@ -6,6 +6,39 @@ import { apiErrorMessage, ensureDeliveryReceiptRoute } from '../services/deliver
 
 export const PRINT_VERSION = 'usb-browser-80mm-v1';
 
+/** Bobina de 80 mm (KP-IM609). É o padrão: quem já imprime não muda até escolher a outra. */
+export const THERMAL_PAPER_80 = '80';
+/** Bobina de 58 mm da impressora portátil (DI VIDA, USB ou Bluetooth). A página de 80 mm era cortada nesse rolo. */
+export const THERMAL_PAPER_58 = '58';
+const PAPER_STORAGE_KEY = 'weper.thermal.paper';
+
+export function readThermalPaper() {
+  try {
+    return window.localStorage.getItem(PAPER_STORAGE_KEY) === THERMAL_PAPER_58
+      ? THERMAL_PAPER_58
+      : THERMAL_PAPER_80;
+  } catch {
+    return THERMAL_PAPER_80;
+  }
+}
+
+export function writeThermalPaper(value) {
+  const paper = value === THERMAL_PAPER_58 ? THERMAL_PAPER_58 : THERMAL_PAPER_80;
+  try { window.localStorage.setItem(PAPER_STORAGE_KEY, paper); } catch { /* a tela ainda usa o valor devolvido */ }
+  return paper;
+}
+
+/** `58`/`80` explícitos vencem o que está gravado. Vazio ou desconhecido lê este navegador. */
+export function resolveThermalPaper(value) {
+  if (value === THERMAL_PAPER_58 || value === '58mm') return THERMAL_PAPER_58;
+  if (value === THERMAL_PAPER_80 || value === '80mm') return THERMAL_PAPER_80;
+  return readThermalPaper();
+}
+
+export function thermalPageWidth(paper) {
+  return resolveThermalPaper(paper) === THERMAL_PAPER_58 ? '58mm' : '80mm';
+}
+
 export function thermalEnabled(user = getCurrentUser(), scope = process.env.REACT_APP_THERMAL_PRINT_SCOPE || '') {
   const id = user?.storeId;
   if (id == null || id === '') return false;
@@ -297,12 +330,46 @@ const DELIVERY_STYLE = `<style>
     p.pay { margin: 2mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
     </style>`;
 
+function deliveryStyle(paper) {
+  if (paper !== THERMAL_PAPER_58) return DELIVERY_STYLE;
+  return `<style>
+    @page { margin: 0; } * { box-sizing: border-box; }
+    html, body { width: 58mm; margin: 0; } body { padding: 2mm; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: anywhere; }
+    h1.store { font-size: 14pt; text-align: center; margin: 0 0 2mm; }
+    h2 { font-size: 12pt; text-align: center; margin: 1mm 0; }
+    h3 { font-size: 11pt; margin: 2mm 0 1mm; }
+    p { margin: 1.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .center { text-align: center; }
+    section { border-top: 1px dashed; padding-top: 1.5mm; margin-top: 1.5mm; }
+    article { margin: 2mm 0; }
+    .line { display: flex; align-items: flex-start; gap: 1.5mm; justify-content: space-between; }
+    .line strong, .line span:first-child { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+    .line span:last-child { flex: 0 0 auto; white-space: nowrap; }
+    .qr { display: block; width: 40mm; height: 40mm; max-width: 100%; margin: 2mm auto; page-break-inside: avoid; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qr svg { display: block; width: 100%; height: 100%; }
+    .delivery-info { border-top: 1px dashed; margin-top: 2mm; padding-top: 1mm; }
+    p.pay { margin: 1.5mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
+    </style>`;
+}
+
+function classicStyle(paper) {
+  if (paper !== THERMAL_PAPER_58) return CLASSIC_STYLE;
+  return `<style>
+    @page { margin: 0; } * { box-sizing: border-box; }
+    html, body { width: 58mm; margin: 0; } body { padding: 2mm; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: anywhere; }
+    h1 { font-size: 14pt; } h2 { font-size: 12pt; } p { margin: 1.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; } section { border-top: 1px dashed; padding-top: 1.5mm; } article { margin: 2mm 0; }
+    .line { display: flex; align-items: flex-start; gap: 1.5mm; justify-content: space-between; } .line strong { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; } .line span { flex: 0 0 auto; white-space: nowrap; }
+    p.pay { margin: 1.5mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
+    </style>`;
+}
+
 function deliveryReceiptHtml(account, options) {
   const orders = account?.orders || [];
   const storeName = text(options.storeName) || text(getCurrentUser()?.storeName);
   const kitchen = isKitchenCopy(options);
+  const paper = resolveThermalPaper(options.paper);
   const body = orders.map((order) => (kitchen ? kitchenOrderBlock(order) : deliveryOrderBlock(order, options))).join('');
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comanda</title>${DELIVERY_STYLE}</head><body>
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comanda</title>${deliveryStyle(paper)}</head><body>
     ${storeName ? `<h1 class="store">${escape(storeName.toLocaleUpperCase('pt-BR'))}</h1>` : ''}
     ${body}
     </body></html>`;
@@ -352,6 +419,7 @@ export function receiptHtml(account, options = {}) {
   const orders = account?.orders || [];
   if (!orders.length || !orders.some(o => o.products?.length)) throw new Error('Não há itens carregados para imprimir.');
   if (isDeliveryReceiptAccount(account)) return deliveryReceiptHtml(account, options);
+  const paper = resolveThermalPaper(options.paper);
   const place = text(placeLabel);
   const showPlace = place && !placeRepeatsOrder(place, orders);
   const body = orders.map(order => {
@@ -370,7 +438,7 @@ export function receiptHtml(account, options = {}) {
     .filter((order) => fulfillmentMode(order))
     .map((order) => paymentReceiptHtml(order))
     .join('');
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comanda</title>${CLASSIC_STYLE}</head><body>
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comanda</title>${classicStyle(paper)}</head><body>
     <p><strong>COMANDA</strong>${test ? ' — TESTE' : ''}</p>
     ${showPlace ? `<p>${escape(place)}</p>` : ''}
     ${body}
@@ -395,12 +463,13 @@ export function openThermalPrint(account, options = {}) {
     const missing = (account?.orders || []).some((order) => !routeQrFor(order, options));
     if (missing) throw new Error('Não foi possível gerar o QR da rota.');
   }
-  const html = receiptHtml(account, options);
+  const paper = resolveThermalPaper(options.paper);
+  const html = receiptHtml(account, { ...options, paper });
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('title', 'Comanda');
   const frameHeight = isDeliveryReceiptAccount(account) ? '600mm' : '200mm';
-  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:80mm;height:${frameHeight};border:0;`;
+  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${thermalPageWidth(paper)};height:${frameHeight};border:0;`;
   document.body.appendChild(frame);
   const win = frame.contentWindow;
   const doc = frame.contentDocument || win?.document;
@@ -437,6 +506,7 @@ export function openThermalPrint(account, options = {}) {
   return { version: PRINT_VERSION, time: new Date().toISOString(), state: 'print_requested' };
 }
 
-export function diagnosticReport({ result, notes, attempt }) {
-  return JSON.stringify({ version: PRINT_VERSION, time: new Date().toISOString(), browser: navigator.userAgent, paper: '80mm', transport: 'browser-windows-driver', attempt: attempt || null, result, notes: String(notes || '').slice(0, 1500), physicalPrintVerified: false }, null, 2);
+export function diagnosticReport({ result, notes, attempt, paper } = {}) {
+  const resolved = resolveThermalPaper(paper);
+  return JSON.stringify({ version: PRINT_VERSION, time: new Date().toISOString(), browser: navigator.userAgent, paper: resolved === THERMAL_PAPER_58 ? '58mm' : '80mm', transport: 'browser-windows-driver', attempt: attempt || null, result, notes: String(notes || '').slice(0, 1500), physicalPrintVerified: false }, null, 2);
 }

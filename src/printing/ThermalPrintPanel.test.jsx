@@ -28,6 +28,7 @@ beforeAll(() => { installIframePrint(); });
 afterEach(() => {
   clearSession();
   delete process.env.REACT_APP_THERMAL_PRINT_SCOPE;
+  window.localStorage.removeItem('weper.thermal.paper');
   jest.restoreAllMocks();
   document.querySelectorAll('iframe').forEach((frame) => frame.remove());
 });
@@ -52,6 +53,34 @@ test('teste apresenta instruções, falha de impressão e relatório copiável s
   fireEvent.click(screen.getByRole('button', { name: 'Copiar relatório de teste' }));
   expect((await screen.findByLabelText('Relatório para suporte')).value).toContain('"state": "error"');
   expect(screen.getByRole('status')).toHaveTextContent(/copie o relatório/i);
+});
+test('a bobina 58 mm fica neste navegador e a comanda sai em 58 mm', () => {
+  saveSession('test', { storeId: 3 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  render(<ThermalPrintPanel />);
+  expect(screen.getByRole('heading', { name: 'Impressão térmica USB — 80 mm' })).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByLabelText('Bobina'));
+  fireEvent.click(screen.getByRole('option', { name: '58 mm — portátil USB/Bluetooth' }));
+  expect(window.localStorage.getItem('weper.thermal.paper')).toBe('58');
+  expect(screen.getByRole('heading', { name: 'Impressão térmica — 58 mm' })).toBeInTheDocument();
+  expect(screen.getByText(/papel 58 mm/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Imprimir teste 58 mm' }));
+  const frame = document.querySelector('iframe');
+  expect(frame.dataset.printed).toBe('1');
+  expect(frame.getAttribute('style').replace(/\s/g, '')).toContain('width:58mm');
+  expect(frame.contentDocument.documentElement.innerHTML).toContain('width: 58mm');
+  expect(frame.contentDocument.documentElement.innerHTML).not.toContain('width: 80mm');
+});
+test('na conta a bobina gravada formata a comanda sem mostrar o diagnóstico', () => {
+  saveSession('test', { storeId: 3 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  window.localStorage.setItem('weper.thermal.paper', '58');
+  render(<ThermalPrintPanel account={{ orders: [{ id: 9, products: [{ name: 'Café', quantity: 1, value: 4 }] }] }} />);
+  expect(screen.queryByLabelText('Bobina')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
+  const html = document.querySelector('iframe').contentDocument.documentElement.innerHTML;
+  expect(html).toContain('width: 58mm');
+  expect(html).toContain('Café');
 });
 test('na conta mostra só o botão Imprimir, sem o diagnóstico e sem aba nova', () => {
   saveSession('test', { storeId: 3 });
