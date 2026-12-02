@@ -3,7 +3,9 @@ jest.mock('../atendimento/utils/accountTotals', () => ({
 }));
 
 jest.mock('./kitchenService', () => ({
+  KDS_CARD_DISPLAY_MODES: { COMPACT: 'COMPACT', DETAILED: 'DETAILED' },
   getKitchenOrders: jest.fn(),
+  getKitchenSettings: jest.fn(),
   updateKitchenOrderStatus: jest.fn(),
   cancelKitchenOrder: jest.fn(),
 }));
@@ -43,7 +45,7 @@ jest.mock('react-beautiful-dnd', () => ({
 import { fireEvent, render, screen } from '@testing-library/react';
 import { mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
 import { SALES_CHANNEL_FILTERS } from '../../../services/salesChannel';
-import { getKitchenOrders } from './kitchenService';
+import { getKitchenOrders, getKitchenSettings } from './kitchenService';
 import { openThermalPrint } from '../../../printing/thermalPrint';
 import { Kitchen } from './Kitchen';
 
@@ -65,21 +67,22 @@ describe('Kitchen channel filters', () => {
     expect(mapped.orderType).toBe('pedido_cliente');
     expect(mapped.orderNumber).toBe('#0042');
     expect(mapped.locationLabel).toBe('#0042');
-    expect(mapped.notes).toContain('ID: Camiseta vermelha');
+    expect(mapped.identification).toBe('Camiseta vermelha');
+    expect(mapped.notes).toBe('');
   });
 
-  it('mostra a forma de pagamento em português na observação', () => {
-    const notesFor = (paymentMethod) => mapKitchenOrder({
+  it('leva a forma de pagamento em português para as informações complementares', () => {
+    const paymentFor = (paymentMethod) => mapKitchenOrder({
       id: 159,
       orderSource: 'PICKUP',
       paymentMethod,
       kitchenStatus: 'NEW',
       products: [],
-    }).notes;
-    expect(notesFor('CASH')).toContain('Pagamento: Dinheiro');
-    expect(notesFor('CREDIT')).toContain('Pagamento: Crédito');
-    expect(notesFor('DEBIT')).toContain('Pagamento: Débito');
-    expect(notesFor('PIX')).toContain('Pagamento: PIX');
+    }).complementary.find((entry) => entry.label === 'Pagamento')?.value;
+    expect(paymentFor('CASH')).toBe('Dinheiro');
+    expect(paymentFor('CREDIT')).toBe('Crédito');
+    expect(paymentFor('DEBIT')).toBe('Débito');
+    expect(paymentFor('PIX')).toBe('PIX');
   });
 
   it('classifica pedido de garçom mesmo com mesa', () => {
@@ -167,6 +170,7 @@ describe('Kitchen filter chips', () => {
 
   beforeEach(() => {
     getKitchenOrders.mockResolvedValue({ data: orders });
+    getKitchenSettings.mockResolvedValue({ cardDisplayMode: 'COMPACT' });
   });
 
   async function renderKitchen() {

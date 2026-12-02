@@ -1,8 +1,15 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../../../services/apiConfig';
 
-export function getKitchenOrders() {
-  return axios.get(`${API_BASE_URL}/kitchen/orders`);
+export const KDS_CARD_DISPLAY_MODES = {
+  COMPACT: 'COMPACT',
+  DETAILED: 'DETAILED',
+};
+
+export function getKitchenOrders({ period } = {}) {
+  return axios.get(`${API_BASE_URL}/kitchen/orders`, {
+    params: period ? { period } : undefined,
+  });
 }
 
 export function updateKitchenOrderStatus(orderId, kitchenStatus) {
@@ -13,4 +20,23 @@ export function updateKitchenOrderStatus(orderId, kitchenStatus) {
 
 export function cancelKitchenOrder(orderId, reason) {
   return axios.post(`${API_BASE_URL}/kitchen/orders/${orderId}/cancel`, { reason });
+}
+
+/** Modo inválido ou ausente cai no compacto. */
+export function normalizeKdsCardDisplayMode(value) {
+  return String(value || '').toUpperCase() === KDS_CARD_DISPLAY_MODES.DETAILED
+    ? KDS_CARD_DISPLAY_MODES.DETAILED
+    : KDS_CARD_DISPLAY_MODES.COMPACT;
+}
+
+export async function getKitchenSettings() {
+  const response = await axios.get(`${API_BASE_URL}/kitchen/settings`);
+  return { cardDisplayMode: normalizeKdsCardDisplayMode(response.data?.cardDisplayMode) };
+}
+
+export async function updateKitchenSettings({ cardDisplayMode }) {
+  const response = await axios.put(`${API_BASE_URL}/kitchen/settings`, {
+    cardDisplayMode: normalizeKdsCardDisplayMode(cardDisplayMode),
+  });
+  return { cardDisplayMode: normalizeKdsCardDisplayMode(response.data?.cardDisplayMode) };
 }

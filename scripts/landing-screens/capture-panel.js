@@ -236,7 +236,7 @@ async function frame(page, selector, gap = 16, stickySel = '.app-shell__topbar, 
       kitchenStage = stage;
       const page = await newPanelPage(browser, tablet);
       await page.goto(`${BASE}/app/cozinha`); await settle(page, 1600);
-      await frame(page, '.kanban-board', 8, '.kitchen-filters-sticky');
+      await frame(page, '.kds-filters', 8);
       await shot(page, `kds-${stage + 1}`);
       await page.close();
     }

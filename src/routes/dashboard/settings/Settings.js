@@ -37,6 +37,7 @@ import { PermissionsSection } from './components/PermissionsSection';
 import { CompanySection } from './components/CompanySection';
 import { SubscriptionBillingCenter } from './components/SubscriptionBillingCenter';
 import { SettingsSectionCard } from './components/SettingsSectionCard';
+import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsCard';
 import './Settings.css';
 import { SettingsFinder } from './components/SettingsFinder';
 
@@ -283,8 +284,12 @@ export function Settings() {
             saving={saving}
             variant="fee"
           />
+          <KitchenDisplaySettingsCard onToast={showToast} />
         </div>
       );
+      break;
+    case 'cozinha':
+      sectionContent = <KitchenDisplaySettingsCard onToast={showToast} />;
       break;
     case 'horarios':
       sectionContent = hoursCard;

@@ -5,6 +5,7 @@ import {
   resolveSalesChannel,
   salesChannelLabel,
 } from '../../../services/salesChannel';
+import { kitchenChannelTag, resolveKitchenFulfillment } from './utils/kitchenFulfillment';
 
 const PAYMENT_LABELS = {
   PIX: 'PIX',
@@ -39,6 +40,36 @@ export function orderTypeLabel(orderType) {
   return salesChannelLabel(orderType);
 }
 
+function parseDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+/**
+ * Dados comerciais e logísticos do pedido. Ficam fora do card e aparecem só
+ * em "Informações complementares" no modal.
+ */
+export function kitchenComplementaryInfo(order) {
+  const address = [
+    order.deliveryStreet,
+    order.deliveryNumber,
+    order.deliveryComplement,
+    order.deliveryNeighborhood,
+    order.deliveryCity,
+    order.deliveryState,
+  ].filter(Boolean).join(', ');
+  return [
+    order.customerPhone ? { label: 'Telefone', value: String(order.customerPhone) } : null,
+    address ? { label: 'Endereço', value: address } : null,
+    order.deliveryReference ? { label: 'Referência', value: String(order.deliveryReference) } : null,
+    order.paymentMethod ? { label: 'Pagamento', value: kitchenPaymentLabel(order.paymentMethod) } : null,
+    order.deliveryChangeFor
+      ? { label: 'Troco para', value: `R$ ${Number(order.deliveryChangeFor).toFixed(2)}` }
+      : null,
+  ].filter(Boolean);
+}
+
 export function mapKitchenOrder(order) {
   const products = order.products || [];
   const items = products.map((product) => {
@@ -52,44 +83,49 @@ export function mapKitchenOrder(order) {
     const selections = resolveMandatorySelections(product).map(
       (selection) => `${selection.groupName}: ${selection.itemName}`
     );
+    const selectionValues = resolveMandatorySelections(product).map((selection) => selection.itemName);
+    const name = String(product.name || '').trim() || 'Item';
     return {
-      label: `${quantity}x ${product.name}`,
+      quantity,
+      name,
+      label: `${quantity}x ${name}`,
       observation: (product.observation || '').trim(),
       extras,
       selections,
+      selectionValues,
     };
   });
   const orderType = resolveSalesChannel(order);
-  const address = [
-    order.deliveryStreet,
-    order.deliveryNumber,
-    order.deliveryNeighborhood,
-    order.deliveryCity,
-    order.deliveryState,
-  ].filter(Boolean).join(', ');
-  const deliveryNotes = [
-    order.orderSource === 'PICKUP' ? 'Retirada no local' : '',
-    order.customerPhone ? `Tel: ${order.customerPhone}` : '',
-    address,
-    order.paymentMethod ? `Pagamento: ${kitchenPaymentLabel(order.paymentMethod)}` : '',
-    order.deliveryChangeFor ? `Troco para R$ ${Number(order.deliveryChangeFor).toFixed(2)}` : '',
-  ].filter(Boolean).join(' · ');
   const identification = (order.customerIdentificationNote || '').trim();
-  const baseNotes = [(order.observation || '').trim(), identification ? `ID: ${identification}` : '', deliveryNotes]
-    .filter(Boolean)
-    .join('\n');
+  const observation = (order.observation || '').trim();
   const displayCode = formatOrderDisplayCode(order);
+  const locationLabel = kitchenLocationLabel(order);
+  const customerName = String(order.customerName || '').trim();
+  const showsPlace = orderType === 'mesa' || orderType === 'comanda' || orderType === 'garcom';
+  const fallbackName = showsPlace ? locationLabel : 'Cliente não informado';
   return {
     id: order.id,
     orderNumber: displayCode ? `#${displayCode}` : `#${order.id}`,
-    customerName: order.customerName || 'Cliente',
+    customerName: customerName || fallbackName,
+    hasCustomerName: Boolean(customerName),
+    customerIsPlaceholder: !customerName && !showsPlace,
+    placeLabel: showsPlace && customerName ? locationLabel : '',
     items,
     status: resolveUiStatus(order),
     createdAt: order.createdAt ? new Date(order.createdAt) : new Date(),
-    tableNumber: kitchenLocationLabel(order),
-    locationLabel: kitchenLocationLabel(order),
+    closedAt: parseDate(order.closedAt),
+    kitchenPreparingAt: parseDate(order.kitchenPreparingAt),
+    kitchenReadyAt: parseDate(order.kitchenReadyAt),
+    kitchenDispatchedAt: parseDate(order.kitchenDispatchedAt),
+    tableNumber: locationLabel,
+    locationLabel,
     waiter: order.waiterName || '—',
-    notes: baseNotes,
+    /** Observação geral do pedido, relevante para o preparo. */
+    notes: observation,
+    identification,
+    complementary: kitchenComplementaryInfo(order),
+    channelTag: kitchenChannelTag(orderType),
+    fulfillment: resolveKitchenFulfillment(order, orderType),
     orderType,
     orderStatus: order.status || 'ACTIVE',
     onlinePayment: order.onlinePayment === true,

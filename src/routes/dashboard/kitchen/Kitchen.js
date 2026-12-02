@@ -1,19 +1,9 @@
 import { PageHeader } from '../../../commons/components/PageHeader';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import {
     Box,
     Typography,
-    Card,
-    CardContent,
-    IconButton,
-    Chip,
-    Avatar,
     Button,
-    Grid,
-    Paper,
-    Divider,
-    Tooltip,
-    Badge,
     Dialog,
     DialogTitle,
     DialogContent,
@@ -21,9 +11,7 @@ import {
     TextField,
     Snackbar,
     Alert,
-    LinearProgress,
     FormControl,
-    InputLabel,
     Select,
     MenuItem,
     FormControlLabel,
@@ -31,22 +19,18 @@ import {
     ToggleButton,
     ToggleButtonGroup
 } from '@mui/material';
-import {
-    Refresh as RefreshIcon,
-    AccessTime as TimeIcon,
-    Person as PersonIcon,
-    ArrowForward as ArrowIcon,
-    ExpandMore as ExpandIcon,
-    Close as CloseIcon
-} from '@mui/icons-material';
-import { styled } from '@mui/material/styles';
-import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
+import { Refresh as RefreshIcon } from '@mui/icons-material';
+import { DragDropContext, Droppable } from 'react-beautiful-dnd';
 import './Kitchen.css';
-import { cancelKitchenOrder, getKitchenOrders, updateKitchenOrderStatus } from './kitchenService';
+import {
+    cancelKitchenOrder,
+    getKitchenOrders,
+    getKitchenSettings,
+    KDS_CARD_DISPLAY_MODES,
+    updateKitchenOrderStatus,
+} from './kitchenService';
 import { clearKitchenFocusId, FOCUS_NEW_ORDER_EVENT, peekKitchenFocusId } from '../newOrderAlert/openNewOrderDestination';
-import { mapKitchenOrder, orderTypeLabel, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
-import { ThermalPrintPanel } from '../../../printing/ThermalPrintPanel';
-import { useDialogResponsiveProps } from '../../../commons/hooks/useResponsive';
+import { mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
 import {
     SALES_CHANNEL_FILTERS,
 } from '../../../services/salesChannel';
@@ -56,6 +40,15 @@ import {
     filterKitchenOrders,
     kitchenFilterSelection,
 } from './kitchenFilters';
+import { KitchenOrderCard } from './components/KitchenOrderCard';
+import { KitchenOrderDialog } from './components/KitchenOrderDialog';
+import {
+    DEFAULT_KITCHEN_PERIOD,
+    isKitchenPeriod,
+    isWithinKitchenPeriod,
+    KITCHEN_PERIODS,
+} from './utils/kitchenPeriod';
+import { reconcileKitchenOrders } from './utils/kitchenReconcile';
 
 const KITCHEN_FILTERS = [
     ...SALES_CHANNEL_FILTERS,
@@ -86,6 +79,10 @@ const KITCHEN_COLUMNS = [
 ];
 
 const SHOW_FINALIZED_KEY = 'kitchen.showFinalizedColumn';
+const PERIOD_KEY = 'kitchen.period';
+const POLL_MS = 12000;
+const SETTINGS_REFRESH_MS = 60000;
+const BOARD_MIN_HEIGHT = 420;
 
 function readShowFinalizedPref() {
     try {
@@ -95,260 +92,99 @@ function readShowFinalizedPref() {
     }
 }
 
+function readPeriodPref() {
+    try {
+        const stored = window.localStorage.getItem(PERIOD_KEY);
+        return isKitchenPeriod(stored) ? stored : DEFAULT_KITCHEN_PERIOD;
+    } catch (error) {
+        return DEFAULT_KITCHEN_PERIOD;
+    }
+}
+
 const STATUS_FLOW = ['novo', 'em_producao', 'feito', 'entregue'];
 
-function KitchenItemLines({ items, notes, compact = false }) {
-    const textVariant = compact ? 'body2' : 'body1';
-    return (
-        <>
-            {items.map((item, index) => (
-                <Box key={`${item.label}-${index}`} sx={{ mb: compact ? 0.75 : 1.25 }}>
-                    <Typography variant={textVariant} color="text.secondary">
-                        • {item.label}
-                    </Typography>
-                    {item.selections.map((selection) => (
-                        <Typography
-                            key={selection}
-                            variant="caption"
-                            color="text.secondary"
-                            display="block"
-                            sx={{ pl: 2 }}
-                        >
-                            {selection}
-                        </Typography>
-                    ))}
-                    {item.extras.map((extra) => (
-                        <Typography
-                            key={extra}
-                            variant="caption"
-                            color="text.secondary"
-                            display="block"
-                            sx={{ pl: 2 }}
-                        >
-                            Extra: {extra}
-                        </Typography>
-                    ))}
-                    {item.observation ? (
-                        <Typography
-                            className="kitchen-item-obs"
-                            variant="caption"
-                            display="block"
-                            sx={{ pl: 2, fontWeight: 700 }}
-                        >
-                            Obs.: {item.observation}
-                        </Typography>
-                    ) : null}
-                </Box>
-            ))}
-            {notes ? (
-                <Typography
-                    className="kitchen-item-obs"
-                    variant={compact ? 'caption' : 'body2'}
-                    display="block"
-                    sx={{ mt: 0.5, fontWeight: 700 }}
-                >
-                    Pedido: {notes}
-                </Typography>
-            ) : null}
-        </>
-    );
+function nextStatusOf(status) {
+    const index = STATUS_FLOW.indexOf(status);
+    return index >= 0 && index < STATUS_FLOW.length - 1 ? STATUS_FLOW[index + 1] : null;
 }
-const StyledCard = styled(Card)(({ theme, status }) => ({
-    marginBottom: theme.spacing(1.5),
-    borderRadius: 16,
-    boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-    cursor: 'grab',
-    position: 'relative',
-    overflow: 'hidden',
-    backgroundColor: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    '&:hover': {
-        boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
-        transform: 'translateY(-2px)'
-    },
-    '&:active': {
-        cursor: 'grabbing',
-        transform: 'scale(0.98)'
-    }
-}));
 
-const KanbanColumn = styled(Paper)(({ theme, status }) => ({
-    padding: theme.spacing(2),
-    borderRadius: 16,
-    backgroundColor: 'var(--color-surface)',
-    minHeight: 280,
-    border: '1px solid var(--color-border)',
-    position: 'relative',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-    [theme.breakpoints.up('md')]: {
-        minHeight: 600,
-    },
-}));
+function canAdvanceOrder(order) {
+    return Boolean(order) && order.status !== 'finalizado' && order.status !== 'entregue';
+}
 
-const ColumnHeader = styled(Box)(({ theme, status }) => ({
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: theme.spacing(2),
-    padding: theme.spacing(2, 0),
-    position: 'relative',
-    borderBottom: '1px solid var(--color-border)'
-}));
-
-const OrderCard = ({ order, onStatusChange, index, onCardClick, getTimeAgo, focused = false }) => {
-
-
-
-    return (
-        <Draggable draggableId={order.id.toString()} index={index}>
-            {(provided, snapshot) => (
-                <div
-                    id={`kitchen-order-${order.id}`}
-                    tabIndex={-1}
-                    className={focused ? 'kitchen-order-card is-new-focus' : 'kitchen-order-card'}
-                    ref={provided.innerRef}
-                    {...provided.draggableProps}
-                    {...provided.dragHandleProps}
-                    style={{
-                        ...provided.draggableProps.style,
-                        opacity: snapshot.isDragging ? 0.8 : 1,
-                        transform: snapshot.isDragging ? 'rotate(5deg)' : 'none'
-                    }}
-                >
-                    <StyledCard 
-                        status={order.status}
-                        className={snapshot.isDragging ? 'dragging' : ''}
-                        onClick={() => onCardClick(order)}
-                        sx={{ cursor: 'pointer' }}
-                    >
-                        <CardContent>
-                            <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={1}>
-                                <Typography variant="h6" fontWeight="bold" sx={{ color: 'var(--color-primary)' }}>
-                                    {order.orderNumber}
-                                </Typography>
-                            </Box>
-
-                            <Box display="flex" alignItems="center" mb={1}>
-                                <PersonIcon sx={{ fontSize: 16, mr: 1, color: 'text.secondary' }} />
-                                <Typography variant="body2" color="text.secondary">
-                                    {order.customerName}
-                                </Typography>
-                                {order.promoLabel ? (
-                                    <Chip label={order.promoLabel} size="small" color="success" variant="outlined" sx={{ ml: 1 }} />
-                                ) : null}
-                                <Chip
-                                    label={orderTypeLabel(order.orderType)}
-                                    size="small"
-                                    sx={{
-                                        ml: 1,
-                                        backgroundColor: 'var(--color-primary)',
-                                        color: 'white',
-                                        fontSize: '0.7rem',
-                                        height: '20px'
-                                    }}
-                                />
-                            </Box>
-
-                            <Box display="flex" alignItems="center" mb={2}>
-                                <TimeIcon sx={{ fontSize: 16, mr: 1, color: 'text.secondary' }} />
-                                <Typography variant="body2" color="text.secondary">
-                                    {getTimeAgo(order.createdAt)}
-                                </Typography>
-                            </Box>
-
-                            <Divider sx={{ my: 1 }} />
-
-                            <Typography variant="subtitle2" fontWeight="bold" mb={1}>
-                                Itens do Pedido:
-                            </Typography>
-                            <KitchenItemLines items={order.items} notes={order.notes} compact />
-
-                            <Box display="flex" justifyContent="space-between" alignItems="center" mt={2}>
-                                <Typography variant="body2" sx={{ color: 'var(--color-primary)' }} fontWeight="bold">
-                                    {order.locationLabel || order.tableNumber}
-                                </Typography>
-                                <Box display="flex" gap={1}>
-                                    <Tooltip title="Ver detalhes">
-                                        <IconButton
-                                            size="small"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onCardClick(order);
-                                            }}
-                                            sx={{ 
-                                                color: '#666666',
-                                                '&:hover': {
-                                                    backgroundColor: 'rgba(102, 102, 102, 0.1)',
-                                                    color: '#333333'
-                                                }
-                                            }}
-                                        >
-                                            <ExpandIcon />
-                                        </IconButton>
-                                    </Tooltip>
-                                    <Tooltip title="Mover para próxima etapa">
-                                        <span>
-                                        <IconButton
-                                            size="small"
-                                            disabled={order.status === 'finalizado' || order.status === 'entregue'}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onStatusChange(order.id);
-                                            }}
-                                            sx={{ 
-                                                color: '#666666',
-                                                '&:hover': {
-                                                    backgroundColor: 'rgba(102, 102, 102, 0.1)',
-                                                    color: '#333333'
-                                                }
-                                            }}
-                                        >
-                                            <ArrowIcon />
-                                        </IconButton>
-                                        </span>
-                                    </Tooltip>
-                                </Box>
-                            </Box>
-                        </CardContent>
-                    </StyledCard>
-                </div>
-            )}
-        </Draggable>
-    );
-};
+/** Altura útil do quadro: do topo das colunas até o fim da janela. */
+function useBoardHeight(boardRef, deps) {
+    const [height, setHeight] = useState(null);
+    useLayoutEffect(() => {
+        const measure = () => {
+            const node = boardRef.current;
+            if (!node || typeof node.getBoundingClientRect !== 'function') return;
+            const top = node.getBoundingClientRect().top + window.scrollY;
+            const available = Math.floor(window.innerHeight - top - 16);
+            setHeight(Math.max(BOARD_MIN_HEIGHT, available));
+        };
+        measure();
+        window.addEventListener('resize', measure);
+        return () => window.removeEventListener('resize', measure);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, deps);
+    return height;
+}
 
 export function Kitchen({ initialFilter }) {
     const [orders, setOrders] = useState([]);
     const [loadError, setLoadError] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [selectedOrder, setSelectedOrder] = useState(null);
-    const [showToast, setShowToast] = useState(false);
-    const [toastMessage, setToastMessage] = useState('');
-    const [toastSeverity, setToastSeverity] = useState('success');
+    const [selectedOrderId, setSelectedOrderId] = useState(null);
+    const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
     const [cancelTarget, setCancelTarget] = useState(null);
     const [cancelReason, setCancelReason] = useState('');
     const [cancelling, setCancelling] = useState(false);
     const [filterState, setFilterState] = useState(() => createKitchenFilterState(initialFilter));
     const [showFinalized, setShowFinalized] = useState(readShowFinalizedPref);
+    const [period, setPeriod] = useState(readPeriodPref);
+    const [displayMode, setDisplayMode] = useState(KDS_CARD_DISPLAY_MODES.COMPACT);
     const [pulseOrderId, setPulseOrderId] = useState(null);
     const pendingFocusId = useRef(null);
-    const orderDialogProps = useDialogResponsiveProps({
-        paperSx: {
-            backgroundColor: 'var(--color-surface-elevated)',
-            color: 'var(--color-text-primary)',
-            backgroundImage: 'none',
-            border: '1px solid var(--color-border)',
-            opacity: 1,
-            maxWidth: 600,
-        },
-    });
+    const ordersRef = useRef(orders);
+    const periodRef = useRef(period);
+    const inFlightStatus = useRef(new Map());
+    const boardRef = useRef(null);
+
+    ordersRef.current = orders;
+    periodRef.current = period;
 
     useEffect(() => {
         if (initialFilter) {
             setFilterState(createKitchenFilterState(initialFilter));
         }
     }, [initialFilter]);
+
+    const showToastMessage = useCallback((message, severity = 'success') => {
+        setToast({ open: true, message, severity });
+    }, []);
+
+    const loadOrders = useCallback(() => {
+        const requestedPeriod = periodRef.current;
+        return getKitchenOrders({ period: requestedPeriod })
+            .then((response) => {
+                if (requestedPeriod !== periodRef.current) return false;
+                const data = Array.isArray(response.data) ? response.data : [];
+                const pending = inFlightStatus.current;
+                const next = data.map((raw) => {
+                    const mapped = mapKitchenOrder(raw);
+                    const optimistic = pending.get(String(mapped.id));
+                    return optimistic ? { ...mapped, status: optimistic } : mapped;
+                });
+                setOrders((prev) => reconcileKitchenOrders(prev, next));
+                setLoadError(false);
+                return true;
+            })
+            .catch(() => {
+                setLoadError(true);
+                return false;
+            });
+    }, []);
 
     const focusKitchenOrder = useCallback((orderId) => {
         if (orderId == null || orderId === '') return;
@@ -371,10 +207,14 @@ export function Kitchen({ initialFilter }) {
     }, [orders, focusKitchenOrder]);
 
     useEffect(() => {
-        const onFocus = (event) => focusKitchenOrder(event.detail?.orderId ?? peekKitchenFocusId());
+        const onFocus = (event) => {
+            const id = event.detail?.orderId ?? peekKitchenFocusId();
+            focusKitchenOrder(id);
+            if (pendingFocusId.current != null) loadOrders();
+        };
         window.addEventListener(FOCUS_NEW_ORDER_EVENT, onFocus);
         return () => window.removeEventListener(FOCUS_NEW_ORDER_EVENT, onFocus);
-    }, [focusKitchenOrder]);
+    }, [focusKitchenOrder, loadOrders]);
 
     useEffect(() => {
         if (!pulseOrderId) return undefined;
@@ -382,33 +222,51 @@ export function Kitchen({ initialFilter }) {
         return () => window.clearTimeout(timer);
     }, [pulseOrderId]);
 
-    const getTimeAgo = (date) => {
-        const now = new Date();
-        const diffInMinutes = Math.floor((now - date) / 60000);
-        
-        if (diffInMinutes < 1) return 'Agora mesmo';
-        if (diffInMinutes < 60) return `há ${diffInMinutes} min`;
-        
-        const diffInHours = Math.floor(diffInMinutes / 60);
-        return `há ${diffInHours}h ${diffInMinutes % 60}min`;
-    };
+    // Poll 12s: ~5 GET /kitchen/orders por loja/min por aba aberta.
+    // Baseline (sem WS): p95 = intervalo + RTT. Manter poll; WS só se a carga crescer.
+    useEffect(() => {
+        loadOrders();
+        const timer = setInterval(loadOrders, POLL_MS);
+        return () => clearInterval(timer);
+    }, [loadOrders, period]);
+
+    useEffect(() => {
+        let active = true;
+        const loadSettings = () => getKitchenSettings()
+            .then((settings) => {
+                if (active) setDisplayMode(settings.cardDisplayMode);
+            })
+            .catch(() => {});
+        loadSettings();
+        const timer = setInterval(loadSettings, SETTINGS_REFRESH_MS);
+        return () => {
+            active = false;
+            clearInterval(timer);
+        };
+    }, []);
 
     const selectedFilters = kitchenFilterSelection(filterState);
 
-    const getOrdersByStatus = (status) => (
-        sortKitchenOrdersNewestFirst(
-            filterKitchenOrders(orders, filterState).filter((order) => order.status === status)
-        )
-    );
+    const ordersByStatus = useMemo(() => {
+        const now = Date.now();
+        const visible = filterKitchenOrders(orders, filterState, now)
+            .filter((order) => isWithinKitchenPeriod(order, period, now));
+        const grouped = {};
+        KITCHEN_COLUMNS.forEach((column) => {
+            grouped[column.key] = sortKitchenOrdersNewestFirst(
+                visible.filter((order) => order.status === column.key)
+            );
+        });
+        return grouped;
+    }, [orders, filterState, period]);
 
-    const finalizedCount = getOrdersByStatus('finalizado').length;
+    const finalizedCount = ordersByStatus.finalizado.length;
     const showFinalizedColumn = showFinalized && finalizedCount > 0;
     const columns = KITCHEN_COLUMNS.filter((column) => (
         column.key !== 'finalizado' || showFinalizedColumn
     ));
-    const columnGridProps = columns.length <= 4
-        ? { xs: 12, sm: 6, md: 6, lg: 3 }
-        : { xs: 12, sm: 6, md: 4, lg: 2 };
+
+    const boardHeight = useBoardHeight(boardRef, [loadError, showFinalized && finalizedCount === 0]);
 
     const handleShowFinalizedChange = (event) => {
         const checked = event.target.checked;
@@ -420,12 +278,116 @@ export function Kitchen({ initialFilter }) {
         }
     };
 
-    const showToastMessage = (message, severity = 'success') => {
-        setToastSeverity(severity);
-        setToastMessage(message);
-        setShowToast(true);
-        setTimeout(() => setShowToast(false), 4000);
+    const handlePeriodChange = (event) => {
+        const next = event.target.value;
+        if (!isKitchenPeriod(next)) return;
+        setPeriod(next);
+        try {
+            window.localStorage.setItem(PERIOD_KEY, next);
+        } catch (error) {
+            // ignore storage errors
+        }
     };
+
+    const setOrderStatus = useCallback((orderId, status) => {
+        setOrders((prev) => prev.map((order) => (
+            String(order.id) === String(orderId) && order.status !== status ? { ...order, status } : order
+        )));
+    }, []);
+
+    const persistStatus = useCallback((orderId, uiStatus, previousStatus) => {
+        if (uiStatus === 'finalizado') {
+            const current = ordersRef.current.find((order) => order.id === orderId);
+            if (current?.orderStatus !== 'CLOSED') {
+                showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
+            }
+            loadOrders();
+            return;
+        }
+        const kitchenStatus = UI_TO_KITCHEN[uiStatus];
+        if (!kitchenStatus) return;
+        const current = ordersRef.current.find((order) => order.id === orderId);
+        if (current?.orderStatus === 'CLOSED') {
+            loadOrders();
+            return;
+        }
+        const key = String(orderId);
+        inFlightStatus.current.set(key, uiStatus);
+        updateKitchenOrderStatus(orderId, kitchenStatus)
+            .then(() => {
+                inFlightStatus.current.delete(key);
+                return loadOrders();
+            })
+            .catch((error) => {
+                inFlightStatus.current.delete(key);
+                if (previousStatus) setOrderStatus(orderId, previousStatus);
+                const message = error?.response?.data?.message;
+                showToastMessage(
+                    typeof message === 'string' && message
+                        ? `Não foi possível mover o pedido: ${message}`
+                        : 'Não foi possível atualizar o status do pedido. Ele voltou para a etapa anterior.',
+                    'error'
+                );
+                loadOrders();
+            });
+    }, [loadOrders, setOrderStatus, showToastMessage]);
+
+    const handleStatusChange = useCallback((orderId) => {
+        const current = ordersRef.current.find((order) => order.id === orderId);
+        if (!current) return;
+        const nextStatus = nextStatusOf(current.status);
+        if (!nextStatus) return;
+        setOrderStatus(orderId, nextStatus);
+        persistStatus(orderId, nextStatus, current.status);
+        showToastMessage(`Pedido ${current.orderNumber} movido para ${STATUS_LABELS[nextStatus]}`);
+    }, [persistStatus, setOrderStatus, showToastMessage]);
+
+    const handleDragEnd = useCallback((result) => {
+        const { destination, source, draggableId } = result;
+        if (!destination) return;
+        if (destination.droppableId === source.droppableId) {
+            return;
+        }
+        const newStatus = destination.droppableId;
+        const order = ordersRef.current.find((item) => item.id.toString() === draggableId);
+        if (!order) return;
+        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED') {
+            showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
+            return;
+        }
+        if (order.orderStatus === 'CLOSED' && newStatus !== 'finalizado') {
+            showToastMessage('Pedido já pago não pode voltar para a cozinha.');
+            return;
+        }
+        showToastMessage(`Pedido ${order.orderNumber} movido para ${STATUS_LABELS[newStatus] || newStatus}`);
+        setOrderStatus(order.id, newStatus);
+        persistStatus(order.id, newStatus, order.status);
+    }, [persistStatus, setOrderStatus, showToastMessage]);
+
+    const handleRefresh = () => {
+        setIsRefreshing(true);
+        loadOrders()
+            .then((updated) => {
+                if (updated) {
+                    showToastMessage('Pedidos atualizados com sucesso!');
+                }
+            })
+            .finally(() => {
+                setIsRefreshing(false);
+            });
+    };
+
+    const handleOpenOrder = useCallback((order) => {
+        setSelectedOrderId(order?.id ?? null);
+    }, []);
+
+    const handleCloseModal = useCallback(() => {
+        setSelectedOrderId(null);
+    }, []);
+
+    const selectedOrder = selectedOrderId == null
+        ? null
+        : orders.find((order) => order.id === selectedOrderId) || null;
 
     const openCancelDialog = (order) => {
         setCancelTarget(order);
@@ -462,113 +424,6 @@ export function Kitchen({ initialFilter }) {
             .finally(() => setCancelling(false));
     };
 
-    const loadOrders = () => {
-        return getKitchenOrders()
-            .then((response) => {
-                const data = Array.isArray(response.data) ? response.data : [];
-                setOrders(data.map(mapKitchenOrder));
-                setLoadError(false);
-                return true;
-            })
-            .catch(() => {
-                setLoadError(true);
-                return false;
-            });
-    };
-
-    // Poll 12s: ~5 GET /kitchen/orders por loja/min por aba aberta.
-    // Baseline (sem WS): p95 = intervalo + RTT. Manter poll; WS só se a carga crescer.
-    useEffect(() => {
-        loadOrders();
-        const timer = setInterval(loadOrders, 12000);
-        return () => clearInterval(timer);
-    }, []);
-
-    const persistStatus = (orderId, uiStatus) => {
-        if (uiStatus === 'finalizado') {
-            const current = orders.find((order) => order.id === orderId);
-            if (current?.orderStatus !== 'CLOSED') {
-                showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
-            }
-            loadOrders();
-            return;
-        }
-        const kitchenStatus = UI_TO_KITCHEN[uiStatus];
-        if (!kitchenStatus) return;
-        const current = orders.find((order) => order.id === orderId);
-        if (current?.orderStatus === 'CLOSED') {
-            loadOrders();
-            return;
-        }
-        updateKitchenOrderStatus(orderId, kitchenStatus)
-            .then(() => loadOrders())
-            .catch(() => {
-                showToastMessage('Não foi possível atualizar o status do pedido.');
-                loadOrders();
-            });
-    };
-
-    const handleStatusChange = (orderId) => {
-        const current = orders.find((order) => order.id === orderId);
-        if (!current) return;
-        const statusFlow = STATUS_FLOW;
-        const currentIndex = statusFlow.indexOf(current.status);
-        const nextStatus = currentIndex < statusFlow.length - 1
-            ? statusFlow[currentIndex + 1]
-            : current.status;
-        if (nextStatus === current.status) return;
-        setOrders((prev) => prev.map((order) => (
-            order.id === orderId ? { ...order, status: nextStatus } : order
-        )));
-        persistStatus(orderId, nextStatus);
-        showToastMessage(`Pedido ${current.orderNumber} movido para ${STATUS_LABELS[nextStatus]}`);
-    };
-
-    const handleDragEnd = (result) => {
-        const { destination, source, draggableId } = result;
-        if (!destination) return;
-        if (destination.droppableId === source.droppableId && destination.index === source.index) {
-            return;
-        }
-        const newStatus = destination.droppableId;
-        const order = orders.find((item) => item.id.toString() === draggableId);
-        if (!order) return;
-        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED') {
-            showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
-            return;
-        }
-        if (order.orderStatus === 'CLOSED' && newStatus !== 'finalizado') {
-            showToastMessage('Pedido já pago não pode voltar para a cozinha.');
-            return;
-        }
-        showToastMessage(`Pedido ${order.orderNumber} movido para ${STATUS_LABELS[newStatus] || newStatus}`);
-        persistStatus(order.id, newStatus);
-        setOrders((prev) => prev.map((item) => (
-            item.id.toString() === draggableId ? { ...item, status: newStatus } : item
-        )));
-    };
-
-    const handleRefresh = () => {
-        setIsRefreshing(true);
-        loadOrders()
-            .then((updated) => {
-                if (updated) {
-                    showToastMessage('Pedidos atualizados com sucesso!');
-                }
-            })
-            .finally(() => {
-                setIsRefreshing(false);
-            });
-    };
-
-    const handleCardClick = (order) => {
-        setSelectedOrder(order);
-    };
-
-    const handleCloseModal = () => {
-        setSelectedOrder(null);
-    };
-
     return (
         <Box className="kitchen-container">
             <PageHeader title="Cozinha" description="Acompanhe os pedidos e avance cada etapa do preparo." actions={<Button
@@ -592,52 +447,15 @@ export function Kitchen({ initialFilter }) {
                 </Button>} />
 
             {loadError && <Alert severity="warning" sx={{ mb: 2 }}>Não foi possível atualizar os pedidos. As informações abaixo podem estar desatualizadas. Use Atualizar para tentar novamente.</Alert>}
-            {/* Filter Section */}
-            <Box className="kitchen-filters-sticky">
-            <Box className="filter-section">
-                <Typography variant="h6" fontWeight="600" color="text.primary" mb={2}>
-                    Filtros
-                </Typography>
+
+            <Box className="filter-section kds-filters">
                 <ToggleButtonGroup
                     value={selectedFilters}
                     onChange={(event, nextValue) => {
                         setFilterState((current) => applyKitchenFilterClick(current, nextValue));
                     }}
                     aria-label="tipo de pedido"
-                    sx={{
-                        flexWrap: 'wrap',
-                        width: '100%',
-                        gap: { xs: 1, sm: 2 },
-                        '& .MuiToggleButtonGroup-grouped.Mui-selected + .MuiToggleButtonGroup-grouped.Mui-selected': {
-                            borderLeft: '1px solid var(--color-primary)',
-                            marginLeft: 0,
-                        },
-                        '& .MuiToggleButton-root': {
-                            border: '1px solid var(--color-border)',
-                            borderRadius: '8px',
-                            px: { xs: 2, sm: 3 },
-                            py: 1,
-                            minHeight: 40,
-                            textTransform: 'none',
-                            fontWeight: 500,
-                            marginRight: '8px',
-                            marginBottom: '8px',
-                            '&:last-child': {
-                                marginRight: 0
-                            },
-                            '&.Mui-selected': {
-                                backgroundColor: 'var(--color-primary)',
-                                color: 'white',
-                                borderColor: 'var(--color-primary)',
-                                '&:hover': {
-                                    backgroundColor: 'var(--color-primary-dark)'
-                                }
-                            },
-                            '&:hover': {
-                                backgroundColor: 'rgba(37, 99, 235, 0.1)'
-                            }
-                        }
-                    }}
+                    className="kds-filters__chips"
                 >
                     {KITCHEN_FILTERS.map((filter) => (
                         <ToggleButton key={filter.id} value={filter.id} aria-label={filter.label}>
@@ -645,242 +463,106 @@ export function Kitchen({ initialFilter }) {
                         </ToggleButton>
                     ))}
                 </ToggleButtonGroup>
-                <FormControlLabel
-                    sx={{ mt: 1.5, ml: 0.5 }}
-                    control={
-                        <Switch
-                            checked={showFinalized}
-                            onChange={handleShowFinalizedChange}
-                            color="primary"
-                        />
-                    }
-                    label={
-                        finalizedCount > 0
-                            ? `Mostrar finalizados (${finalizedCount})`
-                            : 'Mostrar finalizados'
-                    }
-                />
+                <div className="kds-filters__side">
+                    <FormControl size="small" className="kds-filters__period">
+                        <Select
+                            value={period}
+                            onChange={handlePeriodChange}
+                            inputProps={{ 'aria-label': 'Período dos pedidos concluídos' }}
+                        >
+                            {KITCHEN_PERIODS.map((option) => (
+                                <MenuItem key={option.id} value={option.id}>{option.label}</MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                    <FormControlLabel
+                        className="kds-filters__switch"
+                        control={
+                            <Switch
+                                checked={showFinalized}
+                                onChange={handleShowFinalizedChange}
+                                color="primary"
+                                size="small"
+                            />
+                        }
+                        label={
+                            finalizedCount > 0
+                                ? `Mostrar finalizados (${finalizedCount})`
+                                : 'Mostrar finalizados'
+                        }
+                    />
+                </div>
                 {showFinalized && finalizedCount === 0 ? (
-                    <Typography variant="caption" color="text.secondary" display="block" sx={{ ml: 0.5 }}>
+                    <Typography variant="caption" color="text.secondary" display="block" className="kds-filters__hint">
                         A coluna fica oculta enquanto não houver pedidos pagos.
                     </Typography>
                 ) : null}
             </Box>
-            </Box>
 
-            {/* Kanban Board */}
             <DragDropContext onDragEnd={handleDragEnd}>
-                <Grid container spacing={3} className="kanban-board">
-                    {columns.map((column) => (
-                        <Grid item {...columnGridProps} key={column.key} sx={{ flexGrow: { lg: 1 } }}>
-                            <KanbanColumn status={column.key}>
-                                <ColumnHeader status={column.key}>
-                                    <Typography variant="h6" fontWeight="bold">
-                                        {column.title}
-                                    </Typography>
-                                    <Badge 
-                                        badgeContent={getOrdersByStatus(column.key).length} 
-                                        sx={{ 
-                                            '& .MuiBadge-badge': { 
-                                                fontSize: '0.75rem',
-                                                backgroundColor: 'var(--color-primary)',
-                                                color: 'white'
-                                            } 
-                                        }}
-                                    />
-                                </ColumnHeader>
-                                
+                <div
+                    ref={boardRef}
+                    className={`kanban-board kds-board kds-board--${displayMode === KDS_CARD_DISPLAY_MODES.DETAILED ? 'detailed' : 'compact'}`}
+                    style={boardHeight ? { '--kds-board-height': `${boardHeight}px` } : undefined}
+                >
+                    {columns.map((column) => {
+                        const columnOrders = ordersByStatus[column.key];
+                        return (
+                            <section key={column.key} className={`kds-column kds-column--${column.key}`} aria-label={column.title}>
+                                <header className="kds-column__header">
+                                    <span className={`kds-column__dot kds-column__dot--${column.key}`} aria-hidden />
+                                    <h2 className="kds-column__title">{column.title}</h2>
+                                    <span className="kds-column__count" aria-label={`${columnOrders.length} pedidos`}>
+                                        {columnOrders.length}
+                                    </span>
+                                </header>
                                 <Droppable droppableId={column.key}>
                                     {(provided, snapshot) => (
-                                        <Box 
+                                        <div
                                             ref={provided.innerRef}
                                             {...provided.droppableProps}
-                                            className={`orders-container ${snapshot.isDraggingOver ? 'drop-zone' : ''}`}
+                                            className={`orders-container kds-column__list${snapshot.isDraggingOver ? ' is-drop-target' : ''}`}
                                         >
-                                            {getOrdersByStatus(column.key).map((order, index) => (
-                                                <OrderCard
+                                            {columnOrders.map((order, index) => (
+                                                <KitchenOrderCard
                                                     key={order.id}
                                                     order={order}
                                                     index={index}
+                                                    displayMode={displayMode}
                                                     focused={String(pulseOrderId) === String(order.id)}
-                                                    onStatusChange={handleStatusChange}
-                                                    onCardClick={handleCardClick}
-                                                    getTimeAgo={getTimeAgo}
+                                                    canAdvance={canAdvanceOrder(order)}
+                                                    nextStatusLabel={STATUS_LABELS[nextStatusOf(order.status)] || ''}
+                                                    onOpen={handleOpenOrder}
+                                                    onAdvance={handleStatusChange}
                                                 />
                                             ))}
-                                            {getOrdersByStatus(column.key).length === 0 && <Typography sx={{ py: 4, px: 2, textAlign: 'center', fontSize: 14 }} color="text.secondary">Nenhum pedido nesta etapa.</Typography>}
+                                            {columnOrders.length === 0 && !snapshot.isDraggingOver ? (
+                                                <p className="kds-column__empty">Nenhum pedido nesta etapa.</p>
+                                            ) : null}
                                             {provided.placeholder}
-                                        </Box>
+                                        </div>
                                     )}
                                 </Droppable>
-                            </KanbanColumn>
-                        </Grid>
-                    ))}
-                </Grid>
+                            </section>
+                        );
+                    })}
+                </div>
             </DragDropContext>
 
-            <Dialog
-                open={!!selectedOrder}
+            <KitchenOrderDialog
+                order={selectedOrder}
+                statusLabel={selectedOrder ? STATUS_LABELS[selectedOrder.status] : ''}
+                nextStatusLabel={selectedOrder ? STATUS_LABELS[nextStatusOf(selectedOrder.status)] || '' : ''}
+                canAdvance={canAdvanceOrder(selectedOrder)}
+                canCancel={Boolean(selectedOrder) && selectedOrder.orderStatus !== 'CLOSED' && selectedOrder.orderStatus !== 'CANCELLED'}
+                cancelling={cancelling}
                 onClose={handleCloseModal}
-                maxWidth="sm"
-                aria-labelledby="kitchen-order-dialog-title"
-                {...orderDialogProps}
-                BackdropProps={{
-                    sx: {
-                        backgroundColor: 'var(--color-overlay)',
-                        backdropFilter: 'none',
-                    },
+                onAdvance={(orderId) => {
+                    handleStatusChange(orderId);
+                    handleCloseModal();
                 }}
-                PaperProps={{
-                    ...orderDialogProps.PaperProps,
-                    className: 'kitchen-order-dialog',
-                    elevation: 0,
-                }}
-            >
-                {selectedOrder && (
-                    <>
-                        <DialogTitle
-                            id="kitchen-order-dialog-title"
-                            sx={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: 1,
-                                color: 'var(--color-primary)',
-                                fontWeight: 700,
-                                pr: 1.5,
-                            }}
-                        >
-                            {selectedOrder.orderNumber}
-                            <IconButton
-                                onClick={handleCloseModal}
-                                aria-label="fechar detalhes do pedido"
-                                sx={{ color: 'var(--color-text-secondary)' }}
-                            >
-                                <CloseIcon />
-                            </IconButton>
-                        </DialogTitle>
-                        <DialogContent dividers>
-                            <Grid container spacing={2}>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                        Cliente
-                                    </Typography>
-                                    <Typography variant="body1" color="text.secondary">
-                                        {selectedOrder.customerName}
-                                    </Typography>
-                                </Grid>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                        Local
-                                    </Typography>
-                                    <Typography variant="body1" sx={{ color: 'var(--color-primary)', fontWeight: 'bold' }}>
-                                        {selectedOrder.locationLabel || selectedOrder.tableNumber}
-                                    </Typography>
-                                </Grid>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                        Garçom
-                                    </Typography>
-                                    <Typography variant="body1" color="text.secondary">
-                                        {selectedOrder.waiter}
-                                    </Typography>
-                                </Grid>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                        Tipo
-                                    </Typography>
-                                    <Chip
-                                        label={orderTypeLabel(selectedOrder.orderType)}
-                                        size="small"
-                                        sx={{
-                                            backgroundColor: 'var(--color-primary)',
-                                            color: 'white',
-                                            fontWeight: 'bold'
-                                        }}
-                                    />
-                                </Grid>
-                                <Grid item xs={12} sm={6}>
-                                    <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                        Tempo
-                                    </Typography>
-                                    <Typography variant="body1" color="text.secondary">
-                                        {getTimeAgo(selectedOrder.createdAt)}
-                                    </Typography>
-                                </Grid>
-                            </Grid>
-
-                            <Box mt={3}>
-                                <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                    Itens do Pedido
-                                </Typography>
-                                <KitchenItemLines items={selectedOrder.items} notes="" />
-                            </Box>
-
-                            {selectedOrder.notes ? (
-                                <Box mt={3} className="kitchen-notes-box">
-                                    <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                                        Observação do pedido
-                                    </Typography>
-                                    <Typography className="kitchen-item-obs" variant="body1">
-                                        {selectedOrder.notes}
-                                    </Typography>
-                                </Box>
-                            ) : null}
-                        </DialogContent>
-                        <DialogActions sx={{ px: 3, py: 2, gap: 1, flexWrap: 'wrap' }}>
-                            <ThermalPrintPanel
-                                account={selectedOrder.printAccount}
-                                placeLabel={selectedOrder.locationLabel}
-                            />
-                            {selectedOrder.orderStatus !== 'CLOSED' && selectedOrder.orderStatus !== 'CANCELLED' ? (
-                            <Button
-                                variant="outlined"
-                                color="warning"
-                                disabled={cancelling}
-                                onClick={() => openCancelDialog(selectedOrder)}
-                            >
-                                Cancelar pedido
-                            </Button>
-                            ) : null}
-                            <Button
-                                variant="outlined"
-                                onClick={handleCloseModal}
-                                sx={{
-                                    borderColor: 'var(--color-primary)',
-                                    color: 'var(--color-primary)',
-                                    '&:hover': {
-                                        borderColor: 'var(--color-primary-dark)',
-                                        backgroundColor: 'var(--color-primary-soft)'
-                                    }
-                                }}
-                            >
-                                Fechar
-                            </Button>
-                            {selectedOrder.status !== 'finalizado' && selectedOrder.status !== 'entregue' ? (
-                            <Button
-                                variant="contained"
-                                onClick={() => {
-                                    handleStatusChange(selectedOrder.id);
-                                    handleCloseModal();
-                                }}
-                                sx={{
-                                    backgroundColor: 'var(--color-primary)',
-                                    color: 'var(--color-on-primary)',
-                                    boxShadow: 'none',
-                                    '&:hover': {
-                                        backgroundColor: 'var(--color-primary-dark)',
-                                        boxShadow: 'none',
-                                    }
-                                }}
-                            >
-                                Mover para Próxima Etapa
-                            </Button>
-                            ) : null}
-                        </DialogActions>
-                    </>
-                )}
-            </Dialog>
+                onCancel={openCancelDialog}
+            />
 
             <Dialog
                 open={Boolean(cancelTarget)}
@@ -912,19 +594,18 @@ export function Kitchen({ initialFilter }) {
                 </DialogActions>
             </Dialog>
 
-            {/* Toast de Confirmação */}
             <Snackbar
-                open={showToast}
+                open={toast.open}
                 autoHideDuration={3000}
-                onClose={() => setShowToast(false)}
+                onClose={() => setToast((current) => ({ ...current, open: false }))}
                 anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
             >
-                <Alert 
-                    onClose={() => setShowToast(false)} 
-                    severity={toastSeverity} 
+                <Alert
+                    onClose={() => setToast((current) => ({ ...current, open: false }))}
+                    severity={toast.severity}
                     sx={{ width: '100%' }}
                 >
-                    {toastMessage}
+                    {toast.message}
                 </Alert>
             </Snackbar>
         </Box>

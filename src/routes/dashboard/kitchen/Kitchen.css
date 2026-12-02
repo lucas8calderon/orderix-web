@@ -1,102 +1,203 @@
-/* Kitchen Component Styles */
+/* Kitchen Component Styles
+   O modal abre num portal fora do .kitchen-container: as variáveis valem nos dois. */
+.kitchen-container,
+.kds-dialog {
+  --kds-card-height: 252px;
+  --kds-card-gap: 10px;
+  --kds-column-min: 264px;
+  --kds-motion: 180ms;
+  --kds-ease: cubic-bezier(0.2, 0, 0, 1);
+  --kds-orange-bg: rgba(234, 88, 12, 0.1);
+  --kds-orange-text: #c2410c;
+  --kds-green-bg: rgba(22, 163, 74, 0.1);
+  --kds-green-text: #15803d;
+  --kds-red-bg: rgba(220, 38, 38, 0.1);
+  --kds-red-text: #b91c1c;
+  --kds-obs-bg: rgba(180, 83, 9, 0.08);
+  --kds-obs-border: rgba(180, 83, 9, 0.28);
+  --kds-obs-text: #b45309;
+}
+
 .kitchen-container {
   padding: 24px;
   background: var(--color-bg);
   min-height: auto;
 }
 
-.kitchen-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.kitchen-page-title {
-  font-weight: 700 !important;
-  color: var(--color-text-primary);
-  margin-bottom: 4px !important;
-}
-
-.kitchen-page-subtitle {
-  color: var(--color-text-secondary);
-}
-
-/* Filter Section
-   A página (window) é quem rola: header da loja sticky no topo e colunas
-   mais altas que a viewport. O bloco gruda abaixo desse header. */
-.kitchen-filters-sticky {
-  position: sticky;
-  top: 76px;
-  z-index: 20;
-  background: var(--color-bg);
-  display: flow-root;
-}
-
-.kitchen-filters-sticky::before {
-  content: '';
+.kds-sr-only {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: 12px;
-  background: var(--color-bg);
-  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
+/* Filtros: uma faixa só, sem título, para sobrar altura para as colunas. */
 .filter-section {
   background: var(--color-surface);
-  padding: 20px;
   border-radius: 12px;
-  box-shadow: var(--color-shadow);
-  margin-bottom: 24px;
   border: 1px solid var(--color-border);
   color: var(--color-text-primary);
 }
 
-@media (max-width: 700px) {
-  .kitchen-filters-sticky {
-    top: 64px;
-  }
+.kds-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
 }
 
-/* Floating Refresh Button */
-.floating-refresh-btn {
-  position: fixed !important;
-  bottom: 24px !important;
-  right: 24px !important;
-  z-index: 1000 !important;
-  background-color: var(--color-primary) !important;
-  box-shadow: 0 4px 20px rgba(37, 99, 235, 0.3) !important;
+.kds-filters__chips.MuiToggleButtonGroup-root {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.floating-refresh-btn:hover {
-  background-color: var(--color-primary-dark) !important;
-  transform: translateY(-2px) !important;
-  box-shadow: 0 6px 25px rgba(37, 99, 235, 0.4) !important;
+.kds-filters__chips .MuiToggleButtonGroup-grouped,
+.kds-filters__chips .MuiToggleButtonGroup-grouped:not(:first-of-type),
+.kds-filters__chips .MuiToggleButtonGroup-grouped:not(:last-of-type) {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  margin: 0;
+  padding: 4px 14px;
+  min-height: 34px;
+  text-transform: none;
+  font-weight: 500;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  transition: background-color var(--kds-motion) var(--kds-ease), color var(--kds-motion) var(--kds-ease);
 }
 
-.floating-refresh-btn:disabled {
-  background-color: #a0a0a0 !important;
-  color: #ffffff !important;
+.kds-filters__chips .MuiToggleButton-root:hover {
+  background-color: var(--color-primary-soft);
 }
 
-.kanban-board {
-  margin-top: 24px;
+.kds-filters__chips .MuiToggleButton-root.Mui-selected,
+.kds-filters__chips .MuiToggleButton-root.Mui-selected:hover {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary, #fff);
 }
 
-.kitchen-order-card.is-new-focus {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: 16px;
+.kds-filters__side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.orders-container {
-  max-height: 650px;
+.kds-filters__period .MuiSelect-select {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 0.875rem;
+  min-width: 150px;
+}
+
+.kds-filters__switch.MuiFormControlLabel-root {
+  margin: 0;
+}
+
+.kds-filters__switch .MuiFormControlLabel-label {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.kds-filters__hint {
+  flex-basis: 100%;
+}
+
+/* Quadro: colunas com a mesma largura, cabeçalho fixo e rolagem só dentro de cada coluna. */
+.kds-board {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+  height: var(--kds-board-height, calc(100vh - 260px));
+  min-height: 420px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
+.kds-column {
+  flex: 1 1 0;
+  min-width: var(--kds-column-min);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-surface-muted, var(--color-bg));
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+
+.kds-column__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  flex: 0 0 auto;
+}
+
+.kds-column__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  flex: 0 0 auto;
+}
+
+.kds-column__dot--em_producao { background: #d97706; }
+.kds-column__dot--feito { background: #16a34a; }
+.kds-column__dot--entregue { background: #64748b; }
+.kds-column__dot--finalizado { background: #94a3b8; }
+
+.kds-column__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  flex: 1 1 auto;
+}
+
+.kds-column__count {
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.orders-container,
+.kds-column__list {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding-right: 8px;
-  transition: all 0.3s ease;
+  overscroll-behavior: contain;
+  padding: 2px 10px 10px;
+  border-radius: 0 0 14px 14px;
+  transition: background-color var(--kds-motion) var(--kds-ease), box-shadow var(--kds-motion) var(--kds-ease);
+}
+
+.kds-column__list.is-drop-target {
+  background-color: rgba(37, 99, 235, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.35);
+}
+
+.kds-column__empty {
+  margin: 24px 8px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
 }
 
 .orders-container::-webkit-scrollbar {
@@ -104,8 +205,7 @@
 }
 
 .orders-container::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 3px;
+  background: transparent;
 }
 
 .orders-container::-webkit-scrollbar-thumb {
@@ -113,10 +213,434 @@
   border-radius: 3px;
 }
 
-.orders-container::-webkit-scrollbar-thumb:hover {
-  background: #a0a0a0;
+/* Card. O nó do Draggable só posiciona: o react-beautiful-dnd controla o transform dele,
+   então hover, entrada e arraste animam o .kds-card__inner. */
+.kds-card {
+  margin-bottom: var(--kds-card-gap);
+  outline: none;
+  border-radius: 12px;
 }
 
+.kds-card__inner {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px 12px 8px;
+  cursor: pointer;
+  transition:
+    transform var(--kds-motion) var(--kds-ease),
+    box-shadow var(--kds-motion) var(--kds-ease),
+    border-color var(--kds-motion) var(--kds-ease);
+  animation: kds-card-in var(--kds-motion) var(--kds-ease);
+}
+
+.kds-card--compact .kds-card__inner {
+  height: var(--kds-card-height);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.kds-card:hover .kds-card__inner {
+  border-color: rgba(37, 99, 235, 0.35);
+  transform: translateY(-1px);
+}
+
+.kds-card:focus-visible .kds-card__inner {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.25);
+}
+
+.kds-card.is-dragging .kds-card__inner {
+  cursor: grabbing;
+  transform: rotate(1.5deg) scale(1.02);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+  border-color: var(--color-primary);
+  animation: none;
+}
+
+.kitchen-order-card.is-new-focus .kds-card__inner {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+@keyframes kds-card-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.kds-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kds-card__number {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kds-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.kds-tag--channel {
+  background: var(--color-primary-soft, rgba(37, 99, 235, 0.1));
+  color: var(--color-primary);
+}
+
+.kds-tag--entrega {
+  background: var(--kds-orange-bg);
+  color: var(--kds-orange-text);
+}
+
+.kds-tag--retirada {
+  background: var(--kds-green-bg);
+  color: var(--kds-green-text);
+}
+
+.kds-tag--consumo_local,
+.kds-tag--status {
+  background: var(--color-chip-bg, rgba(100, 116, 139, 0.12));
+  color: var(--color-text-secondary);
+}
+
+.kds-tag--promo {
+  background: var(--kds-green-bg);
+  color: var(--kds-green-text);
+  margin-left: auto;
+}
+
+.kds-card__customer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+}
+
+.kds-card__customer-icon.MuiSvgIcon-root {
+  font-size: 16px;
+  color: var(--color-text-secondary);
+  flex: 0 0 auto;
+}
+
+.kds-card__customer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kds-card__customer-name.is-placeholder {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.kds-card__place {
+  color: var(--color-text-secondary);
+}
+
+.kds-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  min-height: 22px;
+}
+
+.kds-elapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.kds-elapsed__icon.MuiSvgIcon-root {
+  font-size: 15px;
+}
+
+.kds-elapsed--ok .kds-elapsed__icon { color: #16a34a; }
+.kds-elapsed--warn { color: var(--kds-orange-text); }
+.kds-elapsed--late { color: var(--kds-red-text); font-weight: 600; }
+
+.kds-card__divider {
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  margin: 8px 0 6px;
+  flex: 0 0 auto;
+}
+
+.kds-card__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.kds-card__section-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-text-secondary);
+  margin-bottom: 4px;
+}
+
+.kds-card__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* Duas linhas reservadas: um item só não encolhe o card. */
+  height: calc(2 * 1.5em);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.kds-card__line {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-primary);
+}
+
+.kds-card__line-qty {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kds-card__line-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kds-card__line-variation {
+  color: var(--color-text-secondary);
+}
+
+.kds-card__more-slot {
+  height: 1.375rem;
+  display: flex;
+  align-items: center;
+}
+
+.kds-link-button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.kds-link-button:hover,
+.kds-link-button:focus-visible {
+  text-decoration: underline;
+}
+
+.kds-card__body--detailed {
+  flex: 0 0 auto;
+}
+
+.kds-card__footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.kds-ghost-button,
+.kds-attention {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background-color var(--kds-motion) var(--kds-ease);
+}
+
+.kds-ghost-button {
+  color: var(--color-text-secondary);
+}
+
+.kds-ghost-button:hover,
+.kds-ghost-button:focus-visible {
+  background: var(--color-hover, rgba(100, 116, 139, 0.1));
+  outline: none;
+}
+
+.kds-ghost-button__icon.MuiSvgIcon-root,
+.kds-attention__icon.MuiSvgIcon-root {
+  font-size: 17px;
+}
+
+.kds-attention {
+  color: var(--kds-obs-text);
+  background: var(--kds-obs-bg);
+  font-weight: 600;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.kds-attention:hover,
+.kds-attention:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--kds-obs-border);
+}
+
+.kds-advance-button {
+  appearance: none;
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: var(--color-on-primary, #fff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition: transform var(--kds-motion) var(--kds-ease), background-color var(--kds-motion) var(--kds-ease);
+}
+
+.kds-advance-button:hover:not(:disabled) {
+  background: var(--color-primary-dark);
+}
+
+.kds-advance-button:active:not(:disabled) {
+  transform: translateX(2px);
+}
+
+.kds-advance-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.kds-advance-button:disabled {
+  background: var(--color-chip-bg, rgba(100, 116, 139, 0.15));
+  color: var(--color-text-muted, #94a3b8);
+  cursor: default;
+}
+
+.kds-advance-button__icon.MuiSvgIcon-root {
+  font-size: 18px;
+}
+
+/* Lista completa de itens (modal e modo detalhado). */
+.kds-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.kds-items--dense {
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.kds-items__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.kds-items__qty {
+  min-width: 2.2em;
+  font-weight: 800;
+  font-size: 1.05em;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.kds-items__name {
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.kds-items__details {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+  padding-left: calc(2.2em + 8px);
+  font-size: 0.875em;
+}
+
+.kds-items__detail {
+  color: var(--color-text-secondary);
+}
+
+.kds-items__obs,
+.kds-items__order-obs {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--kds-obs-bg);
+  border: 1px solid var(--kds-obs-border);
+  color: var(--kds-obs-text);
+}
+
+.kds-items__order-obs {
+  padding: 8px 10px;
+}
+
+.kds-items__obs-icon.MuiSvgIcon-root {
+  font-size: 16px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+/* Modal */
 .kitchen-order-dialog.MuiPaper-root,
 .kitchen-order-dialog {
   background-color: var(--color-surface-elevated) !important;
@@ -126,68 +650,157 @@
   filter: none !important;
 }
 
-/* Card animations */
-@keyframes slideInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.kds-dialog__title.MuiDialogTitle-root {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 18px 12px 14px 24px;
 }
 
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.02);
-  }
+.kds-dialog__number {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--color-primary);
 }
 
-
-/* Responsive design */
-@media (max-width: 768px) {
-  .kitchen-container {
-    padding: 8px 0 80px;
-  }
-  
-  .kitchen-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-  
-  .kanban-board .MuiGrid-item {
-    margin-bottom: 16px;
-  }
+.kds-dialog__customer {
+  margin: 2px 0 8px;
+  font-size: 0.95rem;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 480px) {
-  .kitchen-header h4,
-  .kitchen-page-title {
-    font-size: 1.5rem !important;
-  }
+.kds-dialog__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
 }
 
-/* Drag and drop styles */
-.dragging {
-  opacity: 0.5;
-  transform: rotate(5deg);
+.kds-dialog__close.MuiIconButton-root {
+  color: var(--color-text-secondary);
 }
 
-.drop-zone {
-  border: 2px dashed var(--color-primary);
-  background-color: rgba(37, 99, 235, 0.05);
-  border-radius: 8px;
-  transition: all 0.3s ease;
+.kds-dialog__content.MuiDialogContent-root {
+  padding: 16px 24px 20px;
 }
 
-.drop-zone.drag-over {
-  background-color: rgba(37, 99, 235, 0.1);
+.kds-dialog__attention {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--kds-obs-bg);
+  border: 1px solid var(--kds-obs-border);
+  color: var(--kds-obs-text);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.kds-dialog__attention-icon.MuiSvgIcon-root {
+  font-size: 20px;
+}
+
+.kds-dialog__section-title {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.kds-dialog__identification {
+  margin: 16px 0 0;
+  font-size: 0.9rem;
+}
+
+.kds-dialog__complementary {
+  margin-top: 20px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 8px;
+}
+
+.kds-dialog__complementary-toggle {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.kds-dialog__chevron.MuiSvgIcon-root {
+  transition: transform var(--kds-motion, 180ms) ease;
+  color: var(--color-text-secondary);
+}
+
+.kds-dialog__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.kds-dialog__complementary-list {
+  margin: 4px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.kds-dialog__complementary-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.kds-dialog__complementary-row dt {
+  color: var(--color-text-secondary);
+}
+
+.kds-dialog__complementary-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kds-dialog__actions.MuiDialogActions-root {
+  padding: 12px 24px 16px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kds-dialog__actions.MuiDialogActions-root > :not(style) ~ :not(style) {
+  margin-left: 0;
+}
+
+.kds-dialog__spacer {
+  flex: 1 1 auto;
+}
+
+.kds-dialog__close-button.MuiButton-root {
   border-color: var(--color-primary);
+  color: var(--color-primary);
+  text-transform: none;
+}
+
+.kds-dialog__advance.MuiButton-root {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  text-transform: none;
+  font-weight: 700;
+}
+
+.kds-dialog__advance.MuiButton-root:hover {
+  background-color: var(--color-primary-dark);
 }
 
 /* Loading states */
@@ -202,33 +815,6 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-/* Empty state */
-.empty-column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-  color: #6c757d;
-  text-align: center;
-}
-
-.empty-column .MuiSvgIcon-root {
-  font-size: 48px;
-  margin-bottom: 16px;
-  opacity: 0.5;
-}
-
-.kitchen-container .MuiCard-root:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
-}
-
-.kitchen-container .MuiButton-root:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 
 /* Custom scrollbar for the entire page */
@@ -249,83 +835,6 @@
   background: #a0a0a0;
 }
 
-/* Animações de Loading */
-.refreshing {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Melhorias visuais para cards */
-.kitchen-container .MuiCard-root {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.kitchen-container .MuiCard-root:hover {
-  transform: translateY(-4px) scale(1.02);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.15);
-}
-
-/* Animações de slide para drag and drop */
-@keyframes slideInFromLeft {
-  from {
-    opacity: 0;
-    transform: translateX(-100px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes slideInFromRight {
-  from {
-    opacity: 0;
-    transform: translateX(100px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-/* Estilos para drop zones */
-.drop-zone {
-  border: 2px dashed var(--color-primary);
-  background-color: rgba(37, 99, 235, 0.05);
-  border-radius: 12px;
-  transition: all 0.3s ease;
-  position: relative;
-}
-
-.drop-zone::before {
-  content: 'Solte aqui';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  color: var(--color-primary);
-  font-weight: bold;
-  font-size: 14px;
-  opacity: 0.7;
-  pointer-events: none;
-}
-
-.drop-zone.drag-over {
-  background-color: rgba(37, 99, 235, 0.1);
-  border-color: var(--color-primary);
-  transform: scale(1.02);
-}
-
-
-
 /* Toast personalizado */
 .MuiSnackbar-root {
   z-index: 9999;
@@ -336,86 +845,42 @@
   font-weight: 500;
 }
 
-/* Responsividade melhorada */
+/* Telas menores: colunas mantêm a largura mínima e o quadro rola na horizontal. */
+@media (max-width: 1100px) {
+  .kitchen-container {
+    --kds-column-min: 248px;
+  }
+}
+
 @media (max-width: 768px) {
   .kitchen-container {
     padding: 8px 0 80px;
+    --kds-column-min: 78vw;
   }
-  
-  .floating-refresh-btn {
-    bottom: 20px !important;
-    right: 16px !important;
-    padding: 8px 16px !important;
-    font-size: 0.875rem !important;
+
+  .kds-board {
+    scroll-snap-type: x proximity;
   }
-  
-  .kanban-board .MuiGrid-item {
-    margin-bottom: 16px;
+
+  .kds-column {
+    scroll-snap-align: start;
   }
-  
-  .kitchen-order-dialog.MuiPaper-root {
+
+  .kds-filters__side {
     width: 100%;
-    max-width: none;
+    justify-content: space-between;
   }
 }
 
-@media (max-width: 480px) {
-  .floating-refresh-btn {
-    bottom: 16px !important;
-    right: 12px !important;
-    padding: 6px 12px !important;
-    font-size: 0.75rem !important;
+@media (prefers-reduced-motion: reduce) {
+  .kitchen-container *,
+  .kds-dialog * {
+    animation: none !important;
+    transition: none !important;
   }
-  
-  .orders-container {
-    max-height: 400px;
+
+  .kds-card:hover .kds-card__inner,
+  .kds-card.is-dragging .kds-card__inner {
+    transform: none;
   }
-}
-
-/* Animações de entrada para colunas */
-.kanban-column-enter {
-  animation: slideInFromBottom 0.5s ease-out;
-}
-
-@keyframes slideInFromBottom {
-  from {
-    opacity: 0;
-    transform: translateY(50px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Melhorias nos ícones */
-.kitchen-container .MuiSvgIcon-root {
-  transition: all 0.3s ease;
-}
-
-.kitchen-container .MuiIconButton-root:hover .MuiSvgIcon-root {
-  transform: scale(1.1);
-}
-
-/* Estilos para o logo */
-.kitchen-header img {
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
-}
-
-.kitchen-header img:hover {
-  transform: scale(1.05);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
-}
-
-.kitchen-item-obs {
-  color: #b45309;
-}
-
-.kitchen-notes-box {
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(180, 83, 9, 0.08);
-  border: 1px solid rgba(180, 83, 9, 0.25);
 }

@@ -24,6 +24,7 @@ const SECTION_ICONS = {
   delivery: DeliveryIcon,
   'cardapio-digital': QrCodeIcon,
   taxas: PercentIcon,
+  cozinha: ScheduleIcon,
   permissoes: PeopleIcon,
 };
 

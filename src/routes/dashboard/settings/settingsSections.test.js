@@ -14,6 +14,7 @@ describe('settingsSections', () => {
       'operacao',
       'horarios',
       'taxas',
+      'cozinha',
       'vendas',
       'pagamentos',
       'canais',
