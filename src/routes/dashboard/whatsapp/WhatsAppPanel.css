@@ -490,8 +490,8 @@
   line-height: 1.9;
 }
 
-.wa-offer-cta.MuiButton-root {
-  background: #25d366;
+.wa-panel .wa-offer-cta.MuiButton-root {
+  background: #15803d;
   color: #fff;
   font-weight: 650;
   text-transform: none;
@@ -499,8 +499,8 @@
   box-shadow: none;
 }
 
-.wa-offer-cta.MuiButton-root:hover {
-  background: #1ebe5a;
+.wa-panel .wa-offer-cta.MuiButton-root:hover {
+  background: #166534;
   box-shadow: none;
 }
 
@@ -542,4 +542,8 @@ html[data-theme="dark"] .wa-offer-icon {
 
 html[data-theme="dark"] .wa-offer-price strong {
   color: #60a5fa;
+}
+
+html[data-theme="dark"] .wa-panel {
+  color: #e2e8f0;
 }
