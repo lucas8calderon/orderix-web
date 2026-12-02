@@ -29,7 +29,7 @@ import {
 import { fileToCompressedDataUrl } from '../../menu/utils/compressImage';
 
 const LOGO_UPLOAD = { maxWidth: 512, maxHeight: 512, quality: 0.82, maxFileBytes: 8 * 1024 * 1024 };
-const COVER_UPLOAD = { maxWidth: 1400, maxHeight: 525, quality: 0.72, maxFileBytes: 8 * 1024 * 1024 };
+const COVER_UPLOAD = { maxWidth: 1400, maxHeight: 525, quality: 0.72, maxOutputBytes: 180 * 1024, maxFileBytes: 8 * 1024 * 1024 };
 const MAX_BRANDING_DATA_URL_CHARS = 1_200_000;
 
 const WEPER_TIPS = [
