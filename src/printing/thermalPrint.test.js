@@ -1,4 +1,4 @@
-import { diagnosticReport, loadDeliveryReceiptOptions, openThermalPrint, receiptHtml, TEST_ACCOUNT, thermalEnabled } from './thermalPrint';
+import { diagnosticReport, loadDeliveryReceiptOptions, openThermalPrint, RECEIPT_COPY, receiptHtml, TEST_ACCOUNT, thermalEnabled } from './thermalPrint';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 
@@ -9,8 +9,10 @@ jest.mock('../services/deliveryRouteApi', () => ({
 
 jest.mock('qrcode', () => ({
   __esModule: true,
-  default: { toDataURL: jest.fn(async () => 'data:image/png;base64,QUJD') },
+  default: { toString: jest.fn((url, options) => jest.requireActual('qrcode').toString(url, options)) },
 }));
+
+const QR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#000000" d="M2 2.5h7m3 0h1M2 3.5h1"/></svg>\n';
 
 function installIframePrint() {
   const probe = document.createElement('iframe');
@@ -152,7 +154,7 @@ test('dois itens do mesmo produto não compartilham adicional nem observação',
   expect(html).not.toContain('WEPER');
 });
 test('entrega mostra endereço, complemento e referência; retirada não inventa endereço', () => {
-  const qr = 'data:image/png;base64,QUJD';
+  const qr = QR_SVG;
   const delivery = receiptHtml({
     orders: [{
       id: 158,
@@ -193,9 +195,28 @@ test('entrega mostra endereço, complemento e referência; retirada não inventa
   expect(delivery).toContain('55,00');
   expect(delivery).toContain('ROTA DE ENTREGA');
   expect(delivery).toContain('Escaneie para abrir a rota');
-  expect(delivery).toContain(`src="${qr}"`);
+  expect(delivery).toContain(qr.trim());
   expect(delivery).toContain('class="qr"');
+  expect(delivery).not.toContain('<img');
   expect(delivery).toContain('margin: 4mm auto');
+  const at = (label) => {
+    const index = delivery.indexOf(label);
+    expect(index).toBeGreaterThanOrEqual(0);
+    return index;
+  };
+  expect(at('PEDIDO #0158')).toBeLessThan(at('2x X-Burger'));
+  expect(at('2x X-Burger')).toBeLessThan(at('Taxa entrega'));
+  expect(at('Taxa entrega')).toBeLessThan(at('TOTAL'));
+  expect(at('TOTAL')).toBeLessThan(at('A receber na entrega'));
+  expect(at('A receber na entrega')).toBeLessThan(at('ROTA DE ENTREGA'));
+  expect(at('ROTA DE ENTREGA')).toBeLessThan(at('<svg'));
+  expect(at('<svg')).toBeLessThan(at('Escaneie para abrir a rota'));
+  expect(at('Escaneie para abrir a rota')).toBeLessThan(at('<h3>ENTREGA</h3>'));
+  expect(at('<h3>ENTREGA</h3>')).toBeLessThan(at('Cliente: João Silva'));
+  expect(at('Cliente: João Silva')).toBeLessThan(at('Rua das Flores, 120'));
+  expect(at('Rua das Flores, 120')).toBeLessThan(at('Centro - São Paulo/SP'));
+  expect(at('Centro - São Paulo/SP')).toBeLessThan(at('Compl.: Casa 2'));
+  expect(at('Compl.: Casa 2')).toBeLessThan(at('Ref.: portão azul'));
   expect(delivery).not.toContain('[QR CODE]');
   expect(delivery).not.toContain('11999998888');
   expect(delivery).not.toContain('RETIRADA NA LOJA');
@@ -217,7 +238,11 @@ test('entrega mostra endereço, complemento e referência; retirada não inventa
     }],
   });
   expect(missingDetails).toContain('Rua das Flores, 100');
-  expect(missingDetails).toContain('ENTREGA');
+  expect(missingDetails).toContain('<h3>ENTREGA</h3>');
+  expect(missingDetails).toContain('Cliente: Ana');
+  expect(missingDetails).not.toContain('ROTA DE ENTREGA');
+  expect(missingDetails).not.toContain('Escaneie para abrir a rota');
+  expect(missingDetails.indexOf('TOTAL')).toBeLessThan(missingDetails.indexOf('<h3>ENTREGA</h3>'));
   expect(missingDetails).not.toContain('Compl.:');
   expect(missingDetails).not.toContain('Ref.:');
   expect(missingDetails).not.toContain('null');
@@ -271,7 +296,7 @@ test('comanda de entrega mostra pago com Pix, a receber e a forma', () => {
       paymentMethod: 'PIX',
       onlinePayment: true,
     })],
-  });
+  }, { routeQrByOrderId: { 158: QR_SVG } });
   paymentComesAfterTotal(paid, 'Pago · Pix');
   expect(paid.indexOf('Pago · Pix')).toBeLessThan(paid.indexOf('ROTA DE ENTREGA'));
   expect(paid).not.toContain('A receber');
@@ -283,7 +308,7 @@ test('comanda de entrega mostra pago com Pix, a receber e a forma', () => {
       paymentMethod: 'CASH',
       onlinePayment: false,
     })],
-  });
+  }, { routeQrByOrderId: { 158: QR_SVG } });
   paymentComesAfterTotal(cash, 'A receber na entrega');
   expect(cash.indexOf('A receber na entrega')).toBeLessThan(cash.indexOf('ROTA DE ENTREGA'));
   expect(cash).toContain('Dinheiro');
@@ -363,12 +388,14 @@ test('o QR da entrega recebe só a URL e a comanda não repete o link', async ()
   };
   const options = await loadDeliveryReceiptOptions(account);
   expect(ensureDeliveryReceiptRoute).toHaveBeenCalledWith(158);
-  expect(QRCode.toDataURL).toHaveBeenCalledWith(
+  expect(QRCode.toString).toHaveBeenCalledWith(
     'https://www.weper.com.br/rotas/abc',
-    expect.objectContaining({ margin: 2, width: 280 }),
+    expect.objectContaining({ type: 'svg', margin: 2, errorCorrectionLevel: 'M' }),
   );
   const html = receiptHtml(account, options);
-  expect(html).toContain('src="data:image/png;base64,QUJD"');
+  expect(html).toContain(options.routeQrByOrderId[158].trim());
+  expect(html).toMatch(/<div class="qr" role="img" aria-label="QR Code da rota"><svg /);
+  expect(html).not.toContain('<img');
   expect(html).not.toContain('https://www.weper.com.br/rotas/abc');
   expect(html).not.toContain('11988887777');
 
@@ -376,6 +403,113 @@ test('o QR da entrega recebe só a URL e a comanda não repete o link', async ()
     data: { publicUrl: 'https://www.weper.com.br/rotas/abc?telefone=11988887777' },
   });
   await expect(loadDeliveryReceiptOptions(account)).rejects.toThrow('QR');
+});
+test('o QR já está desenhado no iframe quando print() é chamado', () => {
+  saveSession('test', { storeId: 1 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  let snapshot = null;
+  const append = document.body.appendChild.bind(document.body);
+  jest.spyOn(document.body, 'appendChild').mockImplementation((node) => {
+    const added = append(node);
+    if (node.tagName === 'IFRAME' && node.contentWindow) {
+      node.contentWindow.print = () => {
+        const doc = node.contentDocument;
+        const qr = doc.querySelector('.qr svg');
+        snapshot = {
+          hasSvg: Boolean(qr),
+          paths: qr ? qr.querySelectorAll('path').length : 0,
+          images: doc.querySelectorAll('img').length,
+        };
+      };
+    }
+    return added;
+  });
+  const result = openThermalPrint({
+    orders: [deliveryPrintOrder({ id: 158 })],
+  }, { routeQrByOrderId: { 158: QR_SVG } });
+  expect(result.state).toBe('print_requested');
+  expect(snapshot).toEqual({ hasSvg: true, paths: 2, images: 0 });
+});
+test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores ou pagamento', () => {
+  ensureDeliveryReceiptRoute.mockClear();
+  saveSession('test', { storeId: 1, storeName: 'Minions' });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  const order = deliveryPrintOrder({
+    createdAt: '2026-11-30T20:50:00',
+    deliveryNeighborhood: 'Vila Menezes',
+    deliveryCity: 'Itaquaquecetuba',
+    deliveryState: 'SP',
+    deliveryComplement: 'Casa 2',
+    deliveryReference: 'portão azul',
+    deliveryFee: 5,
+    paymentMethod: 'CASH',
+    onlinePayment: false,
+    observation: 'Caprichar',
+    products: [{
+      name: 'Dog Bacon',
+      quantity: 1,
+      value: 26,
+      observation: 'sem cebola',
+      extras: [{ name: 'Queijo', quantity: 1, price: 2 }],
+      mandatoryGroups: [{ id: 1, name: 'Adicionais', items: [{ id: 4, name: 'Calabresa', price: 5 }] }],
+      mandatorySelections: [{ mandatoryGroupId: 1, selectedItemId: 4 }],
+    }],
+  });
+  const html = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(html).toContain('MINIONS');
+  expect(html).toContain('VIA COZINHA');
+  expect(html).toContain('PEDIDO #0158');
+  expect(html).toContain('30/11/2026 - 20:50');
+  expect(html).toContain('Cliente: João Silva');
+  expect(html).toContain('1x Dog Bacon');
+  expect(html).toContain('Adicionais: Calabresa');
+  expect(html).toContain('Extra: 1x Queijo');
+  expect(html).toContain('sem cebola');
+  expect(html).toContain('Caprichar');
+  [
+    'Rua das Flores', 'Vila Menezes', 'Itaquaquecetuba', 'Casa 2', 'portão azul',
+    'ENTREGA</h3>', 'ROTA DE ENTREGA', 'Escaneie', 'class="qr"', '<svg', '<img',
+    'R$', 'TOTAL', 'Taxa entrega', 'A receber', 'Dinheiro', 'Pago',
+  ].forEach((value) => expect(html).not.toContain(value));
+
+  const cancelled = receiptHtml({ orders: [{ ...order, status: 'CANCELLED', cancelReason: 'Cliente desistiu' }] }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(cancelled).toContain('Cancelado: Cliente desistiu');
+
+  const result = openThermalPrint({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(result.state).toBe('print_requested');
+  expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
+  expect(document.querySelector('iframe').contentDocument.documentElement.innerHTML).toContain('VIA COZINHA');
+});
+test('via motoboy é a comanda completa e continua sendo o padrão', () => {
+  const order = deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false });
+  const options = { routeQrByOrderId: { 158: QR_SVG } };
+  const standard = receiptHtml({ orders: [order] }, options);
+  const courier = receiptHtml({ orders: [order] }, { ...options, copy: RECEIPT_COPY.COURIER });
+  expect(courier).toBe(standard);
+  expect(courier).not.toContain('VIA COZINHA');
+  ['TOTAL', 'A receber na entrega', 'ROTA DE ENTREGA', '<svg', '<h3>ENTREGA</h3>', 'Rua das Flores, 120']
+    .forEach((value) => expect(courier).toContain(value));
+  saveSession('test', { storeId: 1 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  expect(() => openThermalPrint({ orders: [order] }, { copy: RECEIPT_COPY.COURIER })).toThrow('QR');
+});
+test('QR que não é o SVG do gerador não entra na comanda', () => {
+  saveSession('test', { storeId: 1 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  const order = deliveryPrintOrder({ id: 158 });
+  [
+    'data:image/png;base64,QUJD',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><script>alert(1)</script></svg>',
+    QR_SVG.replace('<path stroke', '<path onload="alert(1)" stroke'),
+  ].forEach((value) => {
+    const html = receiptHtml({ orders: [order] }, { routeQrByOrderId: { 158: value } });
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('onload');
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('ROTA DE ENTREGA');
+    expect(html).toContain('<h3>ENTREGA</h3>');
+    expect(() => openThermalPrint({ orders: [order] }, { routeQrByOrderId: { 158: value } })).toThrow('QR');
+  });
 });
 test('entrega sem QR não abre a impressão; balcão continua sem a rota', () => {
   saveSession('test', { storeId: 1 });

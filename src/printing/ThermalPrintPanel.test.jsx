@@ -11,7 +11,7 @@ jest.mock('../services/deliveryRouteApi', () => ({
 
 jest.mock('qrcode', () => ({
   __esModule: true,
-  default: { toDataURL: jest.fn(async () => 'data:image/png;base64,QUJD') },
+  default: { toString: jest.fn((url, options) => jest.requireActual('qrcode').toString(url, options)) },
 }));
 
 function installIframePrint() {
@@ -69,13 +69,8 @@ test('na conta mostra só o botão Imprimir, sem o diagnóstico e sem aba nova',
   expect(frame.contentDocument.documentElement.innerHTML).not.toContain('NÃO É COMPROVANTE DE PAGAMENTO');
   expect(frame.contentDocument.documentElement.innerHTML).not.toContain('WEPER');
 });
-test('imprimir entrega coloca o QR na comanda e não o telefone', async () => {
-  saveSession('test', { storeId: 3 });
-  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
-  ensureDeliveryReceiptRoute.mockResolvedValue({
-    data: { publicUrl: 'https://www.weper.com.br/rotas/token-somente', storeName: 'Weper Burger' },
-  });
-  render(<ThermalPrintPanel account={{
+function deliveryAccount() {
+  return {
     orders: [{
       id: 158,
       displayCode: '0158',
@@ -92,16 +87,46 @@ test('imprimir entrega coloca o QR na comanda e não o telefone', async () => {
       totalAmount: 55,
       products: [{ name: 'X-Burger', quantity: 2, value: 25 }],
     }],
-  }} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
+  };
+}
+test('entrega oferece as duas vias; a da cozinha sai sem rota, endereço nem valores', () => {
+  saveSession('test', { storeId: 3, storeName: 'Weper Burger' });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  ensureDeliveryReceiptRoute.mockClear();
+  render(<ThermalPrintPanel account={deliveryAccount()} />);
+  expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Imprimir motoboy' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Imprimir cozinha' }));
+  const frame = document.querySelector('iframe');
+  expect(frame.dataset.printed).toBe('1');
+  const html = frame.contentDocument.documentElement.innerHTML;
+  expect(html).toContain('VIA COZINHA');
+  expect(html).toContain('PEDIDO #0158');
+  expect(html).toContain('Cliente: João Silva');
+  expect(html).toContain('2x X-Burger');
+  ['Rua das Flores', 'ROTA DE ENTREGA', '<svg', 'TOTAL', 'R$'].forEach((value) => expect(html).not.toContain(value));
+  expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
+});
+test('via motoboy coloca o QR na comanda e não o telefone', async () => {
+  saveSession('test', { storeId: 3 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  ensureDeliveryReceiptRoute.mockResolvedValue({
+    data: { publicUrl: 'https://www.weper.com.br/rotas/token-somente', storeName: 'Weper Burger' },
+  });
+  render(<ThermalPrintPanel account={deliveryAccount()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Imprimir motoboy' }));
   await waitFor(() => {
     expect(document.querySelector('iframe')?.dataset.printed).toBe('1');
   });
   const html = document.querySelector('iframe').contentDocument.documentElement.innerHTML;
-  expect(html).toContain('src="data:image/png;base64,QUJD"');
+  expect(html).toContain('aria-label="QR Code da rota"');
+  expect(html).toMatch(/<svg[^>]*viewBox="0 0 \d+ \d+"/);
+  expect(html).not.toContain('<img');
   expect(html).toContain('WEPER BURGER');
   expect(html).toContain('PEDIDO #0158');
   expect(html).toContain('Escaneie para abrir a rota');
+  expect(html).toContain('Rua das Flores, 120');
+  expect(html).not.toContain('VIA COZINHA');
   expect(html).not.toContain('11977776666');
   expect(html).not.toContain('token-somente');
   expect(ensureDeliveryReceiptRoute).toHaveBeenCalledWith(158);

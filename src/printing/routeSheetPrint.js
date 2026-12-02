@@ -1,3 +1,5 @@
+import { safeQrSvg } from './thermalPrint';
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -19,8 +21,9 @@ export function routeSheetHtml({
   stops,
   publicUrl,
   pin,
-  qrDataUrl,
+  qrSvg,
 }) {
+  const qr = safeQrSvg(qrSvg);
   const rows = (stops || []).map((stop) => `
     <article>
       <p><strong>${escapeHtml(stop.sequence)}. Pedido ${escapeHtml(stop.orderLabel)}</strong></p>
@@ -37,7 +40,8 @@ export function routeSheetHtml({
     h2 { font-size: 13pt; margin: 0 0 3mm; }
     p { margin: 2mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     article { border-top: 1px dashed #000; padding-top: 2mm; margin-top: 2mm; }
-    img { display: block; width: 48mm; height: 48mm; margin: 4mm auto; }
+    .qr { display: block; width: 48mm; height: 48mm; max-width: 100%; margin: 4mm auto; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qr svg { display: block; width: 100%; height: 100%; }
     </style></head><body>
     <h1>WEPER</h1>
     <h2>ROTA DE ENTREGAS</h2>
@@ -48,7 +52,7 @@ export function routeSheetHtml({
     ${courierName ? `<p>Motoboy: ${escapeHtml(courierName)}</p>` : ''}
     ${rows}
     <p>Escaneie para abrir a rota</p>
-    <img src="${escapeHtml(qrDataUrl || '')}" alt="QR Code da rota" width="240" height="240" />
+    ${qr ? `<div class="qr" role="img" aria-label="QR Code da rota">${qr}</div>` : ''}
     <p>${escapeHtml(publicUrl || '')}</p>
     <p><strong>PIN ${escapeHtml(pin || '')}</strong></p>
     </body></html>`;
@@ -60,12 +64,14 @@ export function routeSheetHtml({
  */
 export async function openRouteSheetPrint(model) {
   const QRCode = (await import('qrcode')).default;
-  const qrDataUrl = await QRCode.toDataURL(model.publicUrl, {
+  // SVG inline: um <img> com data URL ainda não estava decodificado quando o iframe chamava print().
+  const qrSvg = safeQrSvg(await QRCode.toString(model.publicUrl, {
+    type: 'svg',
     margin: 2,
-    width: 280,
     errorCorrectionLevel: 'M',
-  });
-  const html = routeSheetHtml({ ...model, qrDataUrl });
+  }));
+  if (!qrSvg) throw new Error('Não foi possível gerar o QR da rota.');
+  const html = routeSheetHtml({ ...model, qrSvg });
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('title', 'Rota de entregas');

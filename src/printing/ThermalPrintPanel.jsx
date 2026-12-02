@@ -6,6 +6,7 @@ import {
   isDeliveryReceiptAccount,
   loadDeliveryReceiptOptions,
   openThermalPrint,
+  RECEIPT_COPY,
   TEST_ACCOUNT,
   thermalEnabled,
 } from './thermalPrint';
@@ -38,15 +39,20 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
       setMessage(error.message);
     }
   };
-  const print = () => {
+  const delivery = Boolean(account) && isDeliveryReceiptAccount(account);
+  const print = (copy = RECEIPT_COPY.COURIER) => {
     if (busy) return;
     setResult('Ainda não testei');
     setReport('');
     const target = account || TEST_ACCOUNT;
-    if (account && isDeliveryReceiptAccount(account)) {
+    if (delivery && copy === RECEIPT_COPY.KITCHEN) {
+      finishPrint(target, { copy });
+      return;
+    }
+    if (delivery) {
       setBusy(true);
       loadDeliveryReceiptOptions(account)
-        .then((extra) => finishPrint(target, extra))
+        .then((extra) => finishPrint(target, { ...extra, copy }))
         .catch((error) => {
           setAttempt({ state: 'error', time: new Date().toISOString() });
           setTone('error');
@@ -66,7 +72,14 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
   };
   if (account) {
     return <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
-      <Button type="button" variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={print} disabled={busy} sx={{ textTransform: 'none' }}>Imprimir</Button>
+      {delivery ? (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 1 }}>
+          <Button type="button" variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => print(RECEIPT_COPY.KITCHEN)} disabled={busy} sx={{ textTransform: 'none' }}>Imprimir cozinha</Button>
+          <Button type="button" variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => print(RECEIPT_COPY.COURIER)} disabled={busy} sx={{ textTransform: 'none' }}>Imprimir motoboy</Button>
+        </Box>
+      ) : (
+        <Button type="button" variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => print()} disabled={busy} sx={{ textTransform: 'none' }}>Imprimir</Button>
+      )}
       {tone === 'error' && message && <Alert severity="error" role="alert">{message}</Alert>}
     </Box>;
   }
@@ -80,7 +93,7 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
     </Typography>
     <Typography variant="body2">Não inclua dados de clientes no diagnóstico. A confirmação física é sua, no papel.</Typography>
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-      <Button type="button" variant={account ? 'outlined' : 'contained'} onClick={print}>{account ? 'Imprimir comanda 80 mm' : 'Imprimir teste KP-IM609'}</Button>
+      <Button type="button" variant={account ? 'outlined' : 'contained'} onClick={() => print()}>{account ? 'Imprimir comanda 80 mm' : 'Imprimir teste KP-IM609'}</Button>
       <Button type="button" variant="outlined" onClick={copy}>Copiar relatório de teste</Button>
     </Box>
     <TextField select fullWidth label="Resultado no papel" value={result} onChange={e => { setResult(e.target.value); setReport(''); }} margin="none">

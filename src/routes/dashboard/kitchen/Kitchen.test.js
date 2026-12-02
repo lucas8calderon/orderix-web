@@ -13,6 +13,7 @@ jest.mock('../../../printing/thermalPrint', () => ({
   openThermalPrint: jest.fn(() => ({ state: 'print_requested' })),
   diagnosticReport: jest.fn(),
   TEST_ACCOUNT: { orders: [] },
+  RECEIPT_COPY: { KITCHEN: 'kitchen', COURIER: 'courier' },
   isDeliveryReceiptAccount: (account) => {
     const orders = account?.orders || [];
     return orders.length > 0 && orders.every((order) => {
