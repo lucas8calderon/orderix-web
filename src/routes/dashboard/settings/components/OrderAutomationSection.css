@@ -18,6 +18,10 @@
   background: var(--settings-card-bg);
 }
 
+/* index.css limita input a max-width: 100%; no Switch do MUI isso encolhe a área clicável
+   (300% da base) e o clique no botão não chega ao input. */
+.order-automation .MuiSwitch-input { max-width: none; }
+
 .order-automation__option + .order-automation__option {
   border-top: 1px solid var(--settings-border);
 }
