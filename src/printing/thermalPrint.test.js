@@ -1,4 +1,4 @@
-import { diagnosticReport, loadDeliveryReceiptOptions, openThermalPrint, readThermalPaper, RECEIPT_COPY, receiptHtml, resolveThermalPaper, TEST_ACCOUNT, thermalEnabled, thermalPageWidth, writeThermalPaper } from './thermalPrint';
+import { diagnosticReport, fitNarrowPrintFrame, loadDeliveryReceiptOptions, openThermalPrint, readThermalPaper, RECEIPT_COPY, receiptHtml, resolveThermalPaper, TEST_ACCOUNT, thermalEnabled, thermalPageWidth, writeThermalPaper } from './thermalPrint';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 
@@ -46,11 +46,47 @@ test('bobina 58 mm formata a página em 58 mm e fica neste navegador', () => {
   const html = receiptHtml(TEST_ACCOUNT, { test: true });
   expect(html).toContain('width: 58mm');
   expect(html).toContain('font: 11pt/1.35 monospace');
+  expect(html).toContain('padding: 1.5mm 12mm 1.5mm 2mm');
+  expect(html).toContain('size: 58mm auto');
+  expect(html).toContain('height: auto');
+  expect(html).toContain('overflow-wrap: break-word');
+  expect(html).toContain('hyphens: manual');
+  expect(html).toContain('.line { display: block; }');
+  expect(html).toContain('.line > span:last-child { display: block; margin-top: 0.4mm; text-align: right; white-space: nowrap; }');
+  expect(html).not.toContain('display: flex');
+  expect(html).not.toContain('overflow-wrap: anywhere');
   expect(html).not.toContain('width: 80mm');
   expect(html).not.toContain('width: 48mm');
-  expect(html).not.toContain('size: 58mm');
+  expect(html).not.toContain('size: 48mm');
   expect(html).toContain('Hambúrguer com queijo');
-  expect(receiptHtml(TEST_ACCOUNT, { paper: '80' })).toContain('width: 80mm');
+  expect(html).toContain('57,00');
+  expect(html).toContain('<strong>TOTAL</strong><span>');
+  const wide = receiptHtml(TEST_ACCOUNT, { paper: '80' });
+  expect(wide).toContain('width: 80mm');
+  expect(wide).toContain('display: flex');
+  expect(wide).toContain('overflow-wrap: anywhere');
+  expect(wide).toContain('@page { margin: 0; }');
+  expect(wide).not.toContain('size: 80mm auto');
+  expect(wide).not.toContain('padding: 1.5mm 12mm 1.5mm 2mm');
+
+  const pickup = receiptHtml({
+    orders: [{
+      id: 2,
+      displayCode: '2',
+      customerName: 'Lucas Calderon',
+      deliveryFulfillment: 'PICKUP',
+      paymentMethod: 'PIX',
+      onlinePayment: true,
+      totalAmount: 7.99,
+      products: [{ name: 'Guaraná Antártica Lata 350ml', quantity: 1, value: 7.99 }],
+    }],
+  }, { paper: '58', placeLabel: 'Retirada #2 – Lucas Calderon' });
+  expect(pickup).toContain('O pedido será retirado na loja.');
+  expect(pickup).toContain('<strong>1x Guaraná Antártica Lata 350ml</strong><span>');
+  expect(pickup).toContain('<strong>TOTAL</strong><span>');
+  expect(pickup.match(/7,99/g).length).toBeGreaterThanOrEqual(2);
+  expect(pickup).toContain('padding: 1.5mm 12mm 1.5mm 2mm');
+  expect(pickup).not.toContain('overflow-wrap: anywhere');
 
   const delivery = receiptHtml({
     orders: [{
@@ -63,8 +99,16 @@ test('bobina 58 mm formata a página em 58 mm e fica neste navegador', () => {
   }, { paper: '58', routeQrByOrderId: { 158: QR_SVG } });
   expect(delivery).toContain('width: 58mm');
   expect(delivery).toContain('width: 40mm');
+  expect(delivery).toContain('padding: 1.5mm 12mm 1.5mm 2mm');
+  expect(delivery).toContain('size: 58mm auto');
+  expect(delivery).toContain('text-align: right');
+  expect(delivery).toContain('10,00');
+  expect(delivery).toContain('<strong>TOTAL</strong><span>');
+  expect(delivery).not.toContain('display: flex');
+  expect(delivery).not.toContain('overflow-wrap: anywhere');
   expect(delivery).not.toContain('width: 80mm');
   expect(delivery).not.toContain('width: 48mm');
+  expect(delivery).not.toContain('size: 48mm');
 
   saveSession('test', { storeId: 1 });
   process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
@@ -73,6 +117,23 @@ test('bobina 58 mm formata a página em 58 mm e fica neste navegador', () => {
   const report = diagnosticReport({ result: 'Imprimiu corretamente' });
   expect(report).toContain('"paper": "58mm"');
   expect(diagnosticReport({ result: 'Imprimiu corretamente', paper: '80' })).toContain('"paper": "80mm"');
+});
+test('bobina 58 mm encolhe o iframe à altura do conteúdo e a de 80 mm não', () => {
+  const narrow = document.createElement('iframe');
+  narrow.style.cssText = 'position:fixed;left:-10000px;top:0;width:58mm;height:200mm;border:0;';
+  fitNarrowPrintFrame(narrow, {
+    body: { getBoundingClientRect: () => ({ height: 180.2 }), scrollHeight: 100, offsetHeight: 90 },
+  }, '58');
+  expect(narrow.getAttribute('style').replace(/\s/g, '')).toContain('width:58mm');
+  expect(narrow.getAttribute('style').replace(/\s/g, '')).toContain('height:181px');
+
+  const wide = document.createElement('iframe');
+  wide.style.cssText = 'position:fixed;left:-10000px;top:0;width:80mm;height:200mm;border:0;';
+  fitNarrowPrintFrame(wide, {
+    body: { getBoundingClientRect: () => ({ height: 180 }), scrollHeight: 180, offsetHeight: 180 },
+  }, '80');
+  expect(wide.getAttribute('style').replace(/\s/g, '')).toContain('height:200mm');
+  expect(wide.getAttribute('style').replace(/\s/g, '')).not.toContain('height:180px');
 });
 test('flag desativada, loja permitida e liberação global exigem contexto da loja', () => {
   expect(thermalEnabled({ storeId: 1 }, '')).toBe(false);

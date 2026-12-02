@@ -68,8 +68,14 @@ test('a bobina 58 mm fica neste navegador e a comanda sai em 58 mm', () => {
   const frame = document.querySelector('iframe');
   expect(frame.dataset.printed).toBe('1');
   expect(frame.getAttribute('style').replace(/\s/g, '')).toContain('width:58mm');
-  expect(frame.contentDocument.documentElement.innerHTML).toContain('width: 58mm');
-  expect(frame.contentDocument.documentElement.innerHTML).not.toContain('width: 80mm');
+  const printed = frame.contentDocument.documentElement.innerHTML;
+  expect(printed).toContain('width: 58mm');
+  expect(printed).toContain('padding: 1.5mm 12mm 1.5mm 2mm');
+  expect(printed).toContain('text-align: right');
+  expect(printed).toContain('57,00');
+  expect(printed).not.toContain('display: flex');
+  expect(printed).not.toContain('width: 80mm');
+  expect(printed).not.toContain('width: 48mm');
 });
 test('na conta a bobina gravada formata a comanda sem mostrar o diagnóstico', () => {
   saveSession('test', { storeId: 3 });

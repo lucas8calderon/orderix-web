@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AddLocationAltOutlinedIcon from '@mui/icons-material/AddLocationAltOutlined';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import {
@@ -78,6 +78,7 @@ export default function DeliveryAddressGate({
   const [asking, setAsking] = useState(false);
   const [requestedName, setRequestedName] = useState('');
   const [customNeighborhood, setCustomNeighborhood] = useState('');
+  const lastFetchedCep = useRef('');
   const openArea = servesAllNeighborhoods(catalog);
   const flatFee = allNeighborhoodsFee(catalog);
 
@@ -103,7 +104,11 @@ export default function DeliveryAddressGate({
   }, [open, initial]);
 
   useEffect(() => {
-    if (!open || form.addressId) {
+    if (!open) {
+      lastFetchedCep.current = '';
+      return undefined;
+    }
+    if (form.addressId) {
       setCepLookup({ status: 'idle', message: '' });
       return undefined;
     }
@@ -112,23 +117,28 @@ export default function DeliveryAddressGate({
       setCepLookup({ status: 'idle', message: '' });
       return undefined;
     }
+    if (lastFetchedCep.current === cep) return undefined;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setCepLookup({ status: 'loading', message: 'Consultando CEP...' });
       lookupCep(cep, { signal: controller.signal })
         .then((found) => {
           if (controller.signal.aborted) return;
+          lastFetchedCep.current = cep;
           setForm((prev) => {
             if (cepDigits(prev.postalCode) !== cep || prev.addressId) return prev;
+            const keepNeighborhood = Boolean(prev.neighborhoodId)
+              && placeKey(prev.city)
+              && placeKey(prev.city) === placeKey(found.city);
             return {
               ...prev,
               postalCode: found.postalCode || prev.postalCode,
-              street: found.street,
+              street: found.street || prev.street,
               city: found.city,
               state: found.state,
               viaCepNeighborhood: found.neighborhood || '',
               viaCepCity: found.city || '',
-              neighborhoodId: '',
+              neighborhoodId: keepNeighborhood ? prev.neighborhoodId : '',
             };
           });
           setCepLookup({
@@ -193,7 +203,7 @@ export default function DeliveryAddressGate({
       if (prev.neighborhoodId) return { ...prev, neighborhoodId: '' };
       return prev;
     });
-  }, [open, areasReady, neighborhoods]);
+  }, [open, areasReady, neighborhoods, form.viaCepNeighborhood, form.city]);
 
   const selected = useMemo(
     () => neighborhoods.find((item) => String(item.id) === String(form.neighborhoodId)) || null,

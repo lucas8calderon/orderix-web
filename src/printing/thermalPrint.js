@@ -8,8 +8,13 @@ export const PRINT_VERSION = 'usb-browser-80mm-v1';
 
 /** Bobina de 80 mm (KP-IM609). É o padrão: quem já imprime não muda até escolher a outra. */
 export const THERMAL_PAPER_80 = '80';
-/** Bobina de 58 mm da impressora portátil (DI VIDA, USB ou Bluetooth). A página de 80 mm era cortada nesse rolo. */
+/** Bobina de 58 mm da impressora portátil (DI VIDA, USB ou Bluetooth). A página continua 58 mm; o miolo cabe na faixa que o mecanismo imprime. */
 export const THERMAL_PAPER_58 = '58';
+/**
+ * A bobina mede 58 mm, mas a cabeça costuma imprimir só ~48 mm e come a direita.
+ * 12 mm à direita deixam o texto em ~44 mm, dentro dessa faixa. A página não vira 48 mm.
+ */
+const NARROW_PADDING = '1.5mm 12mm 1.5mm 2mm';
 const PAPER_STORAGE_KEY = 'weper.thermal.paper';
 
 export function readThermalPaper() {
@@ -333,18 +338,20 @@ const DELIVERY_STYLE = `<style>
 function deliveryStyle(paper) {
   if (paper !== THERMAL_PAPER_58) return DELIVERY_STYLE;
   return `<style>
-    @page { margin: 0; } * { box-sizing: border-box; }
-    html, body { width: 58mm; margin: 0; } body { padding: 2mm; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: anywhere; }
+    @page { size: 58mm auto; margin: 0; } * { box-sizing: border-box; }
+    html, body { width: 58mm; height: auto; margin: 0; }
+    body { padding: ${NARROW_PADDING}; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
     h1.store { font-size: 14pt; text-align: center; margin: 0 0 2mm; }
     h2 { font-size: 12pt; text-align: center; margin: 1mm 0; }
     h3 { font-size: 11pt; margin: 2mm 0 1mm; }
-    p { margin: 1.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    p, h1, h2, h3, strong { overflow-wrap: break-word; word-break: normal; }
+    p { margin: 1.5mm 0; white-space: pre-wrap; }
     .center { text-align: center; }
     section { border-top: 1px dashed; padding-top: 1.5mm; margin-top: 1.5mm; }
     article { margin: 2mm 0; }
-    .line { display: flex; align-items: flex-start; gap: 1.5mm; justify-content: space-between; }
-    .line strong, .line span:first-child { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
-    .line span:last-child { flex: 0 0 auto; white-space: nowrap; }
+    .line { display: block; }
+    .line strong, .line > span:not(:last-child) { display: block; text-align: left; overflow-wrap: break-word; word-break: normal; white-space: normal; }
+    .line > span:last-child { display: block; margin-top: 0.4mm; text-align: right; white-space: nowrap; }
     .qr { display: block; width: 40mm; height: 40mm; max-width: 100%; margin: 2mm auto; page-break-inside: avoid; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .qr svg { display: block; width: 100%; height: 100%; }
     .delivery-info { border-top: 1px dashed; margin-top: 2mm; padding-top: 1mm; }
@@ -355,10 +362,17 @@ function deliveryStyle(paper) {
 function classicStyle(paper) {
   if (paper !== THERMAL_PAPER_58) return CLASSIC_STYLE;
   return `<style>
-    @page { margin: 0; } * { box-sizing: border-box; }
-    html, body { width: 58mm; margin: 0; } body { padding: 2mm; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: anywhere; }
-    h1 { font-size: 14pt; } h2 { font-size: 12pt; } p { margin: 1.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; } section { border-top: 1px dashed; padding-top: 1.5mm; } article { margin: 2mm 0; }
-    .line { display: flex; align-items: flex-start; gap: 1.5mm; justify-content: space-between; } .line strong { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; } .line span { flex: 0 0 auto; white-space: nowrap; }
+    @page { size: 58mm auto; margin: 0; } * { box-sizing: border-box; }
+    html, body { width: 58mm; height: auto; margin: 0; }
+    body { padding: ${NARROW_PADDING}; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+    h1 { font-size: 14pt; } h2 { font-size: 12pt; }
+    p, h1, h2, strong { overflow-wrap: break-word; word-break: normal; }
+    p { margin: 1.5mm 0; white-space: pre-wrap; }
+    section { border-top: 1px dashed; padding-top: 1.5mm; }
+    article { margin: 2mm 0; }
+    .line { display: block; }
+    .line strong, .line > span:not(:last-child) { display: block; text-align: left; overflow-wrap: break-word; word-break: normal; white-space: normal; }
+    .line > span:last-child { display: block; margin-top: 0.4mm; text-align: right; white-space: nowrap; }
     p.pay { margin: 1.5mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
     </style>`;
 }
@@ -451,6 +465,17 @@ function removeFrame(frame) {
   try { frame.remove(); } catch { /* o iframe já saiu do documento */ }
 }
 
+/** O iframe nasce alto para caber o cupom; na bobina de 58 mm a página impressa acompanha o conteúdo. */
+export function fitNarrowPrintFrame(frame, doc, paper) {
+  if (resolveThermalPaper(paper) !== THERMAL_PAPER_58 || !frame || !doc?.body) return;
+  let height = 0;
+  try {
+    const body = doc.body;
+    height = Math.ceil(Math.max(body.getBoundingClientRect?.().height || 0, body.scrollHeight || 0, body.offsetHeight || 0));
+  } catch { /* segue com a altura inicial do iframe */ }
+  if (height > 0) frame.style.height = `${height}px`;
+}
+
 /**
  * Chrome e Edge sempre abrem o diálogo em print() numa janela normal.
  * Não há API web para escolher a impressora USB. O trabalho sai num iframe
@@ -481,6 +506,7 @@ export function openThermalPrint(account, options = {}) {
     doc.open();
     doc.write(html);
     doc.close();
+    fitNarrowPrintFrame(frame, doc, paper);
   } catch {
     removeFrame(frame);
     throw new Error('Não foi possível preparar a comanda. Tente novamente.');

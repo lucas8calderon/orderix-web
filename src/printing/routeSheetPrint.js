@@ -1,4 +1,4 @@
-import { resolveThermalPaper, safeQrSvg, thermalPageWidth, THERMAL_PAPER_58 } from './thermalPrint';
+import { fitNarrowPrintFrame, resolveThermalPaper, safeQrSvg, thermalPageWidth, THERMAL_PAPER_58 } from './thermalPrint';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -35,13 +35,13 @@ export function routeSheetHtml({
     </article>`).join('');
   const style = narrow
     ? `<style>
-    @page { margin: 0; }
+    @page { size: 58mm auto; margin: 0; }
     * { box-sizing: border-box; }
-    html, body { width: 58mm; margin: 0; }
-    body { padding: 2mm; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: anywhere; }
+    html, body { width: 58mm; height: auto; margin: 0; }
+    body { padding: 1.5mm 12mm 1.5mm 2mm; color: #000; background: #fff; font: 11pt/1.35 monospace; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
     h1 { font-size: 14pt; margin: 0 0 1.5mm; }
     h2 { font-size: 12pt; margin: 0 0 2mm; }
-    p { margin: 1.5mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+    p { margin: 1.5mm 0; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; }
     article { border-top: 1px dashed #000; padding-top: 1.5mm; margin-top: 1.5mm; }
     .qr { display: block; width: 40mm; height: 40mm; max-width: 100%; margin: 2mm auto; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .qr svg { display: block; width: 100%; height: 100%; }
@@ -103,6 +103,7 @@ export async function openRouteSheetPrint(model) {
     doc.open();
     doc.write(html);
     doc.close();
+    fitNarrowPrintFrame(frame, doc, model?.paper);
   } catch {
     removeFrame(frame);
     throw new Error('Não foi possível preparar a rota. Tente novamente.');

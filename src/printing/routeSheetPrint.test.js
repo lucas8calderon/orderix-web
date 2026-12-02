@@ -69,7 +69,14 @@ test('folha de rota na bobina 58 mm usa a página de 58 mm', () => {
   const html = routeSheetHtml({ ...sheet, qrSvg: QR_SVG, paper: '58' });
   expect(html).toContain('width: 58mm');
   expect(html).toContain('width: 40mm');
+  expect(html).toContain('padding: 1.5mm 12mm 1.5mm 2mm');
+  expect(html).toContain('size: 58mm auto');
+  expect(html).toContain('height: auto');
+  expect(html).toContain('overflow-wrap: break-word');
+  expect(html).toContain('hyphens: manual');
+  expect(html).not.toContain('overflow-wrap: anywhere');
   expect(html).not.toContain('width: 48mm');
+  expect(html).not.toContain('size: 48mm');
   expect(html).not.toContain('width: 80mm');
   expect(html).not.toContain('size: 80mm auto');
   expect(html).toContain('Avenida Brasil com nome bem longo');
