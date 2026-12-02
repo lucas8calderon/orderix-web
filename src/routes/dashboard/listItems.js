@@ -87,6 +87,7 @@ export const dashboardItems = [
   {
     title: 'WhatsApp',
     slug: 'whatsapp',
+    badge: 'Novo',
     path: PATHS.APP_WHATSAPP,
     icon: <WhatsAppIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],

@@ -184,6 +184,7 @@ export function AppShell({
                           primaryTypographyProps={{ noWrap: true }}
                         />
                       )}
+                      {expanded && item.badge ? <span className="weper-nav-badge">{item.badge}</span> : null}
                     </ListItemButton>
                   </Tooltip>
                 ))}

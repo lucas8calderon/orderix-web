@@ -31,8 +31,8 @@ import './WorkspaceRebrand.css';
 const GROUPS = [
   { label: 'Visão geral', slugs: ['dashboard'] },
   { label: 'Operação', slugs: ['atendimento', 'cozinha', 'garcom'] },
-  { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores', 'whatsapp'] },
-  { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra'] },
+  { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
+  { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra', 'whatsapp'] },
   { label: 'Sistema', slugs: ['configuracoes'] },
 ];
 
@@ -83,6 +83,7 @@ export default function Dashboard() {
       .map((item) => ({
         key: item.slug,
         title: item.title,
+        badge: item.badge,
         icon: item.icon,
         to: item.path,
         selected: item.slug === section,
@@ -96,6 +97,7 @@ export default function Dashboard() {
       items: ungrouped.map((item) => ({
         key: item.slug,
         title: item.title,
+        badge: item.badge,
         icon: item.icon,
         to: item.path,
         selected: item.slug === section,
