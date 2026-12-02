@@ -38,6 +38,7 @@ import { CompanySection } from './components/CompanySection';
 import { SubscriptionBillingCenter } from './components/SubscriptionBillingCenter';
 import { SettingsSectionCard } from './components/SettingsSectionCard';
 import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsCard';
+import { OrderAutomationSection } from './components/OrderAutomationSection';
 import './Settings.css';
 import { SettingsFinder } from './components/SettingsFinder';
 
@@ -305,8 +306,12 @@ export function Settings() {
         <div className="settings-section-stack">
           {deliveryCard}
           {onlineDeliveryPayments}
+          <OrderAutomationSection />
         </div>
       );
+      break;
+    case 'automacao':
+      sectionContent = <OrderAutomationSection />;
       break;
     case 'cardapio':
       sectionContent = (

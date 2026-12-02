@@ -1,4 +1,4 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Disallow: /entrega/
 Sitemap: https://www.weper.com.br/sitemap.xml

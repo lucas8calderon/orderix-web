@@ -1,0 +1,296 @@
+/* Página do entregador (/entrega/:token). Fundo claro, botões grandes, animação só com transform/opacity. */
+.courier-delivery {
+  --cd-primary: #2563EB;
+  --cd-dark: #0F172A;
+  --cd-text: #0F172A;
+  --cd-muted: #64748B;
+  --cd-border: #E2E8F0;
+  --cd-surface: #FFFFFF;
+  --cd-bg: #F8FAFC;
+  --cd-success: #16A34A;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--cd-bg);
+  color: var(--cd-text);
+  font-family: inherit;
+  padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.courier-delivery *,
+.courier-delivery__sheet *,
+.courier-delivery__modal * { box-sizing: border-box; }
+
+.courier-delivery__brand {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  color: var(--cd-primary);
+  text-align: center;
+}
+
+.courier-delivery__brand span { color: var(--cd-dark); }
+
+.courier-delivery__main {
+  flex: 1;
+  width: 100%;
+  max-width: 440px;
+  margin: 24px auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: cd-enter 0.25s ease-out;
+}
+
+.courier-delivery__footer {
+  margin-top: 24px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--cd-muted);
+}
+
+.courier-delivery__hero { text-align: center; }
+
+.courier-delivery__bike {
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #DBEAFE;
+  color: var(--cd-primary);
+}
+
+.courier-delivery__bike .MuiSvgIcon-root { font-size: 44px; }
+.courier-delivery__bike.is-moving .MuiSvgIcon-root { animation: cd-ride 1.6s ease-in-out infinite; }
+
+.courier-delivery__title {
+  margin: 0 0 6px;
+  font-size: 24px;
+  line-height: 1.25;
+  font-weight: 800;
+}
+
+.courier-delivery__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--cd-muted);
+}
+
+.courier-delivery__card {
+  background: var(--cd-surface);
+  border: 1px solid var(--cd-border);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.courier-delivery__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.courier-delivery__order { font-size: 17px; font-weight: 800; }
+
+.courier-delivery__chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.courier-delivery__chip.tone-neutral { color: #475569; background: #F1F5F9; }
+.courier-delivery__chip.tone-production { color: #C2410C; background: #FFEDD5; }
+.courier-delivery__chip.tone-route { color: #1D4ED8; background: #DBEAFE; }
+
+.courier-delivery__row {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 8px;
+  font-size: 15px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cd-border);
+}
+
+.courier-delivery__label { color: var(--cd-muted); }
+
+.courier-delivery__value {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  word-break: break-word;
+}
+
+.courier-delivery__value .is-paid { color: var(--cd-success); }
+.courier-delivery__collect { font-size: 14px; font-weight: 600; color: #B45309; }
+
+.courier-delivery__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.courier-delivery__button {
+  width: 100%;
+  min-height: 56px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.courier-delivery__button:active:not(:disabled) { transform: scale(0.98); }
+.courier-delivery__button:disabled { opacity: 0.5; cursor: not-allowed; }
+.courier-delivery__button:focus-visible { outline: 3px solid #93C5FD; outline-offset: 2px; }
+
+.courier-delivery__button.is-primary { background: var(--cd-dark); color: #FFFFFF; }
+.courier-delivery__button.is-success { background: var(--cd-success); color: #FFFFFF; }
+.courier-delivery__button.is-secondary { background: var(--cd-surface); color: var(--cd-text); border-color: var(--cd-border); }
+.courier-delivery__button.is-ghost { background: transparent; color: var(--cd-muted); min-height: 48px; }
+
+.courier-delivery__inline-alert {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  color: #991B1B;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.courier-delivery__notice {
+  text-align: center;
+  padding: 24px 16px;
+  background: var(--cd-surface);
+  border: 1px solid var(--cd-border);
+  border-radius: 16px;
+}
+
+.courier-delivery__notice-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F1F5F9;
+  color: #475569;
+}
+
+.courier-delivery__notice-icon .MuiSvgIcon-root { font-size: 34px; }
+.courier-delivery__notice.tone-danger .courier-delivery__notice-icon { background: #FEE2E2; color: #B91C1C; }
+.courier-delivery__notice.tone-success .courier-delivery__notice-icon { background: #DCFCE7; color: #15803D; }
+.courier-delivery__notice.tone-warning .courier-delivery__notice-icon { background: #FEF3C7; color: #B45309; }
+
+.courier-delivery__success { text-align: center; padding-top: 32px; }
+
+.courier-delivery__success-icon {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #DCFCE7;
+  color: var(--cd-success);
+  animation: cd-pop 0.35s ease-out;
+}
+
+.courier-delivery__success-icon .MuiSvgIcon-root { font-size: 56px; }
+
+/* Bottom sheet e modal */
+.courier-delivery__sheet.MuiPaper-root {
+  border-radius: 20px 20px 0 0;
+  padding: 12px 20px calc(20px + env(safe-area-inset-bottom));
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  color: #0F172A;
+  background: #FFFFFF;
+}
+
+.courier-delivery__sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 4px;
+  background: #CBD5E1;
+  margin: 0 auto 8px;
+}
+
+.courier-delivery__sheet-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.courier-delivery__modal.MuiPaper-root {
+  width: calc(100% - 32px);
+  max-width: 400px;
+  margin: 16px;
+  border-radius: 20px;
+  padding: 24px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+  color: #0F172A;
+  background: #FFFFFF;
+}
+
+.courier-delivery__sheet .courier-delivery__button,
+.courier-delivery__modal .courier-delivery__button { font-family: inherit; }
+.courier-delivery__sheet .courier-delivery__text,
+.courier-delivery__modal .courier-delivery__text { color: #64748B; margin-bottom: 4px; }
+.courier-delivery__sheet .courier-delivery__button.is-primary { background: #0F172A; color: #FFFFFF; }
+.courier-delivery__modal .courier-delivery__button.is-success { background: #16A34A; color: #FFFFFF; }
+.courier-delivery__sheet .courier-delivery__button.is-ghost,
+.courier-delivery__modal .courier-delivery__button.is-ghost { background: transparent; color: #64748B; }
+
+/* Skeleton */
+.courier-delivery__skeleton { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.courier-delivery__skeleton .sk { display: block; background: #E2E8F0; border-radius: 12px; animation: cd-pulse 1.2s ease-in-out infinite; }
+.courier-delivery__skeleton .sk--circle { width: 88px; height: 88px; border-radius: 50%; }
+.courier-delivery__skeleton .sk--title { width: 60%; height: 26px; }
+.courier-delivery__skeleton .sk--line { width: 85%; height: 16px; }
+.courier-delivery__skeleton .sk--card { width: 100%; height: 180px; border-radius: 16px; margin-top: 8px; }
+.courier-delivery__skeleton .sk--button { width: 100%; height: 56px; border-radius: 14px; }
+
+@keyframes cd-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes cd-pop { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
+@keyframes cd-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes cd-ride { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .courier-delivery__main,
+  .courier-delivery__success-icon,
+  .courier-delivery__bike.is-moving .MuiSvgIcon-root,
+  .courier-delivery__skeleton .sk { animation: none; }
+  .courier-delivery__button { transition: none; }
+}

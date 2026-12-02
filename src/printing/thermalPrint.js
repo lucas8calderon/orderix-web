@@ -3,6 +3,7 @@ import { formatCurrency } from '../services/accessControl';
 import { orderNumberLabel } from '../services/salesChannel';
 import { productLineTotal, resolveMandatorySelections } from '../routes/dashboard/atendimento/utils/accountTotals';
 import { apiErrorMessage, ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
+import { ensureDeliveryRunLink, isSafeDeliveryRunUrl, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
 
 export const PRINT_VERSION = 'usb-browser-80mm-v1';
 
@@ -156,6 +157,28 @@ function routeQrFor(order, options) {
   return safeQrSvg(map[order.id] || map[String(order.id)]);
 }
 
+/** QR do entregador (/entrega/{token}) quando "Atualizar entrega pelo QR Code" está ligado. */
+export const QR_MODE = { ROUTE: 'route', DELIVERY_RUN: 'delivery-run' };
+
+function qrModeFor(order, options) {
+  const map = options?.qrModeByOrderId || {};
+  if (order?.id == null) return QR_MODE.ROUTE;
+  const mode = map[order.id] || map[String(order.id)];
+  return mode === QR_MODE.DELIVERY_RUN ? QR_MODE.DELIVERY_RUN : QR_MODE.ROUTE;
+}
+
+function qrBlock(order, options, qr) {
+  if (!qr) return '';
+  if (qrModeFor(order, options) === QR_MODE.DELIVERY_RUN) {
+    return `<h3 class="center route-title">INICIAR ENTREGA</h3>
+    <div class="qr" role="img" aria-label="QR Code para iniciar a entrega">${qr}</div>
+    <p class="center">Escaneie para iniciar a entrega e acessar a rota do cliente.</p>`;
+  }
+  return `<h3 class="center route-title">ROTA DE ENTREGA</h3>
+    <div class="qr" role="img" aria-label="QR Code da rota">${qr}</div>
+    <p class="center">Escaneie para abrir a rota</p>`;
+}
+
 function productArticles(order, { prices = true } = {}) {
   return (order.products || []).map((product) => {
     const extras = product.extras || [];
@@ -276,9 +299,7 @@ function deliveryOrderBlock(order, options) {
     <div class="line"><strong>TOTAL</strong><span>${escape(money(orderPrintTotal(order)))}</span></div>
     ${order?.promoLabel ? `<p class="center"><strong>${escape(String(order.promoLabel).toUpperCase())}</strong></p>` : ''}
     ${paymentReceiptHtml(order)}
-    ${qr ? `<h3 class="center route-title">ROTA DE ENTREGA</h3>
-    <div class="qr" role="img" aria-label="QR Code da rota">${qr}</div>
-    <p class="center">Escaneie para abrir a rota</p>` : ''}
+    ${qrBlock(order, options, qr)}
     <div class="delivery-info">
     <h3>ENTREGA</h3>
     <p>Cliente: ${escape(customer || 'Cliente')}</p>
@@ -400,32 +421,71 @@ function isSafeRouteUrl(value) {
   }
 }
 
-export async function loadDeliveryReceiptOptions(account) {
+/**
+ * Link do QR de uma entrega. Com o QR do entregador ligado na loja, usa /entrega/{token}
+ * (a reimpressão devolve o mesmo link). Desligado, ou num backend sem o recurso, segue com /rotas.
+ */
+async function resolveOrderQrLink(orderId, { regenerate = false } = {}) {
+  let run = null;
+  try {
+    const response = regenerate ? await regenerateDeliveryRunLink(orderId) : await ensureDeliveryRunLink(orderId);
+    run = response?.data || null;
+  } catch (error) {
+    const status = error?.response?.status;
+    if (regenerate || (status !== 404 && status !== 405)) {
+      throw new Error(apiErrorMessage(error, 'Não foi possível gerar o QR da entrega.'));
+    }
+  }
+  if (run?.enabled) {
+    const publicUrl = text(run.publicUrl);
+    if (!isSafeDeliveryRunUrl(publicUrl)) {
+      throw new Error('Não foi possível gerar o QR da entrega.');
+    }
+    return { mode: QR_MODE.DELIVERY_RUN, publicUrl, storeName: text(run.storeName) };
+  }
+  let response;
+  try {
+    response = await ensureDeliveryReceiptRoute(orderId);
+  } catch (error) {
+    throw new Error(apiErrorMessage(error, 'Não foi possível gerar o QR da rota.'));
+  }
+  const publicUrl = text(response?.data?.publicUrl);
+  if (!isSafeRouteUrl(publicUrl)) {
+    throw new Error('Não foi possível gerar o QR da rota.');
+  }
+  return { mode: QR_MODE.ROUTE, publicUrl, storeName: text(response?.data?.storeName) };
+}
+
+/** Link relativo (backend sem PUBLIC_WEB_BASE_URL) vira absoluto na origem da web. */
+function absoluteUrl(publicUrl) {
+  try {
+    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://www.weper.com.br';
+    return new URL(publicUrl, origin).toString();
+  } catch {
+    return publicUrl;
+  }
+}
+
+export async function loadDeliveryReceiptOptions(account, { regenerate = false } = {}) {
   const orders = (account?.orders || []).filter((order) => fulfillmentMode(order) === 'DELIVERY');
   if (!orders.length) return {};
   const QRCode = (await import('qrcode')).default;
   const routeQrByOrderId = {};
+  const qrModeByOrderId = {};
   let storeName = '';
   for (const order of orders) {
-    let response;
-    try {
-      response = await ensureDeliveryReceiptRoute(order.id);
-    } catch (error) {
-      throw new Error(apiErrorMessage(error, 'Não foi possível gerar o QR da rota.'));
-    }
-    const publicUrl = text(response?.data?.publicUrl);
-    if (!isSafeRouteUrl(publicUrl)) {
-      throw new Error('Não foi possível gerar o QR da rota.');
-    }
-    if (!storeName) storeName = text(response?.data?.storeName);
+    const link = await resolveOrderQrLink(order.id, { regenerate });
+    if (!storeName) storeName = link.storeName;
+    qrModeByOrderId[order.id] = link.mode;
     // SVG inline já está desenhado quando o iframe chama print(); um <img> com data URL ainda não estava.
-    routeQrByOrderId[order.id] = await QRCode.toString(publicUrl, {
+    const target = link.mode === QR_MODE.DELIVERY_RUN ? absoluteUrl(link.publicUrl) : link.publicUrl;
+    routeQrByOrderId[order.id] = await QRCode.toString(target, {
       type: 'svg',
       margin: 2,
       errorCorrectionLevel: 'M',
     });
   }
-  return { storeName, routeQrByOrderId };
+  return { storeName, routeQrByOrderId, qrModeByOrderId };
 }
 
 export function receiptHtml(account, options = {}) {

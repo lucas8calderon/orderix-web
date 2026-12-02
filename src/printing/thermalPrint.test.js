@@ -1,10 +1,17 @@
 import { diagnosticReport, fitNarrowPrintFrame, loadDeliveryReceiptOptions, openThermalPrint, readThermalPaper, RECEIPT_COPY, receiptHtml, resolveThermalPaper, TEST_ACCOUNT, thermalEnabled, thermalPageWidth, writeThermalPaper } from './thermalPrint';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
+import { ensureDeliveryRunLink, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
 
 jest.mock('../services/deliveryRouteApi', () => ({
   ensureDeliveryReceiptRoute: jest.fn(),
   apiErrorMessage: (error, fallback) => error?.response?.data?.message || fallback,
+}));
+
+jest.mock('../services/deliveryRunApi', () => ({
+  ...jest.requireActual('../services/deliveryRunApi'),
+  ensureDeliveryRunLink: jest.fn(() => Promise.resolve({ data: { enabled: false } })),
+  regenerateDeliveryRunLink: jest.fn(),
 }));
 
 jest.mock('qrcode', () => ({
@@ -687,4 +694,90 @@ test('falha no print não confirma impressão', () => {
   });
   expect(() => openThermalPrint(TEST_ACCOUNT)).toThrow('Não foi possível enviar');
   expect(document.querySelector('iframe')).toBeNull();
+});
+
+describe('QR do entregador (Automação de pedidos)', () => {
+  const TOKEN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12';
+  const account = {
+    orders: [{
+      id: 158,
+      displayCode: '48',
+      customerName: 'João',
+      deliveryFulfillment: 'DELIVERY',
+      deliveryStreet: 'Rua das Flores',
+      deliveryNumber: '120',
+      products: [{ name: 'X-Bacon', quantity: 2, value: 25 }],
+    }],
+  };
+
+  beforeEach(async () => {
+    const QRCode = (await import('qrcode')).default;
+    QRCode.toString.mockImplementation(() => Promise.resolve(QR_SVG));
+    ensureDeliveryReceiptRoute.mockReset();
+    ensureDeliveryRunLink.mockReset();
+    regenerateDeliveryRunLink.mockReset();
+  });
+
+  test('com o QR ligado, a via motoboy imprime INICIAR ENTREGA com o link /entrega', async () => {
+    const QRCode = (await import('qrcode')).default;
+    ensureDeliveryRunLink.mockResolvedValue({
+      data: { enabled: true, publicUrl: `https://www.weper.com.br/entrega/${TOKEN}`, storeName: 'Weper Burger' },
+    });
+
+    const options = await loadDeliveryReceiptOptions(account);
+
+    expect(ensureDeliveryRunLink).toHaveBeenCalledWith(158);
+    expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
+    expect(QRCode.toString).toHaveBeenCalledWith(
+      `https://www.weper.com.br/entrega/${TOKEN}`,
+      expect.objectContaining({ type: 'svg', errorCorrectionLevel: 'M' }),
+    );
+    expect(options.qrModeByOrderId[158]).toBe('delivery-run');
+    const html = receiptHtml(account, options);
+    expect(html).toContain('INICIAR ENTREGA');
+    expect(html).toContain('Escaneie para iniciar a entrega e acessar a rota do cliente.');
+    expect(html).not.toContain('ROTA DE ENTREGA');
+    expect(html).not.toContain(TOKEN);
+  });
+
+  test('com o QR desligado, a comanda segue com a rota de sempre', async () => {
+    ensureDeliveryRunLink.mockResolvedValue({ data: { enabled: false } });
+    ensureDeliveryReceiptRoute.mockResolvedValue({ data: { publicUrl: 'https://www.weper.com.br/rotas/abc' } });
+
+    const options = await loadDeliveryReceiptOptions(account);
+
+    expect(options.qrModeByOrderId[158]).toBe('route');
+    const html = receiptHtml(account, options);
+    expect(html).toContain('ROTA DE ENTREGA');
+    expect(html).toContain('Escaneie para abrir a rota');
+    expect(html).not.toContain('INICIAR ENTREGA');
+  });
+
+  test('backend sem o recurso (404) cai na rota; outro erro aparece para o operador', async () => {
+    ensureDeliveryRunLink.mockRejectedValueOnce({ response: { status: 404 } });
+    ensureDeliveryReceiptRoute.mockResolvedValue({ data: { publicUrl: 'https://www.weper.com.br/rotas/abc' } });
+    await expect(loadDeliveryReceiptOptions(account)).resolves.toMatchObject({ qrModeByOrderId: { 158: 'route' } });
+
+    ensureDeliveryRunLink.mockRejectedValueOnce({ response: { status: 400, data: { message: 'Este pedido foi cancelado. Entre em contato com o estabelecimento.' } } });
+    await expect(loadDeliveryReceiptOptions(account)).rejects.toThrow('cancelado');
+  });
+
+  test('link fora do formato /entrega/{token} não vira QR', async () => {
+    ensureDeliveryRunLink.mockResolvedValue({
+      data: { enabled: true, publicUrl: `https://www.weper.com.br/entrega/${TOKEN}?x=1` },
+    });
+    await expect(loadDeliveryReceiptOptions(account)).rejects.toThrow('QR');
+    ensureDeliveryRunLink.mockResolvedValue({ data: { enabled: true, publicUrl: 'https://evil.example/entrega/curto' } });
+    await expect(loadDeliveryReceiptOptions(account)).rejects.toThrow('QR');
+  });
+
+  test('gerar novo QR usa a troca do link', async () => {
+    regenerateDeliveryRunLink.mockResolvedValue({
+      data: { enabled: true, publicUrl: `/entrega/${TOKEN}` },
+    });
+    const options = await loadDeliveryReceiptOptions(account, { regenerate: true });
+    expect(regenerateDeliveryRunLink).toHaveBeenCalledWith(158);
+    expect(ensureDeliveryRunLink).not.toHaveBeenCalled();
+    expect(options.qrModeByOrderId[158]).toBe('delivery-run');
+  });
 });

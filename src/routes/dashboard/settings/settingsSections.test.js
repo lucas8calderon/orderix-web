@@ -2,6 +2,8 @@ import {
   DEFAULT_SETTINGS_SECTION,
   isValidSettingsSection,
   resolveSettingsSection,
+  searchSettings,
+  sectionGroup,
   settingsSectionPath,
   SETTINGS_SECTIONS,
 } from './settingsSections';
@@ -19,6 +21,7 @@ describe('settingsSections', () => {
       'pagamentos',
       'canais',
       'delivery',
+      'automacao',
       'cardapio',
       'cardapio-digital',
       'equipe',
@@ -47,6 +50,9 @@ describe('settingsSections', () => {
     expect(isValidSettingsSection('vendas')).toBe(true);
     expect(isValidSettingsSection('integracoes')).toBe(true);
     expect(isValidSettingsSection('aparencia')).toBe(true);
+    expect(isValidSettingsSection('automacao')).toBe(true);
+    expect(sectionGroup('automacao')).toBe('canais');
+    expect(searchSettings('aceite automático').map((entry) => entry.section)).toContain('automacao');
     expect(isValidSettingsSection('inexistente')).toBe(false);
   });
 });

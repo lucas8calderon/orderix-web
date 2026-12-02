@@ -3,10 +3,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThermalPrintPanel } from './ThermalPrintPanel';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
+import { ensureDeliveryRunLink, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
 
 jest.mock('../services/deliveryRouteApi', () => ({
   ensureDeliveryReceiptRoute: jest.fn(),
   apiErrorMessage: (error, fallback) => error?.response?.data?.message || fallback,
+}));
+
+jest.mock('../services/deliveryRunApi', () => ({
+  ...jest.requireActual('../services/deliveryRunApi'),
+  ensureDeliveryRunLink: jest.fn(),
+  regenerateDeliveryRunLink: jest.fn(),
 }));
 
 jest.mock('qrcode', () => ({
@@ -25,6 +32,9 @@ function installIframePrint() {
 }
 
 beforeAll(() => { installIframePrint(); });
+beforeEach(() => {
+  ensureDeliveryRunLink.mockImplementation(() => Promise.resolve({ data: { enabled: false } }));
+});
 afterEach(() => {
   clearSession();
   delete process.env.REACT_APP_THERMAL_PRINT_SCOPE;
@@ -181,4 +191,29 @@ test('na conta, falha ao imprimir aparece como erro', () => {
   render(<ThermalPrintPanel account={{ orders: [{ id: 9, products: [{ name: 'Café', quantity: 1, value: 4 }] }] }} />);
   fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
   expect(screen.getByRole('alert')).toHaveTextContent(/Não foi possível imprimir neste navegador/);
+});
+
+test('com o QR do entregador ligado, a via motoboy imprime INICIAR ENTREGA e permite gerar um QR novo', async () => {
+  saveSession('test', { storeId: 3 });
+  process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
+  const token = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12';
+  const other = 'ZYXWVUTSRQPONMLKJIHGFEDCBAzyxwvutsrqponml_-';
+  ensureDeliveryRunLink.mockResolvedValue({ data: { enabled: true, publicUrl: `https://www.weper.com.br/entrega/${token}` } });
+  regenerateDeliveryRunLink.mockResolvedValue({ data: { enabled: true, publicUrl: `https://www.weper.com.br/entrega/${other}` } });
+  const QRCode = (await import('qrcode')).default;
+  QRCode.toString.mockImplementation(() => Promise.resolve('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h29v29H0z"/><path stroke="#000000" d="M2 2.5h7m3 0h1M2 3.5h1"/></svg>'));
+  render(<ThermalPrintPanel account={deliveryAccount()} />);
+  expect(screen.queryByRole('button', { name: 'Gerar novo QR do entregador' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Imprimir motoboy' }));
+  await waitFor(() => expect(document.querySelector('iframe')?.dataset.printed).toBe('1'));
+  const html = document.querySelector('iframe').contentDocument.documentElement.innerHTML;
+  expect(html).toContain('INICIAR ENTREGA');
+  expect(html).not.toContain(token);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Gerar novo QR do entregador' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('O QR impresso antes deixa de funcionar.');
+  expect(regenerateDeliveryRunLink).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar e imprimir' }));
+  await waitFor(() => expect(regenerateDeliveryRunLink).toHaveBeenCalledWith(158));
+  expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
 });

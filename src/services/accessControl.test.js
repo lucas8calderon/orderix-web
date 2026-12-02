@@ -86,6 +86,7 @@ describe('isPublicPath', () => {
     expect(isPublicPath('/rotas')).toBe(true);
     expect(isPublicPath('/rotas/abc')).toBe(true);
     expect(isPublicPath('/rotas/')).toBe(true);
+    expect(isPublicPath('/entrega/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12')).toBe(true);
     expect(isPublicPath('/app/atendimento')).toBe(false);
   });
 

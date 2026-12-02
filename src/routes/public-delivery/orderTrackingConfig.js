@@ -148,7 +148,7 @@ export function getCurrentStatusCard(order) {
       status,
       eyebrow: 'STATUS ATUAL',
       title: 'Seu pedido está a caminho!',
-      description: 'Seu pedido já saiu do estabelecimento e está indo até você.',
+      description: 'O entregador saiu do estabelecimento e está indo até você. Prepare-se para receber seu pedido.',
       tone: 'transit',
       icon: 'delivery',
       emphasize: true,
@@ -160,10 +160,10 @@ export function getCurrentStatusCard(order) {
     return {
       status,
       eyebrow: 'STATUS ATUAL',
-      title: pickup ? 'Pedido retirado' : 'Pedido entregue',
+      title: pickup ? 'Pedido retirado' : 'Pedido entregue!',
       description: pickup
         ? 'A retirada foi confirmada. Obrigado pela preferência!'
-        : 'Pedido entregue. Esperamos que aproveite!',
+        : 'Obrigado pela preferência. Esperamos receber você novamente em breve!',
       tone: 'done',
       icon: 'check',
       emphasize: true,
