@@ -22,6 +22,11 @@ export const usePostProducts = () => {
       variations: Array.isArray(product?.variations) ? product.variations : [],
     };
 
+    // Lista vazia remove todas as escolhas no backend; sem o campo, ele mantém as atuais.
+    if (Array.isArray(product?.mandatoryGroups)) {
+      payload.mandatoryGroups = product.mandatoryGroups;
+    }
+
     if (payload.trackInventory && product?.stockQuantity != null && product.stockQuantity !== '') {
       const stockQuantity = Number(product.stockQuantity);
       if (Number.isInteger(stockQuantity) && stockQuantity >= 0) {

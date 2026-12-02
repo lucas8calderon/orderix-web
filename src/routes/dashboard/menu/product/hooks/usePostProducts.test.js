@@ -72,3 +72,45 @@ describe('usePostProducts inventory payload', () => {
     expect(payload.stockQuantity).toBeUndefined();
   });
 });
+
+describe('usePostProducts choice groups payload', () => {
+  beforeEach(() => {
+    updateProduct.mockReset();
+    updateProduct.mockResolvedValue({ data: { id: 8 } });
+  });
+
+  const save = async (product) => {
+    const { result } = renderHook(() => usePostProducts());
+    await act(async () => {
+      await result.current.saveProduct(product);
+    });
+    return updateProduct.mock.calls[0][1];
+  };
+
+  it('envia as escolhas editadas no formulário', async () => {
+    const groups = [{
+      id: 5,
+      name: 'Escolha uma porção',
+      minSelections: 1,
+      maxSelections: 1,
+      priceMode: 'ADD',
+      items: [{ id: 51, name: 'Batata', description: '', price: 0 }],
+    }];
+
+    const payload = await save({ ...baseProduct, id: 8, mandatoryGroups: groups });
+
+    expect(payload.mandatoryGroups).toEqual(groups);
+  });
+
+  it('envia lista vazia quando todas as escolhas foram removidas', async () => {
+    const payload = await save({ ...baseProduct, id: 8, mandatoryGroups: [] });
+
+    expect(payload.mandatoryGroups).toEqual([]);
+  });
+
+  it('omite as escolhas quando quem salva não as carrega, para não apagá-las', async () => {
+    const payload = await save({ ...baseProduct, id: 8 });
+
+    expect(payload).not.toHaveProperty('mandatoryGroups');
+  });
+});
