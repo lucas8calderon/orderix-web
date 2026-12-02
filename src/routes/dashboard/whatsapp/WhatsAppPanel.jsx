@@ -31,6 +31,7 @@ import {
   updateWhatsAppNotification,
   updateWhatsAppPolicy,
 } from '../../../services/whatsappService';
+import WhatsAppModuleOffer from './WhatsAppModuleOffer';
 import './WhatsAppPanel.css';
 
 const TABS = [
@@ -97,6 +98,35 @@ export default function WhatsAppPanel() {
   const [tab, setTab] = useState('overview');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  // null = consultando; false = módulo não liberado (mostra a apresentação no lugar das abas).
+  const [available, setAvailable] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getWhatsAppConnection()
+      .then((response) => { if (active) setAvailable(response.data?.integrationEnabled !== false); })
+      .catch(() => { if (active) setAvailable(true); });
+    return () => { active = false; };
+  }, []);
+
+  if (available === false) {
+    return (
+      <section className="wa-panel">
+        <header className="wa-heading">
+          <div>
+            <p className="wa-kicker">Comunicação</p>
+            <h1>WhatsApp</h1>
+          </div>
+          <WhatsAppIcon className="wa-mark" />
+        </header>
+        <WhatsAppModuleOffer />
+      </section>
+    );
+  }
+
+  if (available === null) {
+    return <section className="wa-panel"><Skeleton variant="rounded" height={260} /></section>;
+  }
 
   return (
     <section className="wa-panel">

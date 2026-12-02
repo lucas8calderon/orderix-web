@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import WhatsAppPanel, { renderSample, unknownVariables } from './WhatsAppPanel';
+import { activationLink } from './WhatsAppModuleOffer';
 import * as service from '../../../services/whatsappService';
 
 jest.mock('../../../services/whatsappService', () => ({
@@ -41,6 +42,7 @@ const automations = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  service.getWhatsAppConnection.mockResolvedValue({ data: { status: 'NOT_CONNECTED', integrationEnabled: true } });
   service.getWhatsAppOverview.mockResolvedValue({ data: overview });
   service.getWhatsAppAutomations.mockResolvedValue({ data: automations });
   service.updateWhatsAppPolicy.mockResolvedValue({});
@@ -86,7 +88,7 @@ test('período personalizado consulta o intervalo escolhido', async () => {
 
 test('gatilhos permitem antecedência personalizada, dias de inatividade e limites', async () => {
   render(<WhatsAppPanel />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Gatilhos de vendas' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Gatilhos de vendas' }));
   const lead = await screen.findByLabelText('Minutos antes');
   expect(lead).toHaveValue(45);
   const days = screen.getByLabelText('Dias sem comprar');
@@ -103,7 +105,7 @@ test('gatilhos permitem antecedência personalizada, dias de inatividade e limit
 
 test('modelo promocional sem SAIR ou com variável inexistente não pode ser salvo', async () => {
   render(<WhatsAppPanel />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Modelos' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Modelos' }));
   const editor = await screen.findByLabelText('Texto da mensagem');
   fireEvent.change(editor, { target: { value: 'Olá {cliente} {desconto} Responda SAIR' } });
   expect(screen.getByText(/Variável que não existe/)).toBeInTheDocument();
@@ -117,7 +119,7 @@ test('modelo promocional sem SAIR ou com variável inexistente não pode ser sal
 
 test('variável entra na posição do cursor', async () => {
   render(<WhatsAppPanel />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Modelos' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Modelos' }));
   const editor = await screen.findByLabelText('Texto da mensagem');
   fireEvent.change(editor, { target: { value: 'Oi ! SAIR' } });
   editor.setSelectionRange(3, 3);
@@ -127,7 +129,7 @@ test('variável entra na posição do cursor', async () => {
 
 test('histórico mostra cliente, gatilho e motivo em português', async () => {
   render(<WhatsAppPanel />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Histórico' }));
   expect(await screen.findByText('Ana')).toBeInTheDocument();
   expect(screen.getByText(/Sem comprar há 14 dias/)).toBeInTheDocument();
   expect(screen.getByText('Não enviada')).toBeInTheDocument();
@@ -136,8 +138,21 @@ test('histórico mostra cliente, gatilho e motivo em português', async () => {
 
 test('contatos mostram total gasto, ticket médio e dias sem comprar', async () => {
   render(<WhatsAppPanel />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Contatos' }));
+  fireEvent.click(await screen.findByRole('tab', { name: 'Contatos' }));
   expect(await screen.findByText('Bruno')).toBeInTheDocument();
   expect(screen.getByText(/90,00/)).toBeInTheDocument();
   expect(screen.getByText(/8 dias/)).toBeInTheDocument();
+});
+
+test('sem o módulo liberado, mostra a apresentação com preço e contato da Weper', async () => {
+  service.getWhatsAppConnection.mockResolvedValue({ data: { status: 'NOT_CONNECTED', integrationEnabled: false } });
+  render(<WhatsAppPanel />);
+  expect(await screen.findByText('Venda mais pelo WhatsApp da sua loja')).toBeInTheDocument();
+  expect(screen.getByText(/R\$ 19,90/)).toBeInTheDocument();
+  expect(screen.getByText(/A Weper não cobra pela integração/)).toBeInTheDocument();
+  expect(screen.queryByRole('tab', { name: 'Conexão' })).not.toBeInTheDocument();
+  const cta = screen.getByRole('link', { name: /Quero habilitar pelo WhatsApp/ });
+  expect(cta).toHaveAttribute('href', activationLink());
+  expect(cta.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\d+\?text=/);
+  expect(service.getWhatsAppOverview).not.toHaveBeenCalled();
 });
