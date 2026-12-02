@@ -33,22 +33,43 @@ export function unlockOrderAlertSound() {
   }
 }
 
-/** Beep curto. Sem gesto prévio, ou se o navegador recusar, devolve false e segue a tela. */
+// Cozinha e salão são barulhentos: tons agudos, onda quadrada e ~2,5 s de duração.
+const ALERT_VOLUME = 0.35;
+const ALERT_REPEATS = 3;
+const ALERT_TONES = [
+  { frequency: 988, duration: 0.28 },
+  { frequency: 1319, duration: 0.38 },
+];
+const TONE_GAP = 0.06;
+const REPEAT_GAP = 0.2;
+
+function scheduleTone(startAt, frequency, duration) {
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = 'square';
+  oscillator.frequency.setValueAtTime(frequency, startAt);
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.exponentialRampToValueAtTime(ALERT_VOLUME, startAt + 0.02);
+  gain.gain.setValueAtTime(ALERT_VOLUME, startAt + duration - 0.06);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(startAt);
+  oscillator.stop(startAt + duration + 0.02);
+}
+
+/** Alarme de pedido novo. Sem gesto prévio, ou se o navegador recusar, devolve false e segue a tela. */
 export function playNewOrderBeep() {
   if (blocked || !unlocked || !context) return false;
   try {
-    const now = context.currentTime || 0;
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(880, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + 0.18);
+    let at = context.currentTime || 0;
+    for (let i = 0; i < ALERT_REPEATS; i += 1) {
+      ALERT_TONES.forEach(({ frequency, duration }) => {
+        scheduleTone(at, frequency, duration);
+        at += duration + TONE_GAP;
+      });
+      at += REPEAT_GAP;
+    }
     return true;
   } catch {
     blocked = true;
