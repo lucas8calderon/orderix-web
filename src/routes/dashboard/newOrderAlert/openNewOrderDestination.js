@@ -41,19 +41,19 @@ export function openNewOrderDestination({ pathname, user, newestOrderId, navigat
     queueKitchenFocus(newestOrderId);
     return 'kitchen-focus';
   }
-  if (canAccessRoute(user, PATHS.APP_ATENDIMENTO)) {
-    if (typeof navigate === 'function') {
-      navigate(PATHS.APP_ATENDIMENTO);
-    }
-    requestOpenOrders();
-    return 'open-orders';
-  }
   if (canAccessRoute(user, PATHS.APP_COZINHA)) {
     queueKitchenFocus(newestOrderId);
     if (typeof navigate === 'function') {
       navigate(PATHS.APP_COZINHA);
     }
     return 'kitchen';
+  }
+  if (canAccessRoute(user, PATHS.APP_ATENDIMENTO)) {
+    if (typeof navigate === 'function') {
+      navigate(PATHS.APP_ATENDIMENTO);
+    }
+    requestOpenOrders();
+    return 'open-orders';
   }
   return 'stay';
 }

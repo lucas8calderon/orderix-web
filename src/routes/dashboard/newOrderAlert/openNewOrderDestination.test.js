@@ -21,11 +21,24 @@ describe('destino do botão de pedido novo', () => {
     expect(peekKitchenFocusId()).toBe('15');
   });
 
-  it('fora da cozinha abre o atendimento na lista de pedidos abertos', () => {
+  it('fora da cozinha leva quem tem acesso ao KDS para a cozinha', () => {
     const navigate = jest.fn();
     const result = openNewOrderDestination({
       pathname: PATHS.APP_DASHBOARD,
       user: storeUser(ROLES.STORE_ADMIN),
+      newestOrderId: 3,
+      navigate,
+    });
+    expect(result).toBe('kitchen');
+    expect(navigate).toHaveBeenCalledWith(PATHS.APP_COZINHA);
+    expect(peekKitchenFocusId()).toBe('3');
+  });
+
+  it('sem acesso à cozinha abre o atendimento na lista de pedidos abertos', () => {
+    const navigate = jest.fn();
+    const result = openNewOrderDestination({
+      pathname: PATHS.APP_DASHBOARD,
+      user: storeUser(ROLES.CASHIER),
       newestOrderId: 3,
       navigate,
     });
