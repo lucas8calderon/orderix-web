@@ -4,7 +4,9 @@ import {
   Alert, Box, Button, Checkbox, Chip, Paper, Snackbar, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import { buildCaption, campaignLinks } from '../../../commons/marketing/firstPurchaseCopy';
-import { ART_FORMATS, ART_TEMPLATES, drawPromoArt, formatByKey, loadImage } from '../../../commons/marketing/promoArt';
+import {
+  ART_FORMATS, ART_TEMPLATES, DEFAULT_ART_BACKGROUND, drawPromoArt, formatByKey, loadImage,
+} from '../../../commons/marketing/promoArt';
 import { buildDeliveryUrl } from '../../../services/deliveryService';
 import { getLoyaltyProducts } from '../../../services/loyaltyService';
 
@@ -17,6 +19,18 @@ async function copy(text) {
   }
 }
 
+const HEX = /^#[0-9a-f]{6}$/i;
+const backgroundKey = (slug) => `weper.firstPurchase.artBackground.${slug || 'loja'}`;
+
+function readBackground(slug) {
+  try {
+    const saved = window.localStorage.getItem(backgroundKey(slug));
+    return HEX.test(saved || '') ? saved.toUpperCase() : DEFAULT_ART_BACKGROUND;
+  } catch (error) {
+    return DEFAULT_ART_BACKGROUND;
+  }
+}
+
 /** Divulgação: artes PNG (Canvas), legenda editável, links com utm e QR Code do delivery. */
 export default function FirstPurchaseSharingTab({ campaign }) {
   const canvasRef = useRef(null);
@@ -26,6 +40,7 @@ export default function FirstPurchaseSharingTab({ campaign }) {
   const [chosen, setChosen] = useState([]);
   const [missingImages, setMissingImages] = useState(false);
   const [toast, setToast] = useState('');
+  const [background, setBackground] = useState(() => readBackground(campaign.store?.slug));
   const baseUrl = buildDeliveryUrl(campaign.store?.slug);
   const links = useMemo(() => campaignLinks(baseUrl), [baseUrl]);
   const live = useMemo(() => ({ ...campaign }), [campaign]);
@@ -41,6 +56,10 @@ export default function FirstPurchaseSharingTab({ campaign }) {
   }, [campaign.rewardProductId]);
 
   useEffect(() => {
+    try { window.localStorage.setItem(backgroundKey(campaign.store?.slug), background); } catch (error) { /* sem armazenamento: só não lembra */ }
+  }, [background, campaign.store?.slug]);
+
+  useEffect(() => {
     let cancelled = false;
     const images = products.filter((p) => chosen.includes(p.productId)).map((p) => p.image);
     const qrUrl = links.find((l) => l.key === 'qrcode')?.url;
@@ -53,12 +72,12 @@ export default function FirstPurchaseSharingTab({ campaign }) {
       if (cancelled || !canvasRef.current) return;
       setMissingImages(loaded.some((img) => !img));
       drawPromoArt(canvasRef.current, {
-        template, format, campaign: live, storeName: campaign.store?.name, color: campaign.store?.primaryColor,
+        template, format, campaign: live, storeName: campaign.store?.name, color: campaign.store?.primaryColor, background,
         images: loaded, logo, qr, url: baseUrl,
       });
     });
     return () => { cancelled = true; };
-  }, [template, format, chosen, products, live, campaign.store, links, baseUrl]);
+  }, [template, format, background, chosen, products, live, campaign.store, links, baseUrl]);
 
   const download = () => {
     const canvas = canvasRef.current;
@@ -77,6 +96,12 @@ export default function FirstPurchaseSharingTab({ campaign }) {
     return <Alert severity="info">Salve a campanha em Configurações para gerar os materiais de divulgação com os valores reais.</Alert>;
   }
   const size = formatByKey(format);
+  const storeColor = HEX.test(campaign.store?.primaryColor || '') ? campaign.store.primaryColor.toUpperCase() : null;
+  const presets = [
+    { label: 'Branco', value: DEFAULT_ART_BACKGROUND },
+    ...(storeColor && storeColor !== DEFAULT_ART_BACKGROUND ? [{ label: 'Cor da loja', value: storeColor }] : []),
+    { label: 'Azul escuro', value: '#0F172A' },
+  ];
 
   return (
     <Stack spacing={3}>
@@ -91,6 +116,24 @@ export default function FirstPurchaseSharingTab({ campaign }) {
             <ToggleButtonGroup exclusive size="small" value={format} onChange={(_, v) => v && setFormat(v)} aria-label="Formato da arte" sx={{ flexWrap: 'wrap' }}>
               {ART_FORMATS.map((f) => <ToggleButton key={f.key} value={f.key} sx={{ textTransform: 'none' }}>{f.label} · {f.width}×{f.height}</ToggleButton>)}
             </ToggleButtonGroup>
+            <Typography fontWeight={700} sx={{ mt: 2, mb: 1 }}>Fundo da arte</Typography>
+            <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
+              {presets.map((preset) => (
+                <Chip
+                  key={preset.label} label={preset.label} variant={background === preset.value ? 'filled' : 'outlined'}
+                  color={background === preset.value ? 'primary' : 'default'} onClick={() => setBackground(preset.value)}
+                  avatar={<Box component="span" sx={{ bgcolor: preset.value, border: '1px solid', borderColor: 'divider', borderRadius: '50%' }} />}
+                />
+              ))}
+              <Box component="label" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.25, py: .5, border: '1px solid', borderColor: presets.some((p) => p.value === background) ? 'divider' : 'primary.main', borderRadius: 4, cursor: 'pointer' }}>
+                <input
+                  type="color" aria-label="Escolher a cor de fundo da arte" value={background}
+                  onChange={(e) => setBackground(e.target.value.toUpperCase())}
+                  style={{ width: 24, height: 24, border: 0, padding: 0, background: 'none', cursor: 'pointer' }}
+                />
+                <Typography fontSize={13}>Outra cor · {background}</Typography>
+              </Box>
+            </Stack>
             <Typography fontWeight={700} sx={{ mt: 2, mb: 1 }}>Fotos do cardápio na arte</Typography>
             {products.length === 0 ? <Typography color="text.secondary" fontSize={13}>Nenhum produto com foto. A arte usa só as cores e a logo da loja.</Typography> : null}
             <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>

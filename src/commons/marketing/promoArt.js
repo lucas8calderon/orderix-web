@@ -28,6 +28,14 @@ function hexToRgb(hex) {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
+/** Fundo padrão das artes. A loja pode trocar por qualquer cor no painel. */
+export const DEFAULT_ART_BACKGROUND = '#FFFFFF';
+
+export function isLightColor(hex) {
+  const { r, g, b } = hexToRgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+}
+
 export function contrastText(hex) {
   const { r, g, b } = hexToRgb(hex);
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#111827' : '#ffffff';
@@ -94,22 +102,32 @@ function drawCover(ctx, img, x, y, w, h, radius) {
  * Desenha a arte. Retorna a lista de textos desenhados (usada nos testes para conferir dados).
  * images: HTMLImageElement[] já carregadas (podem faltar); logo e qr idem.
  */
-export function drawPromoArt(canvas, { template, format, campaign, storeName, color, images = [], logo, qr, url }) {
+export function drawPromoArt(canvas, {
+  template, format, campaign, storeName, color, background = DEFAULT_ART_BACKGROUND, images = [], logo, qr, url,
+}) {
   const { width, height } = formatByKey(format);
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   const brand = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#2563EB';
-  const onBrand = contrastText(brand);
+  const bg = /^#[0-9a-f]{6}$/i.test(background || '') ? background : DEFAULT_ART_BACKGROUND;
+  const lightBg = isLightColor(bg);
+  // Texto comum: contraste com o fundo. Títulos usam a cor da loja quando ela aparece bem no fundo.
+  const onBrand = contrastText(bg);
+  const titleColor = lightBg && !isLightColor(brand) ? brand : onBrand;
+  // Botão: cor da loja sobre fundo claro; sobre fundo escuro, botão claro com texto na cor do fundo.
+  const ctaFill = lightBg ? brand : onBrand;
+  const ctaText = lightBg ? contrastText(brand) : bg;
   const pad = 80;
   const drawn = [];
   const text = (value) => { drawn.push(value); return value; };
 
-  // Fundo: cor da loja com leve degradê.
-  const { r, g, b } = hexToRgb(brand);
+  // Fundo: cor escolhida com leve degradê (bem suave nas cores claras, para o branco seguir branco).
+  const { r, g, b } = hexToRgb(bg);
+  const shade = lightBg ? 0.96 : 0.72;
   const grad = ctx.createLinearGradient(0, 0, 0, height);
   grad.addColorStop(0, `rgb(${r},${g},${b})`);
-  grad.addColorStop(1, `rgb(${Math.round(r * 0.72)},${Math.round(g * 0.72)},${Math.round(b * 0.72)})`);
+  grad.addColorStop(1, `rgb(${Math.round(r * shade)},${Math.round(g * shade)},${Math.round(b * shade)})`);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
@@ -129,7 +147,7 @@ export function drawPromoArt(canvas, { template, format, campaign, storeName, co
 
   if (template === 'launch') {
     const t1 = fitText(ctx, text('Nosso delivery está de cara nova!'), { maxWidth: width - pad * 2, maxLines: 3, size: 92, minSize: 56 });
-    y = drawLines(ctx, t1, pad, y, { color: onBrand }) + 30;
+    y = drawLines(ctx, t1, pad, y, { color: titleColor }) + 30;
     const sub = campaign?.rewardType === 'FREE_PRODUCT'
       ? `Ganhe ${campaign.rewardProductName || 'um brinde'} no seu primeiro pedido.`
       : `Ganhe ${headline} no seu primeiro pedido.`;
@@ -137,13 +155,13 @@ export function drawPromoArt(canvas, { template, format, campaign, storeName, co
     y = drawLines(ctx, t2, pad, y, { color: onBrand, weight: 600 }) + 40;
   } else if (template === 'promo') {
     const big = fitText(ctx, text(headline), { maxWidth: width - pad * 2, maxLines: 2, size: format === 'square' ? 190 : 230, minSize: 90, weight: 900 });
-    y = drawLines(ctx, big, pad, y, { color: onBrand, weight: 900, lineHeight: 1.0 }) + 20;
+    y = drawLines(ctx, big, pad, y, { color: titleColor, weight: 900, lineHeight: 1.0 }) + 20;
     const sub = fitText(ctx, text('Na sua primeira compra.'), { maxWidth: width - pad * 2, maxLines: 2, size: 66, minSize: 40, weight: 700 });
     y = drawLines(ctx, sub, pad, y, { color: onBrand, weight: 700 }) + 40;
   } else {
     const t = fitText(ctx, text(campaign?.rewardType === 'FREE_PRODUCT' ? `${campaign.rewardProductName || 'Brinde'} grátis` : `${headline} na primeira compra`),
       { maxWidth: width - pad * 2, maxLines: 2, size: 84, minSize: 50, weight: 900 });
-    y = drawLines(ctx, t, pad, y, { color: onBrand, weight: 900 }) + 30;
+    y = drawLines(ctx, t, pad, y, { color: titleColor, weight: 900 }) + 30;
   }
 
   // Imagens reais do catálogo (nunca fictícias). Área central restante.
@@ -174,15 +192,20 @@ export function drawPromoArt(canvas, { template, format, campaign, storeName, co
   // Chamada para ação + QR / link.
   const ctaY = height - footerH - (qrSize ? qrSize - 40 : 0) - 10;
   const ctaW = width - pad * 2 - (qrSize ? qrSize + 40 : 0);
-  ctx.fillStyle = onBrand;
+  ctx.fillStyle = ctaFill;
   roundRect(ctx, pad, ctaY, ctaW, 110, 55);
   ctx.fill();
   const cta = fitText(ctx, text('Peça pelo nosso delivery'), { maxWidth: ctaW - 60, maxLines: 1, size: 44, minSize: 28 });
-  drawLines(ctx, cta, pad + ctaW / 2, ctaY + (110 - cta.size) / 2, { color: brand, align: 'center' });
+  drawLines(ctx, cta, pad + ctaW / 2, ctaY + (110 - cta.size) / 2, { color: ctaText, align: 'center' });
   if (qrSize && qr) {
     ctx.fillStyle = '#ffffff';
     roundRect(ctx, width - pad - qrSize, ctaY - (qrSize - 110), qrSize, qrSize, 24);
     ctx.fill();
+    if (lightBg) {
+      ctx.strokeStyle = 'rgba(17,24,39,.14)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
     ctx.drawImage(qr, width - pad - qrSize + 15, ctaY - (qrSize - 110) + 15, qrSize - 30, qrSize - 30);
   }
   if (!qrSize && url) {

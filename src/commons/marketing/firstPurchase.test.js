@@ -1,20 +1,24 @@
 import { benefitHeadline, benefitRules, buildCaption, campaignLinks, simulateCampaign } from './firstPurchaseCopy';
 import { ART_FORMATS, drawPromoArt, fitText } from './promoArt';
 
+
 const pct = {
   rewardType: 'PERCENTAGE_DISCOUNT', discountPercentage: 10, maximumDiscountAmount: 15, minimumOrderAmount: 30, automaticApplication: true,
 };
 
 function fakeCanvas() {
   const texts = [];
+  const stops = [];
+  const fills = [];
   const ctx = {
     font: '16px x',
-    createLinearGradient: () => ({ addColorStop() {} }),
-    fillRect() {}, beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, fill() {}, save() {}, restore() {}, clip() {}, drawImage() {},
+    createLinearGradient: () => ({ addColorStop(_, value) { stops.push(value); } }),
+    fillRect() {}, beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, save() {}, restore() {}, clip() {}, drawImage() {}, stroke() {},
+    fill() { fills.push(this.fillStyle); },
     measureText(text) { const size = Number(/(\d+)px/.exec(this.font)?.[1] || 16); return { width: String(text).length * size * 0.55 }; },
-    fillText(text) { texts.push(text); },
+    fillText(text) { texts.push({ text, color: this.fillStyle }); },
   };
-  return { canvas: { width: 0, height: 0, getContext: () => ctx }, texts };
+  return { canvas: { width: 0, height: 0, getContext: () => ctx }, texts, stops, fills };
 }
 
 describe('Primeira compra — textos', () => {
@@ -86,6 +90,23 @@ describe('Primeira compra — artes', () => {
       expect(drawn).toContain('Desenvolvido por Weper');
       expect(texts.length).toBeGreaterThan(4);
     });
+  });
+
+  it('fundo é branco por padrão, com botão na cor da loja e textos legíveis', () => {
+    const { canvas, stops, fills, texts } = fakeCanvas();
+    drawPromoArt(canvas, { template: 'promo', format: 'feed', campaign: pct, storeName: 'Weper Burger', color: '#2563EB' });
+    expect(stops[0]).toBe('rgb(255,255,255)');
+    expect(fills).toContain('#2563EB');
+    expect(texts.find((t) => t.text === 'Peça pelo nosso delivery').color).toBe('#ffffff');
+    expect(texts.find((t) => t.text === 'Weper Burger').color).toBe('#111827');
+  });
+
+  it('a loja pode escolher outra cor de fundo', () => {
+    const { canvas, stops, texts } = fakeCanvas();
+    drawPromoArt(canvas, { template: 'launch', format: 'square', campaign: pct, storeName: 'Weper Burger', color: '#2563EB', background: '#0F172A' });
+    expect(stops[0]).toBe('rgb(15,23,42)');
+    expect(texts.find((t) => t.text === 'Weper Burger').color).toBe('#ffffff');
+    expect(texts.find((t) => t.text === 'Peça pelo nosso delivery').color).toBe('#0F172A');
   });
 
   it('texto longo reduz a fonte até caber, sem passar da largura', () => {
