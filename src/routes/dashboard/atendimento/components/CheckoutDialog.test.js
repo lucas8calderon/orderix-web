@@ -327,6 +327,68 @@ describe('CheckoutDialog confirmação de fechamento', () => {
     expect(screen.getByText(/pedido de entrega 0040 será fechado/)).toBeInTheDocument();
   });
 
+  it('mostra o desconto de primeira compra no total a receber, sem abater a taxa de entrega', async () => {
+    listDeliveryOrders.mockResolvedValue({
+      data: [{
+        id: 10,
+        status: 'ACTIVE',
+        customerName: 'Jeniffer',
+        displayCode: '10',
+        deliveryFulfillment: 'DELIVERY',
+        deliveryFee: 3,
+        totalAmount: 46.17,
+        promoLabel: 'Primeira compra',
+        promoDiscountAmount: 4.8,
+        paymentMethod: 'DEBIT',
+        onlinePayment: false,
+        products: [
+          { id: 1, name: 'DOG 02 QUEIJO', value: 15.99, quantity: 2 },
+          { id: 2, name: 'DOG 02 QUEIJO', value: 15.99, quantity: 1 },
+        ],
+      }],
+    });
+    getStorePaymentConfig.mockResolvedValue({
+      data: {
+        acceptedMethods: ['DEBIT'],
+        serviceFeePercent: 0.1,
+        counterPaymentMode: 'MANUAL_CONFIRMATION',
+      },
+    });
+
+    render(
+      <CheckoutDialog
+        open
+        target={{ kind: 'delivery', id: 10, number: '10', customerName: 'Jeniffer', fulfillment: 'DELIVERY' }}
+        onClose={jest.fn()}
+        onPaid={jest.fn()}
+      />,
+    );
+
+    expect(await screen.findByText('Desconto primeira compra')).toBeInTheDocument();
+    expect(screen.getByText('Subtotal')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*47,97/)).toBeInTheDocument();
+    expect(screen.getByText(/−\s*R\$\s*4,80/)).toBeInTheDocument();
+    expect(screen.getByText('Taxa de entrega')).toBeInTheDocument();
+    expect(screen.getByText(/R\$\s*3,00/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Desconto')).toHaveValue(0);
+    expect(screen.getByRole('checkbox', { name: 'Taxa de serviço (10%)' })).not.toBeChecked();
+    expect(screen.getByRole('button', { name: /Confirmar pagamento · R\$\s*46,17/ })).toBeInTheDocument();
+    expect(screen.queryByText(/R\$\s*50,97/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/R\$\s*48,57/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cartão de Débito' }));
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar pagamento · R\$\s*46,17/ }));
+    expect(await screen.findByText(/pagamento de R\$\s*46,17 foi realizado fora do Weper/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => {
+      expect(closeCounterOrder).toHaveBeenCalledWith(10, expect.objectContaining({
+        paymentMethod: 'DEBIT',
+        discount: 0,
+        applyServiceTax: false,
+      }), expect.any(String));
+    });
+  });
+
   it('imprime a comanda sem cobrar, fechar, abrir aba ou tratar o clique como sucesso', async () => {
     saveSession('test', { storeId: 8 });
     process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';

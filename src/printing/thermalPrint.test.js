@@ -584,6 +584,46 @@ test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores 
   expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
   expect(document.querySelector('iframe').contentDocument.documentElement.innerHTML).toContain('VIA COZINHA');
 });
+test('comanda do motoboy usa o total gravado e mostra o desconto de primeira compra', () => {
+  const order = {
+    id: 10,
+    displayCode: '10',
+    customerName: 'Jeniffer',
+    deliveryFulfillment: 'DELIVERY',
+    orderSource: 'DELIVERY',
+    createdAt: '2026-12-02T23:06:00',
+    deliveryStreet: 'Rua Rio Grande',
+    deliveryNumber: '156',
+    deliveryNeighborhood: 'Jardim Nova Itaqua',
+    deliveryFee: 3,
+    totalAmount: 46.17,
+    promoLabel: 'Primeira compra',
+    promoDiscountAmount: 4.8,
+    paymentMethod: 'DEBIT',
+    onlinePayment: false,
+    products: [
+      { name: 'DOG 02 QUEIJO', quantity: 2, value: 15.99 },
+      { name: 'DOG 02 QUEIJO', quantity: 1, value: 15.99 },
+    ],
+  };
+  const html = receiptHtml({ orders: [order] }, { storeName: 'Mega Dogão da VJ', copy: RECEIPT_COPY.COURIER });
+  expect(html).toContain('Desconto primeira compra');
+  expect(html).toContain('4,80');
+  expect(html).toContain('Taxa entrega');
+  expect(html).toContain('3,00');
+  expect(html).toContain('46,17');
+  expect(html).not.toContain('50,97');
+  expect(html).toContain('PRIMEIRA COMPRA');
+  expect(html).toContain('A receber na entrega');
+  expect(html).toContain('Cartão de débito');
+
+  const kitchen = receiptHtml({ orders: [order] }, { storeName: 'Mega Dogão da VJ', copy: RECEIPT_COPY.KITCHEN });
+  expect(kitchen).toContain('VIA COZINHA');
+  expect(kitchen).toContain('2x DOG 02 QUEIJO');
+  expect(kitchen).not.toContain('46,17');
+  expect(kitchen).not.toContain('50,97');
+  expect(kitchen).not.toContain('TOTAL');
+});
 test('via motoboy é a comanda completa e continua sendo o padrão', () => {
   const order = deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false });
   const options = { routeQrByOrderId: { 158: QR_SVG } };

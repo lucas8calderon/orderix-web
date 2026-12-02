@@ -7,6 +7,7 @@ import { formatCurrency } from '../../../../services/accessControl';
 import { formatOrderDisplayCode } from '../../../../services/salesChannel';
 import { listDeliveryOrders } from '../service/deliveryOrderService';
 import {
+  deliveryChargeParts,
   deliveryOrderTotal,
   deliveryPaymentLabel,
   fulfillmentLabel,
@@ -14,6 +15,7 @@ import {
   isPendingStoreCharge,
   isPickupOrder,
   kitchenStatusLabel,
+  promoDiscountLabel,
   summarizeOrderItems,
 } from '../utils/deliveryOrderView';
 
@@ -76,6 +78,7 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
           const pending = isPendingStoreCharge(order);
           const pickup = isPickupOrder(order);
           const lines = summarizeOrderItems(order);
+          const parts = deliveryChargeParts(order);
           const total = deliveryOrderTotal(order);
           const content = (
             <CardContent>
@@ -111,6 +114,11 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
               <Typography sx={{ mt: 1 }}>
                 {formatCurrency(total)}
               </Typography>
+              {parts.promo > 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  {promoDiscountLabel(order)} − {formatCurrency(parts.promo)}
+                </Typography>
+              ) : null}
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                 {kitchenStatusLabel(order)}
                 {' · '}
