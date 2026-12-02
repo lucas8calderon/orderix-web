@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -121,44 +121,83 @@ export default function WhatsAppPanel() {
   );
 }
 
+function isoDay(offset = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function money(value) {
+  return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
 function Overview() {
   const [data, setData] = useState(null);
   const [period, setPeriod] = useState('7');
+  const [range, setRange] = useState(() => ({ from: isoDay(-6), to: isoDay(0) }));
+  const params = useMemo(() => (period === 'custom' ? { from: range.from, to: range.to } : { days: period }), [period, range]);
   useEffect(() => {
     let active = true;
-    getWhatsAppOverview({ days: period }).then((response) => {
+    if (period === 'custom' && (!range.from || !range.to || range.from > range.to)) return undefined;
+    setData(null);
+    getWhatsAppOverview(params).then((response) => {
       if (active) setData(response.data);
     }).catch(() => {
       if (active) setData({ empty: true });
     });
     return () => { active = false; };
-  }, [period]);
-  if (!data) return <Skeleton variant="rounded" height={180} />;
-  const max = Math.max(1, ...(data.series || []).map((item) => item.sent + item.failed));
+  }, [params, period, range]);
+  const periodField = (
+    <TextField select size="small" label="Período" value={period} onChange={(event) => setPeriod(event.target.value)}>
+      <MenuItem value="1">Hoje</MenuItem>
+      <MenuItem value="7">Últimos 7 dias</MenuItem>
+      <MenuItem value="30">Últimos 30 dias</MenuItem>
+      <MenuItem value="custom">Período personalizado</MenuItem>
+    </TextField>
+  );
+  if (!data) return <div className="wa-stack"><div className="wa-toolbar">{periodField}</div><Skeleton variant="rounded" height={180} /></div>;
+  const series = data.series || [];
+  const hasSends = series.some((item) => item.sent + item.failed > 0);
+  const max = Math.max(1, ...series.map((item) => item.sent + item.failed));
   return (
     <div className="wa-stack">
       <div className="wa-toolbar">
-        <TextField select size="small" label="Período" value={period} onChange={(event) => setPeriod(event.target.value)}>
-          <MenuItem value="1">Hoje</MenuItem>
-          <MenuItem value="7">Últimos 7 dias</MenuItem>
-          <MenuItem value="30">Últimos 30 dias</MenuItem>
-        </TextField>
-        <Chip label={STATUS_LABEL[data.connection] || data.connection || 'Não conectado'} />
+        {periodField}
+        {period === 'custom' ? (
+          <>
+            <TextField size="small" type="date" label="De" InputLabelProps={{ shrink: true }} value={range.from}
+              onChange={(event) => setRange((current) => ({ ...current, from: event.target.value }))} />
+            <TextField size="small" type="date" label="Até" InputLabelProps={{ shrink: true }} value={range.to}
+              onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))} />
+          </>
+        ) : null}
+        <Chip className={data.connection === 'CONNECTED' ? 'wa-chip-ok' : ''} label={STATUS_LABEL[data.connection] || data.connection || 'Não conectado'} />
       </div>
+      {data.dryRun ? <p className="wa-note">Modo simulado: as mensagens são calculadas e registradas, mas nenhuma sai de verdade. Os números abaixo contam só envios reais.</p> : null}
       <dl className="wa-metrics">
         <div><dt>Contatos</dt><dd>{data.contacts || 0}</dd></div>
         <div><dt>Autorizados</dt><dd>{data.authorized || 0}</dd></div>
         <div><dt>Enviadas</dt><dd>{data.sent || 0}</dd></div>
         <div><dt>Entregues</dt><dd>{data.delivered || 0}</dd></div>
         <div><dt>Falhas</dt><dd>{data.failed || 0}</dd></div>
+        <div><dt>Próximos envios</dt><dd>{(data.upcoming || []).length}</dd></div>
+        <div><dt>Clientes recuperados</dt><dd>{data.recoveredCustomers || 0}</dd></div>
         <div><dt>Pedidos atribuídos</dt><dd>{data.recoveredOrders || 0}</dd></div>
+        <div>
+          <dt>
+            <Tooltip title={`Pedidos feitos pelo link de uma mensagem em até ${data.attributionDays || 7} dias. Cada compra conta para uma campanha só. Não é receita incremental comprovada: parte desses clientes compraria de qualquer jeito.`}>
+              <span>Receita atribuída</span>
+            </Tooltip>
+          </dt>
+          <dd>{money(data.attributedRevenue)}</dd>
+        </div>
       </dl>
-      <p className="wa-note">Receita atribuída na janela de {data.attributionDays || 7} dias: {Number(data.attributedRevenue || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}. Esse valor não é receita incremental comprovada.</p>
-      {(data.series || []).length === 0 ? <Empty text="Ainda não há envios neste período." /> : (
-        <div className="wa-chart" aria-label="Desempenho das automações">
-          {data.series.map((item) => (
-            <div key={item.day} className="wa-bar" title={`${item.day}: ${item.sent} enviadas`}>
-              <span style={{ height: `${Math.max(4, (item.sent / max) * 100)}%` }} />
+      {!hasSends ? <Empty text="Ainda não há envios neste período." /> : (
+        <div className="wa-chart" role="img" aria-label="Envios por dia: enviadas e falhas">
+          {series.map((item) => (
+            <div key={item.day} className="wa-bar" title={`${item.day}: ${item.sent} enviadas, ${item.failed} falhas`}>
+              <span style={{ height: `${(item.sent / max) * 100}%` }} />
+              {item.failed ? <span className="is-failed" style={{ height: `${(item.failed / max) * 100}%` }} /> : null}
             </div>
           ))}
         </div>
@@ -261,6 +300,28 @@ function Notifications({ onError }) {
   );
 }
 
+const LEAD_OPTIONS = [15, 30, 60, 120, 180];
+const WEEKDAYS = [['1', 'Seg'], ['2', 'Ter'], ['3', 'Qua'], ['4', 'Qui'], ['5', 'Sex'], ['6', 'Sáb'], ['7', 'Dom']];
+
+function NumberSetting({ label, value, min, max, suffix, tooltip, onSave }) {
+  const [draft, setDraft] = useState(String(value ?? ''));
+  useEffect(() => { setDraft(String(value ?? '')); }, [value]);
+  const commit = () => {
+    const number = Number(draft);
+    if (!Number.isInteger(number) || number < min || number > max) {
+      setDraft(String(value ?? ''));
+      return;
+    }
+    if (number !== value) onSave(number);
+  };
+  const field = (
+    <TextField size="small" type="number" label={label} value={draft} onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+      inputProps={{ min, max }} InputProps={suffix ? { endAdornment: <span className="wa-suffix">{suffix}</span> } : undefined} />
+  );
+  return tooltip ? <Tooltip title={tooltip}>{field}</Tooltip> : field;
+}
+
 function Triggers({ onNotice, onError }) {
   const [data, setData] = useState(null);
   const load = useCallback(() => getWhatsAppAutomations().then((response) => setData(response.data)).catch((err) => onError(message(err, 'Não foi possível carregar os gatilhos.'))), [onError]);
@@ -275,73 +336,107 @@ function Triggers({ onNotice, onError }) {
       onError(message(err, 'Não foi possível salvar.'));
     }
   };
+  const saveAutomation = async (code, patch, fallback) => {
+    try {
+      await updateWhatsAppAutomation(code, patch);
+      load();
+    } catch (err) {
+      onError(message(err, fallback));
+    }
+  };
+  const weekdays = String(data.allowedWeekdays || '1,2,3,4,5,6,7').split(',').filter(Boolean);
+  const toggleWeekday = (day) => {
+    const next = weekdays.includes(day) ? weekdays.filter((item) => item !== day) : [...weekdays, day];
+    if (next.length === 0) return;
+    savePolicy({ allowedWeekdays: next.sort().join(',') });
+  };
   return (
     <div className="wa-stack">
-      <p className="wa-note">Os gatilhos começam desligados e valem para pedidos concluídos depois de serem ligados. Não há disparo retroativo.</p>
+      <p className="wa-note">Os gatilhos começam desligados e valem para pedidos concluídos depois de serem ligados. Não há disparo retroativo. Só recebem clientes que autorizaram ofertas e já conversaram com este WhatsApp.</p>
       <div className="wa-actions">
         <Tooltip title="Interrompe os envios promocionais desta loja e cancela os que ainda não saíram.">
-          <Button onClick={() => savePolicy({ suspended: !data.suspended })}>{data.suspended ? 'Retomar automações' : 'Suspender automações'}</Button>
+          <Button color={data.suspended ? 'primary' : 'inherit'} onClick={() => savePolicy({ suspended: !data.suspended })}>{data.suspended ? 'Retomar automações' : 'Suspender automações'}</Button>
         </Tooltip>
-        <Button onClick={() => savePolicy({ trackingButtonEnabled: !data.trackingButtonEnabled })}>
-          {data.trackingButtonEnabled ? 'Ocultar botão no delivery' : 'Mostrar botão no delivery'}
-        </Button>
+        <Tooltip title="Botão “Acompanhar pedido pelo WhatsApp” na tela do pedido do delivery.">
+          <Button onClick={() => savePolicy({ trackingButtonEnabled: !data.trackingButtonEnabled })}>
+            {data.trackingButtonEnabled ? 'Ocultar botão no delivery' : 'Mostrar botão no delivery'}
+          </Button>
+        </Tooltip>
       </div>
+      {data.suspended ? <Alert severity="warning">Automações suspensas nesta loja. Nenhuma mensagem promocional sai até retomar.</Alert> : null}
       <ul className="wa-list">
-        {(data.items || []).map((item) => (
-          <li key={item.code}>
-            <div>
-              <strong>{TRIGGER_LABEL[item.code] || item.code}</strong>
-              {item.code === 'WEEKLY_REORDER' ? (
-                <TextField
-                  select
-                  size="small"
-                  label="Antecedência"
-                  value={[15, 30, 60, 120, 180].includes(item.leadMinutes) ? item.leadMinutes : 60}
-                  onChange={async (event) => {
-                    try {
-                      await updateWhatsAppAutomation(item.code, { leadMinutes: Number(event.target.value) });
-                      load();
-                    } catch (err) {
-                      onError(message(err, 'Não foi possível atualizar a antecedência.'));
-                    }
-                  }}
-                >
-                  <MenuItem value={15}>15 minutos</MenuItem>
-                  <MenuItem value={30}>30 minutos</MenuItem>
-                  <MenuItem value={60}>1 hora</MenuItem>
-                  <MenuItem value={120}>2 horas</MenuItem>
-                  <MenuItem value={180}>3 horas</MenuItem>
-                </TextField>
-              ) : (
-                <TextField
-                  size="small"
-                  type="time"
-                  label="Horário de envio"
-                  value={item.sendTime || '11:00'}
-                  onChange={async (event) => {
-                    try {
-                      await updateWhatsAppAutomation(item.code, { sendTime: event.target.value });
-                      load();
-                    } catch (err) {
-                      onError(message(err, 'Não foi possível atualizar o horário.'));
-                    }
-                  }}
-                />
-              )}
-            </div>
-            <Switch checked={item.enabled} onChange={async (event) => {
-              try {
-                await updateWhatsAppAutomation(item.code, { enabled: event.target.checked });
-                load();
-              } catch (err) {
-                onError(message(err, 'Não foi possível atualizar o gatilho.'));
-              }
-            }} />
-          </li>
-        ))}
+        {(data.items || []).map((item) => {
+          const custom = item.code === 'WEEKLY_REORDER' && !LEAD_OPTIONS.includes(item.leadMinutes);
+          return (
+            <li key={item.code} className="wa-trigger">
+              <div className="wa-trigger-main">
+                <strong>{TRIGGER_LABEL[item.code] || item.code}</strong>
+                <div className="wa-trigger-fields">
+                  {item.code === 'WEEKLY_REORDER' ? (
+                    <>
+                      <TextField select size="small" label="Antecedência" value={custom ? 'custom' : item.leadMinutes ?? 60}
+                        onChange={(event) => {
+                          if (event.target.value === 'custom') {
+                            setData((current) => ({ ...current, items: current.items.map((row) => (row.code === item.code ? { ...row, leadMinutes: 45 } : row)) }));
+                            return;
+                          }
+                          saveAutomation(item.code, { leadMinutes: Number(event.target.value) }, 'Não foi possível atualizar a antecedência.');
+                        }}>
+                        <MenuItem value={15}>15 minutos</MenuItem>
+                        <MenuItem value={30}>30 minutos</MenuItem>
+                        <MenuItem value={60}>1 hora</MenuItem>
+                        <MenuItem value={120}>2 horas</MenuItem>
+                        <MenuItem value={180}>3 horas</MenuItem>
+                        <MenuItem value="custom">Personalizado</MenuItem>
+                      </TextField>
+                      {custom ? (
+                        <NumberSetting label="Minutos antes" value={item.leadMinutes} min={0} max={1440}
+                          onSave={(value) => saveAutomation(item.code, { leadMinutes: value }, 'Antecedência inválida.')} />
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <NumberSetting label="Dias sem comprar" value={item.inactivityDays} min={3} max={90} suffix="dias"
+                        tooltip="Ao mudar os dias, revise o texto do modelo, que cita o tempo sem comprar."
+                        onSave={(value) => saveAutomation(item.code, { inactivityDays: value }, 'Dias de inatividade inválidos.')} />
+                      <TextField size="small" type="time" label="Horário de envio" InputLabelProps={{ shrink: true }} value={item.sendTime || '11:00'}
+                        onChange={(event) => saveAutomation(item.code, { sendTime: event.target.value }, 'Não foi possível atualizar o horário.')} />
+                    </>
+                  )}
+                </div>
+              </div>
+              <Switch checked={item.enabled} inputProps={{ 'aria-label': `Ativar ${TRIGGER_LABEL[item.code] || item.code}` }}
+                onChange={(event) => saveAutomation(item.code, { enabled: event.target.checked }, 'Não foi possível atualizar o gatilho.')} />
+            </li>
+          );
+        })}
       </ul>
+
+      <h2>Limites e horários</h2>
+      <div className="wa-policy">
+        <NumberSetting label="Intervalo mínimo" value={data.minIntervalHours} min={1} max={168} suffix="horas"
+          tooltip="Tempo mínimo entre duas mensagens promocionais para o mesmo cliente."
+          onSave={(value) => savePolicy({ minIntervalHours: value })} />
+        <NumberSetting label="Máximo por dia" value={data.dailyLimit} min={1} max={5}
+          onSave={(value) => savePolicy({ dailyLimit: value })} />
+        <NumberSetting label="Máximo por semana" value={data.weeklyLimit} min={1} max={10}
+          onSave={(value) => savePolicy({ weeklyLimit: value })} />
+        <label className="wa-inline">
+          <Switch checked={data.respectBusinessHours !== false} onChange={(event) => savePolicy({ respectBusinessHours: event.target.checked })} />
+          <Tooltip title="Com a loja fechada no horário calculado, a mensagem vai para a abertura do mesmo dia, sem passar do horário em que o cliente costuma pedir. Se não abrir a tempo, ela não sai.">
+            <span>Respeitar horário de funcionamento</span>
+          </Tooltip>
+        </label>
+      </div>
+      <div className="wa-toolbar" role="group" aria-label="Dias da semana permitidos">
+        {WEEKDAYS.map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={weekdays.includes(value)} className={weekdays.includes(value) ? 'is-active' : ''} onClick={() => toggleWeekday(value)}>{label}</button>
+        ))}
+      </div>
+      <p className="wa-note">Os limites são uma regra de experiência do cliente, não uma garantia contra restrições do WhatsApp. Quando dois gatilhos caem no mesmo dia, só o mais relevante sai (recompra semanal, depois 7, 14 e 30 dias).</p>
+
       <h2>Simulação</h2>
-      <p className="wa-note">Exemplo de um cliente que compra terça às 18h. Não usa dados reais da base.</p>
+      <p className="wa-note">Exemplo de um cliente que comprou terça às 18h. Não usa dados reais da base.</p>
       <ul className="wa-list">
         {(data.preview || []).map((item) => (
           <li key={item.code}><span>{TRIGGER_LABEL[item.code] || item.code}</span><span>{formatWhen(item.exampleAt)}</span></li>
@@ -351,50 +446,84 @@ function Triggers({ onNotice, onError }) {
   );
 }
 
+const PROMO_LABEL = { GRANTED: 'Autorizado', REVOKED: 'Cancelou', NONE: 'Sem autorização' };
+
 function Contacts() {
   const [filter, setFilter] = useState('all');
   const [page, setPage] = useState(0);
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
   const [data, setData] = useState(null);
   useEffect(() => {
+    const timer = setTimeout(() => { setPage(0); setQuery(search.trim()); }, 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+  useEffect(() => {
+    let active = true;
     setData(null);
-    getWhatsAppContacts({ filter, page }).then((response) => setData(response.data)).catch(() => setData({ items: [], total: 0 }));
-  }, [filter, page]);
+    getWhatsAppContacts({ filter, page, q: query || undefined })
+      .then((response) => { if (active) setData(response.data); })
+      .catch(() => { if (active) setData({ items: [], total: 0 }); });
+    return () => { active = false; };
+  }, [filter, page, query]);
   return (
     <div className="wa-stack">
+      <TextField size="small" label="Buscar por nome ou telefone" value={search} onChange={(event) => setSearch(event.target.value)} />
       <div className="wa-toolbar">
         {FILTERS.map(([value, label]) => (
-          <button key={value} type="button" className={value === filter ? 'is-active' : ''} onClick={() => { setPage(0); setFilter(value); }}>{label}</button>
+          <button key={value} type="button" aria-pressed={value === filter} className={value === filter ? 'is-active' : ''} onClick={() => { setPage(0); setFilter(value); }}>{label}</button>
         ))}
       </div>
       {!data ? <Skeleton variant="rounded" height={160} /> : (data.items || []).length === 0 ? <Empty text="Nenhum contato neste filtro." /> : (
-        <ul className="wa-list">
+        <ul className="wa-list wa-contacts">
           {data.items.map((item) => (
             <li key={item.id}>
               <div>
                 <strong>{item.name || 'Sem nome'}</strong>
-                <span>
-                  {item.phone}
-                  {' · '}
-                  {item.promoStatus === 'GRANTED' ? 'Autorizado' : item.promoStatus === 'REVOKED' ? 'Cancelou' : 'Sem oferta'}
-                  {item.completedOrders != null ? ` · ${item.completedOrders} pedidos` : ''}
-                  {item.averageTicket != null ? ` · ticket ${item.averageTicket}` : ''}
-                  {item.habitualWeekday ? ` · costuma pedir ${item.habitualWeekday}` : ''}
-                  {item.habitualTime ? ` às ${item.habitualTime}` : ''}
-                  {item.favoriteProduct ? ` · mais pedido: ${item.favoriteProduct}` : ''}
-                  {item.lastInboundAt ? ' · já falou no WhatsApp' : ''}
-                </span>
+                <span>{item.phone} · <span className={item.promoStatus === 'GRANTED' ? 'wa-ok' : ''}>{PROMO_LABEL[item.promoStatus] || 'Sem autorização'}</span></span>
+                <dl className="wa-facts">
+                  <div><dt>Última compra</dt><dd>{item.lastPurchaseAt ? `${formatWhen(item.lastPurchaseAt)} · ${item.daysWithoutPurchase} dias` : '—'}</dd></div>
+                  <div><dt>Pedidos</dt><dd>{item.completedOrders ?? 0}</dd></div>
+                  <div><dt>Total gasto</dt><dd>{item.totalSpent != null ? money(item.totalSpent) : '—'}</dd></div>
+                  <div><dt>Ticket médio</dt><dd>{item.averageTicket != null ? money(item.averageTicket) : '—'}</dd></div>
+                  <div><dt>Costuma pedir</dt><dd>{item.habitualWeekday ? `${item.habitualWeekday}${item.habitualTime ? ` às ${item.habitualTime}` : ''}` : '—'}</dd></div>
+                  <div><dt>Mais pedido</dt><dd>{item.favoriteProduct || '—'}</dd></div>
+                  <div><dt>WhatsApp</dt><dd>{item.firstInboundAt ? `${formatWhen(item.firstInboundAt)} a ${formatWhen(item.lastInboundAt)}` : 'Ainda não conversou'}</dd></div>
+                  <div><dt>Última oferta</dt><dd>{formatWhen(item.lastPromoAt)}</dd></div>
+                  <div><dt>Próxima automação</dt><dd>{formatWhen(item.nextAutomationAt)}</dd></div>
+                </dl>
               </div>
-              <span>{item.daysWithoutPurchase == null ? 'Sem compra' : `${item.daysWithoutPurchase} dias`}</span>
             </li>
           ))}
         </ul>
       )}
-      <div className="wa-actions">
-        <Button disabled={page === 0} onClick={() => setPage((current) => current - 1)}>Anterior</Button>
-        <Button disabled={!data || (page + 1) * 20 >= data.total} onClick={() => setPage((current) => current + 1)}>Próxima</Button>
-      </div>
+      <Pager page={page} total={data?.total} onPage={setPage} />
     </div>
   );
+}
+
+function Pager({ page, total, onPage }) {
+  if (!total || total <= 20) return null;
+  return (
+    <div className="wa-actions">
+      <Button disabled={page === 0} onClick={() => onPage(page - 1)}>Anterior</Button>
+      <span className="wa-note">{page * 20 + 1}–{Math.min(total, (page + 1) * 20)} de {total}</span>
+      <Button disabled={(page + 1) * 20 >= total} onClick={() => onPage(page + 1)}>Próxima</Button>
+    </div>
+  );
+}
+
+const SAMPLE = {
+  cliente: 'Ana', loja: 'Sua loja', pedido: '1042', link_delivery: 'https://www.weper.com.br/delivery/sua-loja',
+  produto_favorito: 'Açaí 500 ml', dias_sem_comprar: '7', total_pedidos: '4', ticket_medio: 'R$ 42,00',
+};
+
+export function renderSample(body) {
+  return String(body || '').replace(/\{([a-z0-9_]+)\}/g, (match, name) => (SAMPLE[name] ? SAMPLE[name] : match));
+}
+
+export function unknownVariables(body) {
+  return [...String(body || '').matchAll(/\{([a-z0-9_]+)\}/g)].map((match) => match[1]).filter((name) => !VARIABLES.includes(name));
 }
 
 function Templates({ onNotice, onError }) {
@@ -402,6 +531,7 @@ function Templates({ onNotice, onError }) {
   const [selected, setSelected] = useState('');
   const [body, setBody] = useState('');
   const [phone, setPhone] = useState('');
+  const editor = useRef(null);
   useEffect(() => {
     getWhatsAppTemplates().then((response) => {
       setRows(response.data);
@@ -413,6 +543,25 @@ function Templates({ onNotice, onError }) {
   }, [onError]);
   const current = useMemo(() => (rows || []).find((row) => row.code === selected), [rows, selected]);
   if (!rows) return <Skeleton variant="rounded" height={220} />;
+  const promotional = current?.kind === 'PROMOTIONAL';
+  const unknown = unknownVariables(body);
+  const missingOptOut = promotional && !body.toUpperCase().includes('SAIR');
+  const insert = (name) => {
+    const token = `{${name}}`;
+    const field = editor.current;
+    if (!field) {
+      setBody((value) => `${value}${token}`);
+      return;
+    }
+    const start = field.selectionStart ?? body.length;
+    const end = field.selectionEnd ?? body.length;
+    const next = `${body.slice(0, start)}${token}${body.slice(end)}`.slice(0, 1000);
+    setBody(next);
+    requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
   return (
     <div className="wa-editor">
       <TextField select size="small" label="Modelo" value={selected} onChange={(event) => {
@@ -420,20 +569,30 @@ function Templates({ onNotice, onError }) {
         setSelected(event.target.value);
         setBody(next?.body || '');
       }}>
-        {rows.map((row) => <MenuItem key={row.code} value={row.code}>{TRIGGER_LABEL[row.code] || EVENT_LABEL[row.code] || row.code}</MenuItem>)}
+        {rows.map((row) => <MenuItem key={row.code} value={row.code}>{TRIGGER_LABEL[row.code] || EVENT_LABEL[row.code] || TEMPLATE_LABEL[row.code] || row.code}</MenuItem>)}
       </TextField>
-      <div className="wa-variables">
-        {VARIABLES.map((name) => (
-          <button key={name} type="button" onClick={() => setBody((currentBody) => `${currentBody}{${name}}`)}>{`{${name}}`}</button>
-        ))}
+      <div className="wa-editor-grid">
+        <div className="wa-stack">
+          <div className="wa-variables" aria-label="Inserir variável">
+            {VARIABLES.map((name) => (
+              <button key={name} type="button" onClick={() => insert(name)}>{`{${name}}`}</button>
+            ))}
+          </div>
+          <textarea ref={editor} value={body} onChange={(event) => setBody(event.target.value)} maxLength={1000} aria-label="Texto da mensagem" />
+          <p className="wa-note">{body.length}/1000{promotional ? ' · promocional: mantenha a instrução para responder SAIR' : ''}</p>
+          {unknown.length ? <Alert severity="warning">Variável que não existe: {unknown.map((name) => `{${name}}`).join(', ')}. Ela não pode ser salva.</Alert> : null}
+          {missingOptOut ? <Alert severity="warning">Mensagem promocional precisa dizer como parar de receber (responda SAIR).</Alert> : null}
+        </div>
+        <div className="wa-phone" aria-label="Prévia no WhatsApp">
+          <div className="wa-bubble">{renderSample(body) || 'Escreva a mensagem.'}<span className="wa-bubble-time">18:02</span></div>
+          <p className="wa-note">Prévia com dados fictícios.</p>
+        </div>
       </div>
-      <textarea value={body} onChange={(event) => setBody(event.target.value)} maxLength={1000} aria-label="Texto da mensagem" />
-      <p className="wa-note">{body.length}/1000</p>
-      <div className="wa-preview"><strong>Prévia</strong><p>{current?.preview || body}</p></div>
       <div className="wa-actions">
-        <Button variant="contained" onClick={async () => {
+        <Button variant="contained" disabled={!body.trim() || unknown.length > 0 || missingOptOut} onClick={async () => {
           try {
             await saveWhatsAppTemplate(selected, body);
+            setRows((list) => list.map((row) => (row.code === selected ? { ...row, body } : row)));
             onNotice('Modelo salvo.');
           } catch (err) {
             onError(message(err, 'Não foi possível salvar o modelo.'));
@@ -446,75 +605,129 @@ function Templates({ onNotice, onError }) {
             setRows(response.data);
             const next = response.data.find((row) => row.code === selected);
             setBody(next?.body || '');
+            onNotice('Mensagem padrão restaurada.');
           } catch (err) {
             onError(message(err, 'Não foi possível restaurar.'));
           }
         }}>Restaurar padrão</Button>
       </div>
-      <TextField size="small" label="Número autorizado para teste" value={phone} onChange={(event) => setPhone(event.target.value)} />
-      <Button onClick={async () => {
-        try {
-          await testWhatsAppTemplate(selected, phone);
-          onNotice('Teste agendado para um número autorizado.');
-        } catch (err) {
-          onError(message(err, 'O teste não foi agendado.'));
-        }
-      }}>Testar mensagem</Button>
+      <div className="wa-actions">
+        <Tooltip title="Só números cadastrados pela Weper na lista de testes recebem. O modelo salvo é o que vai.">
+          <TextField size="small" label="Número autorizado para teste" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        </Tooltip>
+        <Button disabled={!phone.trim()} onClick={async () => {
+          try {
+            await testWhatsAppTemplate(selected, phone);
+            onNotice('Teste agendado para um número autorizado.');
+          } catch (err) {
+            onError(message(err, 'O teste não foi agendado.'));
+          }
+        }}>Testar mensagem</Button>
+      </div>
     </div>
   );
+}
+
+const MESSAGE_STATUS = {
+  SCHEDULED: 'Agendada', PROCESSING: 'Enviando', SENT: 'Enviada', DELIVERED: 'Entregue', READ: 'Lida',
+  FAILED: 'Falhou', RETRY_PENDING: 'Nova tentativa', CANCELLED: 'Cancelada', SUPPRESSED: 'Não enviada', EXPIRED: 'Expirada', UNKNOWN: 'Resultado desconhecido',
+};
+
+const REASON_LABEL = {
+  INTEGRATION_DISABLED: 'Integração desligada', STALE: 'Passou do horário', AUTOMATIONS_DISABLED: 'Automações desligadas na Weper',
+  AUTOMATION_DISABLED: 'Gatilho desligado', STORE_SUSPENDED: 'Automações suspensas na loja', SUBSCRIPTION: 'Assinatura inativa',
+  OPT_OUT: 'Cliente pediu para sair', NO_CONSENT: 'Sem autorização', PURCHASE_INVALIDATED: 'Compra cancelada ou estornada',
+  ORDER_IN_PROGRESS: 'Cliente com pedido em andamento', NO_INTERACTION: 'Cliente ainda não conversou', STORE_CLOSED: 'Loja fechada',
+  WEEKDAY: 'Dia da semana não permitido', FREQUENCY: 'Limite de frequência', DISCONNECTED: 'WhatsApp desconectado',
+  PROVIDER_REJECTED: 'Recusada pelo provedor', PROVIDER_TEMPORARY: 'Falha temporária do provedor', PROVIDER_STATUS: 'Erro informado pelo WhatsApp',
+  UNKNOWN_RESULT: 'Sem confirmação do provedor', PROCESSING_INTERRUPTED: 'Envio interrompido', TEMPLATE: 'Modelo inválido',
+  LINK_UNAVAILABLE: 'Link do delivery indisponível', MANUAL: 'Cancelada pela loja', NEW_PURCHASE: 'Cliente comprou de novo',
+  CANCELLED: 'Pedido cancelado', REFUNDED: 'Pedido estornado', AWAITING_INTERACTION: 'Aguardando o cliente conversar', RECONCILED: 'Confirmada depois',
+};
+
+const TEMPLATE_LABEL = { OPT_OUT_CONFIRMATION: 'Confirmação de cancelamento' };
+
+function messageType(item) {
+  if (item.kind === 'PROMOTIONAL') return TRIGGER_LABEL[item.automationCode] || 'Promocional';
+  if (item.eventCode === 'TEST') return 'Teste';
+  return EVENT_LABEL[item.eventCode] || TEMPLATE_LABEL[item.eventCode] || 'Pedido';
 }
 
 function History({ onNotice, onError }) {
   const [status, setStatus] = useState('');
   const [kind, setKind] = useState('');
+  const [range, setRange] = useState(() => ({ from: isoDay(-29), to: isoDay(0) }));
+  const [page, setPage] = useState(0);
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(null);
   const load = useCallback(() => {
-    getWhatsAppMessages({ status: status || undefined, kind: kind || undefined }).then((response) => setData(response.data)).catch(() => setData({ items: [] }));
-  }, [status, kind]);
+    if (!range.from || !range.to || range.from > range.to) return;
+    setData(null);
+    getWhatsAppMessages({ status: status || undefined, kind: kind || undefined, from: range.from, to: range.to, page })
+      .then((response) => setData(response.data)).catch(() => setData({ items: [] }));
+  }, [status, kind, range, page]);
   useEffect(() => { load(); }, [load]);
+  const filter = (setter) => (event) => { setPage(0); setter(event.target.value); };
   return (
     <div className="wa-stack">
       <div className="wa-toolbar">
-        <TextField select size="small" label="Status" value={status} onChange={(event) => setStatus(event.target.value)}>
+        <TextField select size="small" label="Status" value={status} onChange={filter(setStatus)}>
           <MenuItem value="">Todos</MenuItem>
-          {['SCHEDULED', 'SENT', 'DELIVERED', 'FAILED', 'CANCELLED', 'SUPPRESSED', 'EXPIRED', 'UNKNOWN'].map((value) => <MenuItem key={value} value={value}>{value}</MenuItem>)}
+          {Object.entries(MESSAGE_STATUS).map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
         </TextField>
-        <TextField select size="small" label="Tipo" value={kind} onChange={(event) => setKind(event.target.value)}>
+        <TextField select size="small" label="Tipo" value={kind} onChange={filter(setKind)}>
           <MenuItem value="">Todos</MenuItem>
           <MenuItem value="TRANSACTIONAL">Pedido</MenuItem>
           <MenuItem value="PROMOTIONAL">Promocional</MenuItem>
         </TextField>
+        <TextField size="small" type="date" label="De" InputLabelProps={{ shrink: true }} value={range.from}
+          onChange={(event) => { setPage(0); setRange((current) => ({ ...current, from: event.target.value })); }} />
+        <TextField size="small" type="date" label="Até" InputLabelProps={{ shrink: true }} value={range.to}
+          onChange={(event) => { setPage(0); setRange((current) => ({ ...current, to: event.target.value })); }} />
       </div>
       {!data ? <Skeleton variant="rounded" height={160} /> : (data.items || []).length === 0 ? <Empty text="Nenhum envio encontrado." /> : (
         <ul className="wa-list">
           {data.items.map((item) => (
             <li key={item.id}>
               <button type="button" className="wa-row-button" onClick={() => setOpen(item)}>
-                <strong>{item.phone}</strong>
-                <span>{item.kind === 'PROMOTIONAL' ? 'Promocional' : 'Pedido'} · {item.status}</span>
+                <strong>{item.customerName || item.phone}</strong>
+                <span>
+                  {item.customerName ? `${item.phone} · ` : ''}{messageType(item)} · <span className={`wa-status-tag is-${String(item.status).toLowerCase()}`}>{MESSAGE_STATUS[item.status] || item.status}</span>
+                  {item.failureReason || item.cancelReason ? ` · ${REASON_LABEL[item.cancelReason || item.failureReason] || item.cancelReason || item.failureReason}` : ''}
+                </span>
               </button>
               <span>{formatWhen(item.sentAt || item.scheduledAt)}</span>
             </li>
           ))}
         </ul>
       )}
+      <Pager page={page} total={data?.total} onPage={setPage} />
       {open ? (
-        <div className="wa-detail">
-          <p>{open.body || 'Conteúdo indisponível.'}</p>
-          {open.failureReason ? <p className="wa-note">{open.failureReason}</p> : null}
-          {open.kind === 'PROMOTIONAL' && (open.status === 'SCHEDULED' || open.status === 'RETRY_PENDING') ? (
-            <Button onClick={async () => {
-              try {
-                await cancelWhatsAppMessage(open.id);
-                setOpen(null);
-                onNotice('Envio cancelado.');
-                load();
-              } catch (err) {
-                onError(message(err, 'Não foi possível cancelar.'));
-              }
-            }}>Cancelar envio</Button>
-          ) : null}
+        <div className="wa-detail" role="dialog" aria-label="Detalhe do envio">
+          <dl className="wa-facts">
+            <div><dt>Cliente</dt><dd>{open.customerName || '—'} · {open.phone}</dd></div>
+            <div><dt>Tipo</dt><dd>{messageType(open)}</dd></div>
+            <div><dt>Status</dt><dd>{MESSAGE_STATUS[open.status] || open.status}{open.deliveryMode === 'DRY_RUN' ? ' (simulado)' : ''}</dd></div>
+            <div><dt>Agendada</dt><dd>{formatWhen(open.scheduledAt)}</dd></div>
+            <div><dt>Enviada</dt><dd>{formatWhen(open.sentAt)}</dd></div>
+            {open.failureReason || open.cancelReason ? <div><dt>Motivo</dt><dd>{REASON_LABEL[open.cancelReason || open.failureReason] || open.cancelReason || open.failureReason}</dd></div> : null}
+          </dl>
+          <p className="wa-bubble">{open.body || 'Conteúdo indisponível (ainda não gerado ou já apagado pela retenção).'}</p>
+          <div className="wa-actions">
+            {open.kind === 'PROMOTIONAL' && (open.status === 'SCHEDULED' || open.status === 'RETRY_PENDING') ? (
+              <Button onClick={async () => {
+                try {
+                  await cancelWhatsAppMessage(open.id);
+                  setOpen(null);
+                  onNotice('Envio cancelado.');
+                  load();
+                } catch (err) {
+                  onError(message(err, 'Não foi possível cancelar.'));
+                }
+              }}>Cancelar envio</Button>
+            ) : null}
+            <Button color="inherit" onClick={() => setOpen(null)}>Fechar</Button>
+          </div>
         </div>
       ) : null}
     </div>

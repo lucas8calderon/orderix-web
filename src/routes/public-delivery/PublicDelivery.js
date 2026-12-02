@@ -27,6 +27,7 @@ import { formatCurrency } from '../../services/accessControl';
 import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
 import { createDeliveryOrder, getDeliveryCatalog, quoteDeliveryDistance } from '../../services/deliveryService';
+import { getStoreWhatsAppChannel } from '../../services/whatsappService';
 import { createDeliveryPixPayment, createInfinitePayCheckout, isInfinitePayCheckoutUrl } from '../../services/deliveryPaymentService';
 import DeliveryCardCheckout from './components/DeliveryCardCheckout';
 import { listDeliveryCustomerAddresses, createDeliveryCustomerAddress } from '../../services/deliveryCustomerService';
@@ -137,6 +138,17 @@ export default function PublicDelivery() {
       sessionStorage.setItem(`weper.wa.${slug}`, campaign);
     }
   }, [slug, searchParams]);
+  // Autorização de ofertas só para loja com WhatsApp conectado; sem canal, o checkbox nem aparece.
+  const [whatsappOffers, setWhatsappOffers] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setWhatsappOffers(false);
+    if (!slug) return undefined;
+    getStoreWhatsAppChannel(slug)
+      .then((response) => { if (active) setWhatsappOffers(response?.data?.promotionalConsentAvailable === true); })
+      .catch(() => { if (active) setWhatsappOffers(false); });
+    return () => { active = false; };
+  }, [slug]);
   const [cart, setCart] = useState(() => readCart(slug));
   const [lastOrder, setLastOrder] = useState(() => readLastOrder(slug));
   const [selected, setSelected] = useState(null);
@@ -814,7 +826,7 @@ export default function PublicDelivery() {
             : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
-        promotionalWhatsappConsent: checkout.promotionalWhatsappConsent === true,
+        promotionalWhatsappConsent: whatsappOffers && checkout.promotionalWhatsappConsent === true,
         whatsappCampaignToken: sessionStorage.getItem(`weper.wa.${slug}`) || null,
         loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
         applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual ? true : null),
@@ -1376,6 +1388,7 @@ export default function PublicDelivery() {
               customerPhone: formatPhoneInput(e.target.value),
             }))}
           />
+          {whatsappOffers ? (
           <FormControlLabel
             className="delivery-whatsapp-consent"
             control={(
@@ -1389,6 +1402,7 @@ export default function PublicDelivery() {
             )}
             label="Quero receber ofertas, novidades e benefícios exclusivos deste estabelecimento pelo WhatsApp."
           />
+          ) : null}
           {deliverySelected ? (
             catalog?.usesNeighborhoodPricing && !distancePricing ? (
               <Box sx={{ mb: 2 }}>

@@ -75,6 +75,10 @@ export function cancelWhatsAppMessage(id) {
   return axios.post(`${root}/messages/${id}/cancel`);
 }
 
+export function getStoreWhatsAppChannel(slug) {
+  return axios.get(`${API_BASE_URL}/api/public/delivery/${encodeURIComponent(slug)}/whatsapp`);
+}
+
 export function getOrderWhatsApp(publicToken) {
   return axios.get(`${API_BASE_URL}/api/public/delivery/orders/${encodeURIComponent(publicToken)}/whatsapp`);
 }
