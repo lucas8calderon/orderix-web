@@ -66,7 +66,7 @@ export function ProductContainer({
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
 
-  const { products, loading, error, refetch } = useGetProducts(refreshKey + refreshToken);
+  const { products, loading, error, refetch, upsertProduct, removeProduct } = useGetProducts(refreshKey + refreshToken);
   const {
     saveProduct,
     newProductLoading,
@@ -87,12 +87,14 @@ export function ProductContainer({
   useEffect(() => {
     if (successToDelete) {
       setToast({ open: true, message: 'Produto excluído', severity: 'success' });
+      // Tira só a linha excluída; recarregar a lista inteira baixava todas as fotos de novo.
+      if (deleteTarget?.id != null) removeProduct(deleteTarget.id);
+      else setRefreshKey((k) => k + 1);
       setDeleteTarget(null);
       resetDeleteState();
-      setRefreshKey((k) => k + 1);
       onProductsChanged?.();
     }
-  }, [successToDelete, resetDeleteState, onProductsChanged]);
+  }, [successToDelete, resetDeleteState, onProductsChanged, deleteTarget, removeProduct]);
 
   useEffect(() => {
     if (errorToDelete) {
@@ -165,7 +167,10 @@ export function ProductContainer({
 
   const handleSave = async (form) => {
     try {
-      await saveProduct(form);
+      const saved = await saveProduct(form);
+      const previousCategoryId = form.id
+        ? products.find((p) => String(p.id) === String(form.id))?.categoryId
+        : undefined;
       setFormOpen(false);
       setEditingProduct(null);
       setToast({
@@ -173,8 +178,12 @@ export function ProductContainer({
         message: form.id ? 'Produto atualizado' : 'Produto criado',
         severity: 'success',
       });
-      setRefreshKey((k) => k + 1);
-      onProductsChanged?.();
+      // Atualiza só o produto salvo com a resposta da API (que já traz o link da foto).
+      // Sem id na resposta, recarrega em segundo plano, sem trocar a tabela pelo carregando.
+      if (!upsertProduct(saved)) setRefreshKey((k) => k + 1);
+      if (!form.id || String(previousCategoryId) !== String(saved?.categoryId ?? form.categoryId)) {
+        onProductsChanged?.();
+      }
     } catch (_) {
       // erro no dialog
     }
