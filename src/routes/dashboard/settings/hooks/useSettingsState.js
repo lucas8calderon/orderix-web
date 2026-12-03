@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isDeliveryOnlinePaymentField, PAYMENT_METHOD_LABELS } from '../../../../services/paymentConfigService';
 import { isValidStoreWhatsApp } from '../../../public-delivery/utils/neighborhoodWhatsApp';
 import { CLEARED_STORE_PHONE, formatStoreWhatsAppInput, normalizeStoreWhatsApp } from '../../../../utils/phoneInput';
+import { manualPixSaveError } from '../utils/manualPixKey';
 import { settingsStorage } from '../utils/settingsStorage';
 import { brandingValueForSave, deliveryEstimateForSave } from '../../../../services/deliveryService';
 import { companyProfileEchoes, companyProfileError } from '../../../../services/companyProfileService';
@@ -537,6 +538,13 @@ export const useSettingsState = () => {
         ...current,
         ...(options.paymentOverrides || {}),
       };
+      if (section === 'onlinePayments' && paymentSettings.deliveryCheckoutMode === 'MANUAL_PIX') {
+        const problem = manualPixSaveError(paymentSettings);
+        if (problem) {
+          showToast(problem, 'error');
+          return false;
+        }
+      }
       const payment = await settingsStorage.updatePaymentConfig({
         timing: paymentSettings.timing,
         tableTiming: paymentSettings.tableTiming,

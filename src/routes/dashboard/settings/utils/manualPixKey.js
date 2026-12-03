@@ -63,7 +63,7 @@ export function manualPixSaveError(settings) {
   const name = String(settings.manualPixBeneficiaryName || '').trim();
   if (name.length < 2) return 'Informe o nome do beneficiário.';
   if (!settings.manualPixTermsAccepted) {
-    return 'Confirme que o estabelecimento vai conferir os pagamentos.';
+    return 'Marque a caixa "Estou ciente de que os pagamentos realizados por Pix manual precisam ser conferidos e confirmados pelo meu estabelecimento."';
   }
   return '';
 }
