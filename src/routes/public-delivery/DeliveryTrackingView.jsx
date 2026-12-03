@@ -175,12 +175,18 @@ export default function DeliveryTrackingView({
           orderId={order.id}
           publicToken={order.publicToken}
           storePhone={order.storePhone}
+          trackingStatus={order.trackingStatus}
           onReported={() => onRetryRefresh?.()}
         />
       ) : null}
 
       {showHomeButton && onGoHome ? (
-        <Button className="dt-home-button" variant="contained" fullWidth onClick={onGoHome}>
+        <Button
+          className={`dt-home-button${order.manualPixPayment ? ' dt-home-button--after-pix' : ''}`}
+          variant="contained"
+          fullWidth
+          onClick={onGoHome}
+        >
           {homeButtonLabel}
         </Button>
       ) : null}
