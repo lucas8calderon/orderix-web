@@ -174,6 +174,7 @@ export default function DeliveryTrackingView({
           slug={order.storeSlug}
           orderId={order.id}
           publicToken={order.publicToken}
+          storePhone={order.storePhone}
           onReported={() => onRetryRefresh?.()}
         />
       ) : null}

@@ -1632,6 +1632,7 @@ export default function PublicDelivery() {
         slug={slug}
         orderId={manualPixOrder?.id}
         publicToken={manualPixOrder?.publicToken}
+        storePhone={manualPixOrder?.storePhone}
         onClose={() => {
           const token = manualPixOrder?.publicToken;
           setManualPixOpen(false);

@@ -39,6 +39,11 @@
   gap: 8px;
 }
 
+.manual-pix-whatsapp {
+  border-color: #128c7e !important;
+  color: #0f766e !important;
+}
+
 .manual-pix-steps {
   margin: 0;
   padding-left: 1.2rem;
