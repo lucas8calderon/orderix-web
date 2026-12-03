@@ -23,6 +23,16 @@ export function manualPixReceiptWhatsAppUrl(phone, orderCode, amount) {
   return `${base}?text=${encodeURIComponent(manualPixReceiptMessage(orderCode, amount))}`;
 }
 
+const IN_PRODUCTION = new Set(['IN_PREPARATION', 'READY', 'OUT_FOR_DELIVERY', 'DELIVERED']);
+
+export function manualPixCustomerConfirmed(financialStatus, trackingStatus) {
+  const financial = String(financialStatus || '').toUpperCase();
+  const tracking = String(trackingStatus || '').toUpperCase();
+  if (financial === 'CANCELLED' || tracking === 'CANCELLED') return false;
+  if (financial === 'APPROVED' || financial === 'PAID' || financial === 'PAID_EXTERNALLY') return true;
+  return IN_PRODUCTION.has(tracking);
+}
+
 export function pixAmountToCopy(amount) {
   const number = Number(amount);
   if (!Number.isFinite(number)) return '';
@@ -63,6 +73,7 @@ export default function ManualPixCheckout({
   orderId,
   publicToken,
   storePhone,
+  trackingStatus,
   onClose,
   onReported,
 }) {
@@ -74,8 +85,8 @@ export default function ManualPixCheckout({
   const status = (incoming === 'APPROVED' || incoming === 'PAID' || incoming === 'CANCELLED')
     ? incoming
     : (localStatus || incoming);
-  const reported = status === 'PENDING_CONFIRMATION' || status === 'APPROVED' || status === 'PAID';
-  const confirmed = status === 'APPROVED' || status === 'PAID';
+  const reported = status === 'PENDING_CONFIRMATION' || status === 'APPROVED' || status === 'PAID' || status === 'PAID_EXTERNALLY';
+  const confirmed = manualPixCustomerConfirmed(status, trackingStatus);
   const receiptUrl = manualPixReceiptWhatsAppUrl(storePhone, orderCode, payment?.amount);
 
   const copyKey = async () => {
@@ -127,29 +138,35 @@ export default function ManualPixCheckout({
       <ol className="manual-pix-steps">
         {STEPS.map((step) => <li key={step}>{step}</li>)}
       </ol>
-      <Alert severity="warning" sx={{ bgcolor: '#FFFBEB', color: '#92400E', '& .MuiAlert-icon': { color: '#D97706' } }}>
-        Seu pagamento será conferido pelo estabelecimento. A confirmação não é automática.
-      </Alert>
-      {error ? <Alert severity="error">{error}</Alert> : null}
-      {confirmed ? (
-        <Alert severity="success">Pagamento confirmado pelo estabelecimento.</Alert>
-      ) : (
-        <Button variant="contained" color="primary" disabled={sending || reported} onClick={report}>
-          {reported ? 'Aguardando conferência' : sending ? 'Enviando...' : 'Já realizei o pagamento'}
-        </Button>
+      {confirmed ? null : (
+        <Alert severity="warning" sx={{ bgcolor: '#FFFBEB', color: '#92400E', '& .MuiAlert-icon': { color: '#D97706' } }}>
+          Seu pagamento será conferido pelo estabelecimento. A confirmação não é automática.
+        </Alert>
       )}
-      {receiptUrl ? (
-        <Button
-          className="manual-pix-whatsapp"
-          variant="outlined"
-          component="a"
-          href={receiptUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Enviar comprovante WhatsApp
-        </Button>
-      ) : null}
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      <Box className="manual-pix-followup">
+        {confirmed ? (
+          <Button className="manual-pix-confirmed" variant="contained" disabled>
+            Pagamento confirmado
+          </Button>
+        ) : (
+          <Button variant="contained" color="primary" disabled={sending || reported} onClick={report}>
+            {reported ? 'Aguardando conferência' : sending ? 'Enviando...' : 'Já realizei o pagamento'}
+          </Button>
+        )}
+        {receiptUrl ? (
+          <Button
+            className="manual-pix-whatsapp"
+            variant="outlined"
+            component="a"
+            href={receiptUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Enviar comprovante WhatsApp
+          </Button>
+        ) : null}
+      </Box>
       {!embedded && onClose ? (
         <Button onClick={onClose}>Acompanhar pedido</Button>
       ) : null}

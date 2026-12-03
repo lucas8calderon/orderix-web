@@ -1,5 +1,9 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import ManualPixCheckout, { manualPixReceiptWhatsAppUrl, pixAmountToCopy } from './ManualPixCheckout';
+import ManualPixCheckout, {
+  manualPixCustomerConfirmed,
+  manualPixReceiptWhatsAppUrl,
+  pixAmountToCopy,
+} from './ManualPixCheckout';
 import { reportManualPixPayment } from '../../../services/deliveryPaymentService';
 
 jest.mock('../../../services/deliveryPaymentService', () => ({
@@ -84,5 +88,21 @@ describe('ManualPixCheckout', () => {
       />
     );
     expect(screen.queryByRole('link', { name: 'Enviar comprovante WhatsApp' })).not.toBeInTheDocument();
+  });
+
+  it('mostra pagamento confirmado quando o pedido entra em produção', () => {
+    render(
+      <ManualPixCheckout
+        embedded
+        orderCode="1042"
+        payment={{ ...payment, financialStatus: 'PENDING_CONFIRMATION' }}
+        trackingStatus="IN_PREPARATION"
+        storePhone="11988887777"
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Pagamento confirmado' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Aguardando conferência' })).not.toBeInTheDocument();
+    expect(manualPixCustomerConfirmed('PENDING_CONFIRMATION', 'WAITING_PAYMENT')).toBe(false);
+    expect(manualPixCustomerConfirmed('APPROVED', 'WAITING_PAYMENT')).toBe(true);
   });
 });

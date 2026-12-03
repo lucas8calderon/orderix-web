@@ -39,9 +39,26 @@
   gap: 8px;
 }
 
+.manual-pix-followup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.manual-pix-followup .MuiButton-root {
+  margin: 0;
+}
+
 .manual-pix-whatsapp {
   border-color: #128c7e !important;
   color: #0f766e !important;
+}
+
+.manual-pix-confirmed.MuiButton-root.Mui-disabled {
+  background: #dcfce7;
+  color: #166534;
+  opacity: 1;
 }
 
 .manual-pix-steps {
