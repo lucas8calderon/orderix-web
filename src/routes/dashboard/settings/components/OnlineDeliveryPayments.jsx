@@ -9,6 +9,8 @@ import {
   MenuItem,
   InputAdornment,
   Button,
+  Radio,
+  RadioGroup,
 } from '@mui/material';
 import { CreditCardOutlined as CreditCardIcon } from '@mui/icons-material';
 import {
@@ -28,6 +30,27 @@ import {
   defaultPagBankEnvironment,
 } from '../../../../services/paymentTestEnvironment';
 import { SettingsSectionCard } from './SettingsSectionCard';
+import { ManualPixSettingsFields } from './ManualPixSettingsFields';
+import { manualPixSaveError, resolveDeliveryCheckoutMode } from '../utils/manualPixKey';
+import './deliveryCheckoutMode.css';
+
+const DELIVERY_CHECKOUT_MODES = [
+  {
+    id: 'ONLINE',
+    title: 'Pagamento online',
+    description: 'Receba pagamentos por Pix e cartão de crédito com confirmação automática.',
+  },
+  {
+    id: 'MANUAL_PIX',
+    title: 'Pix manual',
+    description: 'Receba pagamentos diretamente na sua conta bancária utilizando sua chave Pix.',
+  },
+  {
+    id: 'DISABLED',
+    title: 'Desativado',
+    description: 'Não disponibilizar pagamentos online ou Pix manual no delivery.',
+  },
+];
 
 function resolveProvider(value) {
   if (value === 'PAGBANK' || value === 'ASAAS' || value === 'INFINITEPAY') return value;
@@ -73,6 +96,8 @@ export function OnlineDeliveryPayments({
   const cardReady = infinitePay || asaas ? accessConfigured : (accessConfigured && publicKeyConfigured);
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState('');
+  const [modeError, setModeError] = useState('');
+  const checkoutMode = resolveDeliveryCheckoutMode(settings.deliveryCheckoutMode);
   const [pixPausedForMissingToken, setPixPausedForMissingToken] = useState(false);
   const oauthAvailable = Boolean(settings.mercadoPagoOauthAvailable);
   const manualConnection = settings.mercadoPagoConnectionType === 'MANUAL';
@@ -164,7 +189,24 @@ export function OnlineDeliveryPayments({
     }
   };
 
+  const selectCheckoutMode = (mode) => {
+    setModeError('');
+    onSettingChange('deliveryCheckoutMode', null, mode);
+  };
+
   const saveOnlinePayments = () => {
+    if (checkoutMode === 'MANUAL_PIX') {
+      const problem = manualPixSaveError({ ...settings, deliveryCheckoutMode: 'MANUAL_PIX' });
+      if (problem) {
+        setModeError(problem);
+        return;
+      }
+    }
+    setModeError('');
+    if (checkoutMode !== 'ONLINE') {
+      onSave('onlinePayments');
+      return;
+    }
     if (pagbank) {
       const typed = pagbankTokenInputRef.current?.value;
       if (hasTypedSecret(typed)) {
@@ -224,12 +266,43 @@ export function OnlineDeliveryPayments({
   return (
     <SettingsSectionCard
       icon={CreditCardIcon}
-      title="Pagamentos online"
-      description="Pix e cartão no delivery. O dinheiro cai na conta do provedor escolhido para esta loja. A Weper não cobra comissão sobre as vendas."
+      title="Pagamentos do delivery"
+      description="Escolha uma modalidade. Dinheiro, cartão na entrega e as demais formas presenciais continuam disponíveis."
       actionLabel={saving ? 'Salvando...' : 'Salvar'}
       onAction={saveOnlinePayments}
       actionDisabled={saving}
     >
+      <RadioGroup
+        className="delivery-pay-modes"
+        aria-label="Modalidade de pagamento do delivery"
+        value={checkoutMode}
+        onChange={(event) => selectCheckoutMode(event.target.value)}
+      >
+        {DELIVERY_CHECKOUT_MODES.map((mode) => (
+          <FormControlLabel
+            key={mode.id}
+            className={`delivery-pay-mode${checkoutMode === mode.id ? ' is-selected' : ''}`}
+            value={mode.id}
+            control={<Radio />}
+            label={(
+              <span className="delivery-pay-mode-copy">
+                <span className="delivery-pay-mode-title">{mode.title}</span>
+                <span className="delivery-pay-mode-desc">{mode.description}</span>
+              </span>
+            )}
+          />
+        ))}
+      </RadioGroup>
+      {checkoutMode === 'MANUAL_PIX' ? (
+        <ManualPixSettingsFields settings={settings} onSettingChange={onSettingChange} error={modeError} />
+      ) : null}
+      {checkoutMode === 'DISABLED' ? (
+        <Typography className="setting-hint" variant="body2">
+          O checkout do delivery não oferece Pix nem cartão online. As formas presenciais permanecem como estão.
+        </Typography>
+      ) : null}
+      {checkoutMode === 'ONLINE' ? (
+      <>
       <TextField
         select
         label="Provedor de pagamento do Delivery"
@@ -497,6 +570,8 @@ export function OnlineDeliveryPayments({
                   ? 'Digite a Public Key da loja para ligar o cartão online.'
                   : 'Configure MERCADO_PAGO_PUBLIC_KEY no servidor ou digite a Public Key para ligar o cartão online.'}
         </Typography>
+      ) : null}
+      </>
       ) : null}
     </SettingsSectionCard>
   );

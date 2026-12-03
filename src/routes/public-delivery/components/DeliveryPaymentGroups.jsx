@@ -37,16 +37,19 @@ export default function DeliveryPaymentGroups({
   acceptPrepaid = true,
   fulfillment = 'DELIVERY',
   total,
+  manualPixEnabled = false,
 }) {
-  const onlinePix = Boolean(onlinePixEnabled && checkout.onlinePayment && checkout.paymentMethod === 'PIX');
-  const onlineCard = Boolean(onlineCardEnabled && checkout.onlinePayment && checkout.paymentMethod === 'CREDIT');
+  const manualSelected = Boolean(manualPixEnabled && checkout.manualPix && !checkout.onlinePayment);
+  const onlinePix = Boolean(!manualPixEnabled && onlinePixEnabled && checkout.onlinePayment && checkout.paymentMethod === 'PIX');
+  const onlineCard = Boolean(!manualPixEnabled && onlineCardEnabled && checkout.onlinePayment && checkout.paymentMethod === 'CREDIT');
   const onlineSelected = onlinePix || onlineCard;
   const onlineValue = onlineCard ? 'CARD_ONLINE' : onlinePix ? 'PIX_ONLINE' : '';
   const setField = (patch) => onChange((prev) => ({ ...prev, ...patch }));
-  const showOnline = Boolean(acceptPrepaid && (onlinePixEnabled || onlineCardEnabled));
+  const showOnline = Boolean(!manualPixEnabled && acceptPrepaid && (onlinePixEnabled || onlineCardEnabled));
+  const showManualPix = Boolean(manualPixEnabled);
   const showOnFulfillment = acceptPayOnFulfillment !== false;
   const onSpotTitle = fulfillment === 'PICKUP' ? 'Pague na retirada' : 'Pague na entrega';
-  const blocked = !showOnFulfillment && !showOnline;
+  const blocked = !showOnFulfillment && !showOnline && !showManualPix;
   const blockedMessage = acceptPrepaid
     ? PREPAY_NO_ONLINE_MSG
     : 'Este canal não tem uma forma de pagamento disponível.';
@@ -65,6 +68,33 @@ export default function DeliveryPaymentGroups({
         </Typography>
       ) : null}
 
+      {showManualPix ? (
+        <section className="delivery-payment-group" aria-labelledby="pay-manual-pix-title">
+          <Typography id="pay-manual-pix-title" className="delivery-payment-group-title" variant="subtitle2" component="h3">
+            Pix
+          </Typography>
+          <Typography className="delivery-payment-group-hint" variant="body2">
+            Pague diretamente pelo aplicativo do seu banco.
+          </Typography>
+          <RadioGroup
+            className="delivery-pay-list"
+            value={manualSelected ? 'MANUAL_PIX' : ''}
+            onChange={() => setField({ onlinePayment: false, manualPix: true, paymentMethod: 'PIX', needsChange: false })}
+          >
+            <FormControlLabel
+              className="delivery-pay-option"
+              value="MANUAL_PIX"
+              control={<Radio sx={paymentRadioSx} />}
+              label="Pix"
+              sx={paymentLabelSx}
+            />
+          </RadioGroup>
+          <Typography className="delivery-payment-group-hint" variant="caption" component="p">
+            Pagamento sujeito à confirmação pelo estabelecimento.
+          </Typography>
+        </section>
+      ) : null}
+
       {showOnline ? (
         <section className="delivery-payment-group" aria-labelledby="pay-online-title">
           <Typography id="pay-online-title" className="delivery-payment-group-title" variant="subtitle2" component="h3">
@@ -79,10 +109,10 @@ export default function DeliveryPaymentGroups({
               value={onlineValue}
               onChange={(e) => {
                 if (e.target.value === 'CARD_ONLINE') {
-                  setField({ onlinePayment: true, paymentMethod: 'CREDIT', needsChange: false });
+                  setField({ onlinePayment: true, manualPix: false, paymentMethod: 'CREDIT', needsChange: false });
                   return;
                 }
-                setField({ onlinePayment: true, paymentMethod: 'PIX', needsChange: false });
+                setField({ onlinePayment: true, manualPix: false, paymentMethod: 'PIX', needsChange: false });
               }}
             >
               {onlinePixEnabled ? (
@@ -118,9 +148,10 @@ export default function DeliveryPaymentGroups({
           </Typography>
           <RadioGroup
             className="delivery-pay-list"
-            value={onlineSelected ? '' : checkout.paymentMethod}
+            value={onlineSelected || manualSelected ? '' : checkout.paymentMethod}
             onChange={(e) => setField({
               onlinePayment: false,
+              manualPix: false,
               paymentMethod: e.target.value,
               needsChange: e.target.value === 'CASH' ? checkout.needsChange : false,
             })}

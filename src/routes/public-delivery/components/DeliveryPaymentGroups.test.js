@@ -122,6 +122,23 @@ describe('DeliveryPaymentGroups', () => {
     expect(screen.queryByText(INFINITEPAY_ADDRESS_NOTICE)).not.toBeInTheDocument();
   });
 
+  it('oferece Pix manual e esconde o pagamento online', () => {
+    render(
+      <DeliveryPaymentGroups
+        checkout={{ ...baseCheckout, manualPix: true }}
+        onChange={jest.fn()}
+        onlinePixEnabled
+        onlineCardEnabled
+        manualPixEnabled
+        total={49.9}
+      />
+    );
+    expect(screen.getByText('Pague diretamente pelo aplicativo do seu banco.')).toBeInTheDocument();
+    expect(screen.getByText('Pagamento sujeito à confirmação pelo estabelecimento.')).toBeInTheDocument();
+    expect(screen.queryByText('Pague online')).not.toBeInTheDocument();
+    expect(screen.getByText('Pague na entrega')).toBeInTheDocument();
+  });
+
   it.each(['PICKUP', 'DELIVERY'])('avisa que a InfinitePay pede endereço no pagamento online (%s)', (fulfillment) => {
     render(
       <DeliveryPaymentGroups

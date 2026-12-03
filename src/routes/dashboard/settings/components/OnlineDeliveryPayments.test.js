@@ -49,7 +49,7 @@ describe('OnlineDeliveryPayments', () => {
 
   it('mostra campos vazios e desliga Pix online sem credencial', () => {
     renderSection();
-    expect(screen.getByText('Pagamentos online')).toBeInTheDocument();
+    expect(screen.getByText('Pagamentos do delivery')).toBeInTheDocument();
     expect(screen.getByLabelText('Access Token')).toHaveValue('');
     expect(screen.getByLabelText('Public Key')).toHaveValue('');
     expect(screen.getByLabelText('Webhook secret')).toHaveValue('');

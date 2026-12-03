@@ -24,6 +24,7 @@ import RestaurantIcon from '@mui/icons-material/Restaurant';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import { formatCurrency } from '../../services/accessControl';
+import ManualPixCheckout from './components/ManualPixCheckout';
 import WeperPlatformPromo from '../../components/WeperPlatformPromo';
 import {
   buildTelUrl,
@@ -99,7 +100,7 @@ export default function DeliveryTrackingView({
   const storeAddress = (order?.storeAddress || '').trim();
   const items = order?.items || [];
   const count = itemCount(items);
-  const paymentLabel = formatPaymentLabel(order?.paymentMethod, fulfillment, order?.onlinePayment);
+  const paymentLabel = formatPaymentLabel(order?.paymentMethod, fulfillment, order?.onlinePayment, order?.manualPix);
   const fulfillmentDetail = isPickup
     ? 'No estabelecimento'
     : formatDeliveryAddressSummary(order);
@@ -163,6 +164,18 @@ export default function DeliveryTrackingView({
             <Typography className="dt-status-desc">{statusCard.description}</Typography>
           </div>
         </section>
+      ) : null}
+
+      {order.manualPixPayment && order.trackingStatus !== TRACKING_STATUS.CANCELLED ? (
+        <ManualPixCheckout
+          embedded
+          orderCode={order.displayCode || order.id}
+          payment={order.manualPixPayment}
+          slug={order.storeSlug}
+          orderId={order.id}
+          publicToken={order.publicToken}
+          onReported={() => onRetryRefresh?.()}
+        />
       ) : null}
 
       {showHomeButton && onGoHome ? (

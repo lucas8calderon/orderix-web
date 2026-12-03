@@ -163,7 +163,7 @@ describe('Settings page navigation', () => {
     renderSettings('/app/configuracoes/geral');
     fireEvent.click(screen.getByRole('tab', { name: /canais e delivery/i }));
     expect(await screen.findByText('Delivery habilitado')).toBeInTheDocument();
-    expect(screen.getByText('Pagamentos online')).toBeInTheDocument();
+    expect(screen.getByText('Pagamentos do delivery')).toBeInTheDocument();
     expect(screen.queryByText(/banner \(capa\)/i)).not.toBeInTheDocument();
   });
 
@@ -199,7 +199,7 @@ describe('Settings page navigation', () => {
   it('mantém rota antiga de delivery', async () => {
     renderSettings('/app/configuracoes/delivery');
     expect(await screen.findByText('Delivery habilitado')).toBeInTheDocument();
-    expect(screen.getByText('Pagamentos online')).toBeInTheDocument();
+    expect(screen.getByText('Pagamentos do delivery')).toBeInTheDocument();
   });
 
   it('canonicaliza /app/configuracoes para a visão geral', async () => {

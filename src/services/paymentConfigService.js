@@ -256,7 +256,19 @@ export function toPaymentUi(dto = {}) {
     asaasApiKey: '',
     asaasPublicKey: '',
     asaasWebhookToken: '',
+    deliveryCheckoutMode: resolveDeliveryCheckoutMode(dto.deliveryCheckoutMode),
+    manualPixKeyType: dto.manualPixKeyType || 'RANDOM',
+    manualPixKey: dto.manualPixKey || '',
+    manualPixBeneficiaryName: dto.manualPixBeneficiaryName || '',
+    manualPixTermsAccepted: Boolean(dto.manualPixTermsAcceptedAt),
+    manualPixTermsAcceptedAt: dto.manualPixTermsAcceptedAt || null,
+    manualPixAllowProductionBeforeConfirmation: Boolean(dto.manualPixAllowProductionBeforeConfirmation),
   };
+}
+
+function resolveDeliveryCheckoutMode(value) {
+  if (value === 'MANUAL_PIX' || value === 'DISABLED' || value === 'ONLINE') return value;
+  return 'ONLINE';
 }
 
 function resolveOnlineProvider(value) {
@@ -339,7 +351,7 @@ export function newSecretOrOmit(value) {
 // Campos do pagamento online do Delivery. O salvar do salão não os envia: o servidor mantém
 // o que já está gravado e não revalida credenciais (ex.: Pix online sem token do Mercado Pago).
 export function isDeliveryOnlinePaymentField(key) {
-  return /^(online|mercadoPago|pagbank|asaas|deliveryOnline)/.test(String(key));
+  return /^(online|mercadoPago|pagbank|asaas|deliveryOnline|deliveryCheckout|manualPix)/.test(String(key));
 }
 
 export function withoutDeliveryOnlinePayment(payload) {
@@ -387,6 +399,12 @@ export function toPaymentPayload(ui) {
     deliveryOnlineProvider: resolveOnlineProvider(ui.deliveryOnlineProvider),
     pagbankEnvironment: ui.pagbankEnvironment === 'sandbox' ? 'sandbox' : 'prod',
     asaasEnvironment: ui.asaasEnvironment === 'sandbox' ? 'sandbox' : 'prod',
+    deliveryCheckoutMode: resolveDeliveryCheckoutMode(ui.deliveryCheckoutMode),
+    manualPixKeyType: ui.manualPixKeyType || 'RANDOM',
+    manualPixKey: String(ui.manualPixKey || '').trim(),
+    manualPixBeneficiaryName: String(ui.manualPixBeneficiaryName || '').trim(),
+    manualPixTermsAccepted: Boolean(ui.manualPixTermsAccepted),
+    manualPixAllowProductionBeforeConfirmation: Boolean(ui.manualPixAllowProductionBeforeConfirmation),
   };
   if ([tablePaymentProvider, comandaPaymentProvider, counterPaymentProvider].includes('INFINITEPAY')
     || resolveOnlineProvider(ui.deliveryOnlineProvider) === 'INFINITEPAY') {
