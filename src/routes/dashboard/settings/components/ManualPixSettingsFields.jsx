@@ -1,7 +1,7 @@
 import { Alert, Box, Checkbox, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material';
 import { MANUAL_PIX_KEY_TYPES, maskPixKey, pixKeyPlaceholder } from '../utils/manualPixKey';
 
-export function ManualPixSettingsFields({ settings, onSettingChange, error }) {
+export function ManualPixSettingsFields({ settings, onSettingChange, error, errorRef }) {
   const keyType = settings.manualPixKeyType || 'RANDOM';
   const markTermsDirty = () => {
     if (settings.manualPixTermsAccepted) onSettingChange('manualPixTermsAccepted', null, false);
@@ -75,7 +75,7 @@ export function ManualPixSettingsFields({ settings, onSettingChange, error }) {
       <Typography className="setting-hint" variant="body2">
         Permite que pedidos realizados por Pix manual sejam encaminhados para a cozinha antes da conferência do pagamento.
       </Typography>
-      {error ? <Alert severity="error">{error}</Alert> : null}
+      {error ? <Alert ref={errorRef} severity="error">{error}</Alert> : null}
     </Box>
   );
 }

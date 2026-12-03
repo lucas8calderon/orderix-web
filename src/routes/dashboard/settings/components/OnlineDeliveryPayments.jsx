@@ -68,6 +68,7 @@ export function OnlineDeliveryPayments({
   settings,
   onSettingChange,
   onSave,
+  onToast,
   switchStyles,
   saving,
 }) {
@@ -97,6 +98,7 @@ export function OnlineDeliveryPayments({
   const [testing, setTesting] = useState(false);
   const [testMessage, setTestMessage] = useState('');
   const [modeError, setModeError] = useState('');
+  const modeErrorRef = useRef(null);
   const checkoutMode = resolveDeliveryCheckoutMode(settings.deliveryCheckoutMode);
   const [pixPausedForMissingToken, setPixPausedForMissingToken] = useState(false);
   const oauthAvailable = Boolean(settings.mercadoPagoOauthAvailable);
@@ -194,11 +196,17 @@ export function OnlineDeliveryPayments({
     onSettingChange('deliveryCheckoutMode', null, mode);
   };
 
+  useEffect(() => {
+    if (!modeError) return;
+    modeErrorRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }, [modeError]);
+
   const saveOnlinePayments = () => {
     if (checkoutMode === 'MANUAL_PIX') {
       const problem = manualPixSaveError({ ...settings, deliveryCheckoutMode: 'MANUAL_PIX' });
       if (problem) {
         setModeError(problem);
+        onToast?.(problem, 'error');
         return;
       }
     }
@@ -294,7 +302,12 @@ export function OnlineDeliveryPayments({
         ))}
       </RadioGroup>
       {checkoutMode === 'MANUAL_PIX' ? (
-        <ManualPixSettingsFields settings={settings} onSettingChange={onSettingChange} error={modeError} />
+        <ManualPixSettingsFields
+          settings={settings}
+          onSettingChange={onSettingChange}
+          error={modeError}
+          errorRef={modeErrorRef}
+        />
       ) : null}
       {checkoutMode === 'DISABLED' ? (
         <Typography className="setting-hint" variant="body2">
