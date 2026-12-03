@@ -110,6 +110,13 @@ const DEFAULT_PAYMENT = {
   asaasApiKey: '',
   asaasPublicKey: '',
   asaasWebhookToken: '',
+  deliveryCheckoutMode: 'ONLINE',
+  manualPixKeyType: 'RANDOM',
+  manualPixKey: '',
+  manualPixBeneficiaryName: '',
+  manualPixTermsAccepted: false,
+  manualPixTermsAcceptedAt: null,
+  manualPixAllowProductionBeforeConfirmation: false,
 };
 
 const DEFAULT_PUBLIC_MENU = {
@@ -563,6 +570,12 @@ export const useSettingsState = () => {
         asaasApiKey: paymentSettings.asaasApiKey,
         asaasPublicKey: paymentSettings.asaasPublicKey,
         asaasWebhookToken: paymentSettings.asaasWebhookToken,
+        deliveryCheckoutMode: paymentSettings.deliveryCheckoutMode,
+        manualPixKeyType: paymentSettings.manualPixKeyType,
+        manualPixKey: paymentSettings.manualPixKey,
+        manualPixBeneficiaryName: paymentSettings.manualPixBeneficiaryName,
+        manualPixTermsAccepted: paymentSettings.manualPixTermsAccepted,
+        manualPixAllowProductionBeforeConfirmation: paymentSettings.manualPixAllowProductionBeforeConfirmation,
       }, { scope: section === 'onlinePayments' ? 'all' : 'salon' });
       setSettings((prev) => ({ ...prev, ...payment }));
       showToast(

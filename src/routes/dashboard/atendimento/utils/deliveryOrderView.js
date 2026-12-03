@@ -76,13 +76,36 @@ export function isOpenDeliveryOrder(order) {
   return status === 'ACTIVE' || status === 'HELD';
 }
 
+export function isUnconfirmedManualPix(order) {
+  if (order?.manualPix !== true) return false;
+  const financial = String(order?.manualPixStatus || 'PENDING').toUpperCase();
+  return financial !== 'APPROVED' && financial !== 'PAID' && financial !== 'PAID_EXTERNALLY';
+}
+
+export function manualPixFinancialLabel(order) {
+  const financial = String(order?.manualPixStatus || 'PENDING').toUpperCase();
+  if (financial === 'APPROVED' || financial === 'PAID' || financial === 'PAID_EXTERNALLY') return 'Pagamento confirmado';
+  if (financial === 'PENDING_CONFIRMATION') return 'Aguardando conferência';
+  if (financial === 'CANCELLED') return 'Cancelado';
+  return 'Aguardando pagamento';
+}
+
 export function isPendingStoreCharge(order) {
   if (!isOpenDeliveryOrder(order)) return false;
+  if (order?.manualPix === true) return isUnconfirmedManualPix(order);
   if (String(order?.status || '').toUpperCase() === 'HELD') return true;
   return order?.onlinePayment !== true;
 }
 
 export function deliveryPaymentLabel(order) {
+  if (order?.manualPix === true) {
+    const operational = String(order?.status || '').toUpperCase();
+    const financial = String(order?.manualPixStatus || 'PENDING').toUpperCase();
+    if (operational === 'CANCELLED') return 'Pix manual · pedido cancelado';
+    if (financial === 'APPROVED' || financial === 'PAID' || financial === 'PAID_EXTERNALLY') return 'Pix manual · pago';
+    if (financial === 'PENDING_CONFIRMATION') return 'Pix manual · aguardando conferência';
+    return 'Pix manual · aguardando pagamento';
+  }
   const status = String(order?.status || '').toUpperCase();
   if (status === 'CANCELLED') return 'Cancelado';
   if (status === 'CLOSED') return 'Pago';

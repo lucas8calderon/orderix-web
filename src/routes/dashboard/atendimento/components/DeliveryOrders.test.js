@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DeliveryOrders } from './DeliveryOrders';
-import { listDeliveryOrders } from '../service/deliveryOrderService';
+import { confirmManualPix, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
   deliveryOrderTotal,
   deliveryPaymentLabel,
@@ -12,6 +12,7 @@ import {
 
 jest.mock('../service/deliveryOrderService', () => ({
   listDeliveryOrders: jest.fn(),
+  confirmManualPix: jest.fn(),
 }));
 
 jest.mock('react-beautiful-dnd', () => ({
@@ -355,6 +356,50 @@ describe('delivery no atendimento', () => {
     expect(screen.getByText('#3')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.queryByText('Informe o endereço para incluir na rota')).not.toBeInTheDocument();
+  });
+
+  it('confirma o Pix manual sem abrir a cobrança da entrega', async () => {
+    confirmManualPix.mockResolvedValue({
+      data: {
+        id: 70,
+        status: 'ACTIVE',
+        manualPix: true,
+        manualPixStatus: 'APPROVED',
+        onlinePayment: false,
+      },
+    });
+    listDeliveryOrders.mockResolvedValue({
+      data: [{
+        id: 70,
+        status: 'HELD',
+        customerName: 'Cliente Pix',
+        displayCode: '0070',
+        orderSource: 'DELIVERY',
+        deliveryFulfillment: 'DELIVERY',
+        kitchenStatus: 'NEW',
+        onlinePayment: false,
+        manualPix: true,
+        manualPixStatus: 'PENDING_CONFIRMATION',
+        manualPixReportedAt: '2026-12-03T15:04:00',
+        totalAmount: 49.9,
+        products: [{ id: 1, name: 'Suco', quantity: 1, value: 49.9 }],
+      }],
+    });
+    const onOpenAccount = jest.fn();
+    render(<DeliveryOrders onOpenAccount={onOpenAccount} floorVersion={0} />);
+
+    expect(await screen.findByText('Forma de pagamento: Pix manual')).toBeInTheDocument();
+    expect(screen.getByText('Status financeiro: Aguardando conferência')).toBeInTheDocument();
+    expect(screen.getByText(/Cliente informou o pagamento em/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar recebimento' }));
+    expect(await screen.findByText(/Você verificou o recebimento de R\$ 49,90/)).toBeInTheDocument();
+    const actions = screen.getAllByRole('button', { name: 'Confirmar recebimento' });
+    fireEvent.click(actions[actions.length - 1]);
+
+    await waitFor(() => expect(confirmManualPix).toHaveBeenCalledWith(70));
+    expect(onOpenAccount).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Pix manual . pago/)).toBeInTheDocument();
+    expect(screen.getByText('Status financeiro: Pagamento confirmado')).toBeInTheDocument();
   });
 
   it('mostra o erro da API', async () => {

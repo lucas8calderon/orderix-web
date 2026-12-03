@@ -62,6 +62,7 @@ import DeliveryAccountBar from './components/DeliveryAccountBar';
 import DeliveryAuthDialog from './components/DeliveryAuthDialog';
 import DeliveryPaymentGroups from './components/DeliveryPaymentGroups';
 import DeliveryPixCheckout from './components/DeliveryPixCheckout';
+import ManualPixCheckout from './components/ManualPixCheckout';
 import { collectFeaturedProducts, collectPromoBanners } from './utils/catalogHighlights';
 import { draftLineTotal } from './utils/draftLineTotal';
 import { activeVariations, formatProductPrice } from '../dashboard/menu/utils/productVariations';
@@ -173,6 +174,8 @@ export default function PublicDelivery() {
   const lastLookedUpCep = useRef('');
   const autoAppliedAddressRef = useRef(false);
   const [pixOpen, setPixOpen] = useState(false);
+  const [manualPixOpen, setManualPixOpen] = useState(false);
+  const [manualPixOrder, setManualPixOrder] = useState(null);
   const [pixPayment, setPixPayment] = useState(null);
   const [cardOpen, setCardOpen] = useState(false);
   const [cardOrder, setCardOrder] = useState(null);
@@ -732,7 +735,10 @@ export default function PublicDelivery() {
       return `Pedido mínimo de ${formatCurrency(catalog.minOrder)}.`;
     }
     const paymentOptions = channelPaymentOptions(catalog, checkout.fulfillment);
-    if (!paymentOptions.showPayOnFulfillment && !paymentOptions.showOnline) {
+    if (checkout.manualPix && !paymentOptions.manualPix) {
+      return 'O Pix desta loja não está disponível.';
+    }
+    if (!paymentOptions.showPayOnFulfillment && !paymentOptions.showOnline && !paymentOptions.manualPix) {
       if (paymentOptions.prepaid) {
         return 'Esta loja exige pagamento antecipado e nenhum meio online (Pix ou cartão) está disponível no momento.';
       }
@@ -741,7 +747,7 @@ export default function PublicDelivery() {
     if (checkout.onlinePayment && !paymentOptions.prepaid) {
       return 'Esta loja não aceita pagamento antecipado neste tipo de pedido.';
     }
-    if (!checkout.onlinePayment && !paymentOptions.showPayOnFulfillment) {
+    if (!checkout.onlinePayment && !checkout.manualPix && !paymentOptions.showPayOnFulfillment) {
       return 'Esta loja exige pagamento online antes de produzir o pedido.';
     }
     if (checkout.paymentMethod === 'CASH' && checkout.needsChange) {
@@ -793,8 +799,10 @@ export default function PublicDelivery() {
         customerPhone: phoneDigits(checkout.customerPhone),
         fulfillment: checkout.fulfillment,
         paymentMethod: checkout.paymentMethod,
+        manualPix: Boolean(catalog?.manualPixEnabled && checkout.manualPix && !checkout.onlinePayment),
         onlinePayment: Boolean(
-          channelPaymentOptions(catalog, checkout.fulfillment).prepaid
+          !checkout.manualPix
+          && channelPaymentOptions(catalog, checkout.fulfillment).prepaid
           && (
             (catalog?.onlinePixEnabled && checkout.onlinePayment && checkout.paymentMethod === 'PIX')
             || (catalog?.onlineCardEnabled && checkout.onlinePayment && checkout.paymentMethod === 'CREDIT')
@@ -868,6 +876,13 @@ export default function PublicDelivery() {
       }
       setCheckoutOpen(false);
       setCartOpen(false);
+      if (response.data?.manualPix && response.data?.manualPixPayment) {
+        clearCart(slug);
+        setCart({ items: [] });
+        setManualPixOrder(response.data);
+        setManualPixOpen(true);
+        return;
+      }
       const infinitePay = catalog?.onlinePaymentProvider === 'INFINITEPAY';
       if (infinitePay && payload.onlinePayment && response.data?.id && publicToken) {
         try {
@@ -1561,6 +1576,7 @@ export default function PublicDelivery() {
             checkout={checkout}
             onChange={setCheckout}
             onlinePixEnabled={Boolean(catalog?.onlinePixEnabled)}
+            manualPixEnabled={Boolean(catalog?.manualPixEnabled)}
             onlineCardEnabled={Boolean(catalog?.onlineCardEnabled)}
             onlinePaymentProvider={catalog?.onlinePaymentProvider || 'MERCADOPAGO'}
             acceptPayOnFulfillment={channelPaymentOptions(catalog, checkout.fulfillment).showPayOnFulfillment}
@@ -1609,6 +1625,30 @@ export default function PublicDelivery() {
           <Button className="delivery-checkout-back" onClick={() => setCheckoutOpen(false)}>Voltar</Button>
         </DialogActions>
       </Dialog>
+      <ManualPixCheckout
+        open={manualPixOpen}
+        orderCode={manualPixOrder?.displayCode || manualPixOrder?.id}
+        payment={manualPixOrder?.manualPixPayment}
+        slug={slug}
+        orderId={manualPixOrder?.id}
+        publicToken={manualPixOrder?.publicToken}
+        onClose={() => {
+          const token = manualPixOrder?.publicToken;
+          setManualPixOpen(false);
+          if (token) navigate(`/delivery/pedido/${token}`, { state: { slug, order: manualPixOrder } });
+        }}
+        onReported={(next) => {
+          const token = manualPixOrder?.publicToken;
+          const order = {
+            ...manualPixOrder,
+            manualPixPayment: next,
+            paymentStatus: next?.financialStatus,
+          };
+          setManualPixOrder(order);
+          setManualPixOpen(false);
+          if (token) navigate(`/delivery/pedido/${token}`, { state: { slug, order } });
+        }}
+      />
       <DeliveryPixCheckout
         open={pixOpen}
         payment={pixPayment}

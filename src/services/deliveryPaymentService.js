@@ -33,6 +33,13 @@ function withNormalizedPix(promise) {
   }));
 }
 
+export function reportManualPixPayment(slug, orderId, publicToken) {
+  return axios.post(
+    `${API_BASE_URL}/api/public/delivery/${encodeURIComponent(slug)}/orders/${orderId}/manual-pix/reported`,
+    { publicToken }
+  );
+}
+
 export function createDeliveryPixPayment(slug, orderId, idempotencyKey) {
   return withNormalizedPix(
     axios.post(

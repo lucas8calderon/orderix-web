@@ -399,6 +399,9 @@ describe('salvar do salão sem o pagamento online do delivery', () => {
       pagbankEnvironment: 'prod',
       asaasEnvironment: 'prod',
       infinitePayHandle: 'loja',
+      deliveryCheckoutMode: 'MANUAL_PIX',
+      manualPixKey: 'chave',
+      manualPixBeneficiaryName: 'Loja',
     })).toEqual({
       acceptedMethods: ['PIX'],
       counterPaymentMode: 'MANUAL_CONFIRMATION',

@@ -239,7 +239,8 @@ export function getEstimateCopy(fulfillment) {
     : 'Previsão de entrega';
 }
 
-export function formatPaymentLabel(paymentMethod, fulfillment, onlinePayment) {
+export function formatPaymentLabel(paymentMethod, fulfillment, onlinePayment, manualPix) {
+  if (manualPix) return 'Pix';
   const method = PAYMENT_LABELS[paymentMethod] || paymentMethod || 'Pagamento';
   if (onlinePayment && String(paymentMethod || '').toUpperCase() === 'PIX') {
     return 'Pix online';

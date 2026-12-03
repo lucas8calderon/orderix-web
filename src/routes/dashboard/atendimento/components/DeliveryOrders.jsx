@@ -1,11 +1,11 @@
 import * as React from 'react';
 import { useEffect, useState } from 'react';
-import { Box, Button, Card, CardActionArea, CardContent, Chip, Grid, Typography } from '@mui/material';
+import { Box, Button, Card, CardActionArea, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Typography } from '@mui/material';
 import { EmptyState } from '../../../../commons/components/EmptyState';
 import { Loading } from '../../../../commons/components/Loading';
 import { formatCurrency } from '../../../../services/accessControl';
 import { formatOrderDisplayCode } from '../../../../services/salesChannel';
-import { listDeliveryOrders } from '../service/deliveryOrderService';
+import { confirmManualPix, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
   deliveryChargeParts,
   deliveryOrderTotal,
@@ -14,15 +14,29 @@ import {
   isOpenDeliveryOrder,
   isPendingStoreCharge,
   isPickupOrder,
+  isUnconfirmedManualPix,
+  manualPixFinancialLabel,
   kitchenStatusLabel,
   promoDiscountLabel,
   summarizeOrderItems,
 } from '../utils/deliveryOrderView';
 
+function formatReportedAt(value) {
+  if (!value) return '';
+  const date = Array.isArray(value)
+    ? new Date(value[0], (value[1] || 1) - 1, value[2] || 1, value[3] || 0, value[4] || 0, value[5] || 0)
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+}
+
 export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirming, setConfirming] = useState(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmError, setConfirmError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +62,29 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
       cancelled = true;
     };
   }, [floorVersion]);
+
+  const submitManualPix = async () => {
+    if (!confirming || confirmBusy) return;
+    setConfirmBusy(true);
+    setConfirmError('');
+    try {
+      const response = await confirmManualPix(confirming.id);
+      setOrders((prev) => {
+        const next = prev.map((item) => (
+          item.id === confirming.id
+            ? { ...item, ...response.data, products: item.products }
+            : item
+        ));
+        onCountChange?.(next.filter(isPendingStoreCharge).length);
+        return next;
+      });
+      setConfirming(null);
+    } catch (err) {
+      setConfirmError(err?.response?.data?.message || 'Não foi possível confirmar o recebimento.');
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
 
   if (loading && orders.length === 0) {
     return <Loading loadingMessage="Carregando pedidos de delivery..." />;
@@ -76,6 +113,7 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
         {orders.map((order) => {
           const code = formatOrderDisplayCode(order);
           const pending = isPendingStoreCharge(order);
+          const manualPending = isUnconfirmedManualPix(order);
           const pickup = isPickupOrder(order);
           const lines = summarizeOrderItems(order);
           const parts = deliveryChargeParts(order);
@@ -124,6 +162,19 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
                 {' · '}
                 {deliveryPaymentLabel(order)}
               </Typography>
+              {order.manualPix ? (
+                <Box sx={{ mt: 0.5 }}>
+                  <Typography variant="body2">Forma de pagamento: Pix manual</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Status financeiro: {manualPixFinancialLabel(order)}
+                  </Typography>
+                  {order.manualPixReportedAt ? (
+                    <Typography variant="body2" color="text.secondary">
+                      Cliente informou o pagamento em {formatReportedAt(order.manualPixReportedAt)}
+                    </Typography>
+                  ) : null}
+                </Box>
+              ) : null}
             </CardContent>
           );
 
@@ -140,15 +191,23 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
                 {pending ? (
                   <>
                     <CardActionArea
-                      onClick={receive}
+                      onClick={manualPending ? () => { setConfirmError(''); setConfirming(order); } : receive}
                       sx={{ flex: 1, display: 'flex', alignItems: 'stretch', justifyContent: 'flex-start' }}
-                      aria-label={`Receber pagamento do pedido ${code} de ${order.customerName || 'cliente'}`}
+                      aria-label={manualPending
+                        ? `Confirmar recebimento do pedido ${code}`
+                        : `Receber pagamento do pedido ${code} de ${order.customerName || 'cliente'}`}
                     >
                       {content}
                     </CardActionArea>
                     <Box sx={{ px: 1, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
-                      <Button fullWidth variant="contained" disableElevation onClick={receive} sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px' }}>
-                        Receber e finalizar
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        disableElevation
+                        onClick={manualPending ? () => { setConfirmError(''); setConfirming(order); } : receive}
+                        sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px' }}
+                      >
+                        {manualPending ? 'Confirmar recebimento' : 'Receber e finalizar'}
                       </Button>
                     </Box>
                   </>
@@ -158,6 +217,26 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
           );
         })}
       </Grid>
+      <Dialog open={Boolean(confirming)} onClose={() => { if (!confirmBusy) setConfirming(null); }} fullWidth maxWidth="xs">
+        <DialogTitle>Confirmar recebimento do Pix</DialogTitle>
+        <DialogContent>
+          <Typography>
+            Você verificou o recebimento de {formatCurrency(confirming ? deliveryOrderTotal(confirming) : 0)} na conta bancária do estabelecimento?
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            Confirme somente após verificar que o valor foi efetivamente recebido.
+          </Typography>
+          {confirmError ? (
+            <Typography color="error" variant="body2" sx={{ mt: 1 }}>{confirmError}</Typography>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirming(null)} disabled={confirmBusy}>Cancelar</Button>
+          <Button variant="contained" onClick={submitManualPix} disabled={confirmBusy}>
+            {confirmBusy ? 'Confirmando...' : 'Confirmar recebimento'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

@@ -1,0 +1,55 @@
+.delivery-pay-modes {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.delivery-pay-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: 12px;
+  background: #fff;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.delivery-pay-mode.is-selected {
+  border-color: #2563eb;
+  background: #f8fbff;
+}
+
+.delivery-pay-mode-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.delivery-pay-mode-title {
+  font-weight: 700;
+  color: var(--color-text-primary, #0f172a);
+}
+
+.delivery-pay-mode-desc {
+  color: var(--color-text-secondary, #64748b);
+  font-size: 0.875rem;
+}
+
+.delivery-pay-mode-panel {
+  animation: delivery-pay-mode-in 160ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-pay-mode,
+  .delivery-pay-mode-panel {
+    transition: none;
+    animation: none;
+  }
+}
+
+@keyframes delivery-pay-mode-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
