@@ -1,10 +1,19 @@
+import { useState } from 'react';
 import { Alert, Box, Checkbox, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material';
 import { MANUAL_PIX_KEY_TYPES, maskPixKey, pixKeyPlaceholder } from '../utils/manualPixKey';
 
 export function ManualPixSettingsFields({ settings, onSettingChange, error, errorRef }) {
   const keyType = settings.manualPixKeyType || 'RANDOM';
-  const markTermsDirty = () => {
-    if (settings.manualPixTermsAccepted) onSettingChange('manualPixTermsAccepted', null, false);
+  const [termsCleared, setTermsCleared] = useState(false);
+  const clearTermsIfNeeded = () => {
+    if (!settings.manualPixTermsAccepted) return;
+    onSettingChange('manualPixTermsAccepted', null, false);
+    setTermsCleared(true);
+  };
+  const changeKey = (next) => {
+    if (next === (settings.manualPixKey || '')) return;
+    onSettingChange('manualPixKey', null, next);
+    clearTermsIfNeeded();
   };
 
   return (
@@ -14,9 +23,10 @@ export function ManualPixSettingsFields({ settings, onSettingChange, error, erro
         label="Tipo de chave Pix"
         value={keyType}
         onChange={(event) => {
+          if (event.target.value === keyType) return;
           onSettingChange('manualPixKeyType', null, event.target.value);
           onSettingChange('manualPixKey', null, '');
-          markTermsDirty();
+          clearTermsIfNeeded();
         }}
         className="setting-input"
         fullWidth
@@ -29,10 +39,7 @@ export function ManualPixSettingsFields({ settings, onSettingChange, error, erro
         label="Chave Pix"
         value={settings.manualPixKey || ''}
         placeholder={pixKeyPlaceholder(keyType)}
-        onChange={(event) => {
-          onSettingChange('manualPixKey', null, maskPixKey(keyType, event.target.value));
-          markTermsDirty();
-        }}
+        onChange={(event) => changeKey(maskPixKey(keyType, event.target.value))}
         className="setting-input"
         fullWidth
         required
@@ -42,8 +49,10 @@ export function ManualPixSettingsFields({ settings, onSettingChange, error, erro
         label="Nome do beneficiário"
         value={settings.manualPixBeneficiaryName || ''}
         onChange={(event) => {
-          onSettingChange('manualPixBeneficiaryName', null, event.target.value.slice(0, 140));
-          markTermsDirty();
+          const next = event.target.value.slice(0, 140);
+          if (next === (settings.manualPixBeneficiaryName || '')) return;
+          onSettingChange('manualPixBeneficiaryName', null, next);
+          clearTermsIfNeeded();
         }}
         className="setting-input"
         fullWidth
@@ -54,11 +63,22 @@ export function ManualPixSettingsFields({ settings, onSettingChange, error, erro
         <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Confirmação manual de pagamento</Typography>
         Nesta modalidade, a Weper não realiza a confirmação automática dos pagamentos. É de responsabilidade do estabelecimento verificar o recebimento do valor junto à sua instituição bancária e confirmar o pagamento no sistema.
       </Alert>
+      {termsCleared ? (
+        <Alert severity="info">
+          A chave ou o beneficiário mudou. Marque a confirmação de novo para gravar.
+        </Alert>
+      ) : null}
       <FormControlLabel
+        sx={{ alignItems: 'flex-start', mx: 0 }}
         control={(
           <Checkbox
             checked={Boolean(settings.manualPixTermsAccepted)}
-            onChange={(event) => onSettingChange('manualPixTermsAccepted', null, event.target.checked)}
+            color={error ? 'error' : 'primary'}
+            sx={{ pt: 0.25 }}
+            onChange={(event, checked) => {
+              onSettingChange('manualPixTermsAccepted', null, checked);
+              if (checked) setTermsCleared(false);
+            }}
           />
         )}
         label="Estou ciente de que os pagamentos realizados por Pix manual precisam ser conferidos e confirmados pelo meu estabelecimento."

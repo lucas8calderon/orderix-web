@@ -37,7 +37,7 @@ describe('chave Pix manual', () => {
       manualPixKey: 'financeiro@loja.com.br',
       manualPixBeneficiaryName: 'Loja',
       manualPixTermsAccepted: false,
-    })).toMatch(/conferir/);
+    })).toMatch(/Estou ciente/);
     expect(manualPixSaveError({
       deliveryCheckoutMode: 'MANUAL_PIX',
       manualPixKeyType: 'EMAIL',

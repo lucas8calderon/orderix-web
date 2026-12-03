@@ -503,6 +503,24 @@ describe('OnlineDeliveryPayments', () => {
     expect(screen.getByText('Informe a chave Pix.')).toBeInTheDocument();
   });
 
+  it('pede a caixa de confirmação antes de gravar o Pix manual', () => {
+    const onSave = jest.fn();
+    const onToast = jest.fn();
+    const onSettingChange = jest.fn();
+    renderSection({
+      deliveryCheckoutMode: 'MANUAL_PIX',
+      manualPixKeyType: 'EMAIL',
+      manualPixKey: 'financeiro@loja.com.br',
+      manualPixBeneficiaryName: 'Loja',
+      manualPixTermsAccepted: false,
+    }, onSettingChange, onSave, onToast);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Estou ciente/ }));
+    expect(onSettingChange).toHaveBeenCalledWith('manualPixTermsAccepted', null, true);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onToast.mock.calls[0][0]).toMatch(/Estou ciente/);
+  });
+
   it('salva o Pix manual quando a chave, o beneficiário e o aceite estão preenchidos', () => {
     const onSave = jest.fn();
     renderSection({
