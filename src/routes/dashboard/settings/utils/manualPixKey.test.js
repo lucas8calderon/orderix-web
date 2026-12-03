@@ -22,7 +22,10 @@ describe('chave Pix manual', () => {
     expect(pixKeyError('PHONE', '(11) 98888-7777')).toBe('');
     expect(pixKeyError('PHONE', '123')).toBe('Telefone inválido. Use DDD e número.');
     expect(pixKeyError('RANDOM', 'e89c1c4c-8648-4089-901d-fd9ec1f3d1e2')).toBe('');
+    expect(pixKeyError('RANDOM', 'e89c1c4c86484089901dfd9ec1f3d1e2')).toBe('');
     expect(pixKeyError('RANDOM', 'nao-e-uuid')).toBe('A chave aleatória precisa ser um UUID.');
+    expect(maskPixKey('RANDOM', 'E89C1C4C86484089901DFD9EC1F3D1E2'))
+      .toBe('e89c1c4c-8648-4089-901d-fd9ec1f3d1e2');
     expect(maskPixKey('CPF', '52998224725')).toBe('529.982.247-25');
     expect(maskPixKey('PHONE', '11988887777')).toBe('(11) 98888-7777');
   });

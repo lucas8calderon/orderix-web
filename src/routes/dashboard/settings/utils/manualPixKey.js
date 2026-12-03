@@ -15,7 +15,7 @@ export function maskPixKey(type, value) {
   if (type === 'CNPJ') return maskCnpj(raw);
   if (type === 'PHONE') return maskPhone(raw);
   if (type === 'EMAIL') return raw.trim().slice(0, 77);
-  return raw.trim().slice(0, 36);
+  return maskRandom(raw);
 }
 
 export function pixKeyPlaceholder(type) {
@@ -33,8 +33,22 @@ export function pixKeyError(type, value) {
   if (type === 'CNPJ' && !validCnpj(text)) return 'CNPJ inválido.';
   if (type === 'EMAIL' && !EMAIL.test(text.toLowerCase())) return 'E-mail inválido.';
   if (type === 'PHONE' && !validPhone(text)) return 'Telefone inválido. Use DDD e número.';
-  if (type === 'RANDOM' && !UUID.test(text)) return 'A chave aleatória precisa ser um UUID.';
+  if (type === 'RANDOM' && !isRandomKey(text)) return 'A chave aleatória precisa ser um UUID.';
   return '';
+}
+
+function maskRandom(value) {
+  const raw = String(value || '').trim().slice(0, 36);
+  const compact = raw.toLowerCase().replace(/[^0-9a-f]/g, '');
+  if (compact.length === 32 && !raw.includes('-')) {
+    return `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
+  }
+  return raw;
+}
+
+function isRandomKey(value) {
+  const text = String(value || '').trim().toLowerCase();
+  return UUID.test(text) || /^[0-9a-f]{32}$/.test(text);
 }
 
 export function resolveDeliveryCheckoutMode(value) {

@@ -577,6 +577,17 @@ export const useSettingsState = () => {
         manualPixTermsAccepted: paymentSettings.manualPixTermsAccepted,
         manualPixAllowProductionBeforeConfirmation: paymentSettings.manualPixAllowProductionBeforeConfirmation,
       }, { scope: section === 'onlinePayments' ? 'all' : 'salon' });
+      if (
+        section === 'onlinePayments'
+        && paymentSettings.deliveryCheckoutMode === 'MANUAL_PIX'
+        && (payment?.deliveryCheckoutMode !== 'MANUAL_PIX' || !String(payment?.manualPixKey || '').trim())
+      ) {
+        showToast(
+          'Os dados do Pix manual não foram gravados. Confira a chave, o nome do beneficiário e a confirmação.',
+          'error'
+        );
+        return false;
+      }
       setSettings((prev) => ({ ...prev, ...payment }));
       showToast(
         section === 'serviceFee'
