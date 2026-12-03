@@ -49,6 +49,7 @@ import {
     KITCHEN_PERIODS,
 } from './utils/kitchenPeriod';
 import { reconcileKitchenOrders } from './utils/kitchenReconcile';
+import { startAdaptivePoll } from '../../../services/storeSyncSocket';
 
 const KITCHEN_FILTERS = [
     ...SALES_CHANNEL_FILTERS,
@@ -222,12 +223,11 @@ export function Kitchen({ initialFilter }) {
         return () => window.clearTimeout(timer);
     }, [pulseOrderId]);
 
-    // Poll 12s: ~5 GET /kitchen/orders por loja/min por aba aberta.
-    // Baseline (sem WS): p95 = intervalo + RTT. Manter poll; WS só se a carga crescer.
+    // Recarrega a cada aviso do WebSocket /ws/sync (pedido novo, status, pagamento). Sem ele, poll
+    // de 12 s como antes; com ele conectado, só uma conferência a cada 60 s.
     useEffect(() => {
         loadOrders();
-        const timer = setInterval(loadOrders, POLL_MS);
-        return () => clearInterval(timer);
+        return startAdaptivePoll(loadOrders, { fastMs: POLL_MS });
     }, [loadOrders, period]);
 
     useEffect(() => {

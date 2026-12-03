@@ -3,6 +3,7 @@ import { getCurrentUser } from '../../../services/session';
 import { playNewOrderBeep, unlockOrderAlertSound } from './orderAlertSound';
 import { fetchStoreSyncSince, fetchStoreSyncStatus, NEW_ORDER_POLL_MS } from './storeSyncClient';
 import { createNewOrderTracker } from './newOrderTracker';
+import { startAdaptivePoll } from '../../../services/storeSyncSocket';
 
 export function useNewOrderAlert() {
   const [count, setCount] = useState(0);
@@ -64,7 +65,8 @@ export function useNewOrderAlert() {
     };
 
     enqueue(prime);
-    const timer = window.setInterval(() => enqueue(poll), NEW_ORDER_POLL_MS);
+    // Com o WebSocket conectado, o ping chama o poll na hora e o intervalo vira contingência (60 s).
+    const stopPolling = startAdaptivePoll(() => enqueue(poll), { fastMs: NEW_ORDER_POLL_MS });
     const onVisible = () => {
       if (!document.hidden) enqueue(poll);
     };
@@ -72,7 +74,7 @@ export function useNewOrderAlert() {
 
     return () => {
       stopped = true;
-      window.clearInterval(timer);
+      stopPolling();
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [storeId]);

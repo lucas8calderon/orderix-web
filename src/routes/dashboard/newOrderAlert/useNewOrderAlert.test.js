@@ -12,6 +12,13 @@ jest.mock('./orderAlertSound', () => ({
   playNewOrderBeep: jest.fn(),
 }));
 
+jest.mock('../../../services/storeSyncSocket', () => ({
+  startAdaptivePoll: (task, { fastMs }) => {
+    const timer = setInterval(task, fastMs);
+    return () => clearInterval(timer);
+  },
+}));
+
 jest.mock('./storeSyncClient', () => ({
   NEW_ORDER_POLL_MS: 40,
   fetchStoreSyncStatus: jest.fn(),

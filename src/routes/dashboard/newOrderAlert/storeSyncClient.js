@@ -3,10 +3,9 @@ import axios from 'axios';
 export const NEW_ORDER_POLL_MS = 8000;
 
 /**
- * A web não abre o STOMP em /ws/sync: o handshake exige Authorization e o
- * WebSocket do navegador não envia esse header. O ping STOMP só traz o cursor;
- * o Android também baixa GET /stores/me/sync. Este pull é o mesmo contrato,
- * limitado à loja do JWT.
+ * Pull dos eventos da loja (mesmo contrato do Android), limitado à loja do JWT.
+ * O ping do STOMP em /ws/sync (services/storeSyncSocket) só avisa que há algo
+ * novo; os eventos vêm daqui.
  */
 export async function fetchStoreSyncStatus() {
   const response = await axios.get('/stores/me/sync-status');
