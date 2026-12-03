@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, Dialog, DialogContent, TextField, Typography } from '@mui/material';
 import { formatCurrency } from '../../../services/accessControl';
 import { reportManualPixPayment } from '../../../services/deliveryPaymentService';
+import { buildWhatsAppUrl } from '../orderTrackingConfig';
 import './ManualPixCheckout.css';
 
 const STEPS = [
@@ -11,6 +12,16 @@ const STEPS = [
   'Realize o pagamento.',
   'Retorne e informe que realizou o pagamento.',
 ];
+
+export function manualPixReceiptMessage(orderCode, amount) {
+  return `olá, realizei o pedido ${String(orderCode || '').trim()} de valor ${formatCurrency(amount)}.`;
+}
+
+export function manualPixReceiptWhatsAppUrl(phone, orderCode, amount) {
+  const base = buildWhatsAppUrl(phone);
+  if (!base) return null;
+  return `${base}?text=${encodeURIComponent(manualPixReceiptMessage(orderCode, amount))}`;
+}
 
 export function pixAmountToCopy(amount) {
   const number = Number(amount);
@@ -51,6 +62,7 @@ export default function ManualPixCheckout({
   slug,
   orderId,
   publicToken,
+  storePhone,
   onClose,
   onReported,
 }) {
@@ -64,6 +76,7 @@ export default function ManualPixCheckout({
     : (localStatus || incoming);
   const reported = status === 'PENDING_CONFIRMATION' || status === 'APPROVED' || status === 'PAID';
   const confirmed = status === 'APPROVED' || status === 'PAID';
+  const receiptUrl = manualPixReceiptWhatsAppUrl(storePhone, orderCode, payment?.amount);
 
   const copyKey = async () => {
     const ok = await copyText(payment?.pixKey).catch(() => false);
@@ -125,6 +138,18 @@ export default function ManualPixCheckout({
           {reported ? 'Aguardando conferência' : sending ? 'Enviando...' : 'Já realizei o pagamento'}
         </Button>
       )}
+      {receiptUrl ? (
+        <Button
+          className="manual-pix-whatsapp"
+          variant="outlined"
+          component="a"
+          href={receiptUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Enviar comprovante WhatsApp
+        </Button>
+      ) : null}
       {!embedded && onClose ? (
         <Button onClick={onClose}>Acompanhar pedido</Button>
       ) : null}

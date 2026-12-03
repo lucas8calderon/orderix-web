@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import ManualPixCheckout, { pixAmountToCopy } from './ManualPixCheckout';
+import ManualPixCheckout, { manualPixReceiptWhatsAppUrl, pixAmountToCopy } from './ManualPixCheckout';
 import { reportManualPixPayment } from '../../../services/deliveryPaymentService';
 
 jest.mock('../../../services/deliveryPaymentService', () => ({
@@ -56,5 +56,33 @@ describe('ManualPixCheckout', () => {
       expect(onReported).toHaveBeenCalledWith(expect.objectContaining({ financialStatus: 'PENDING_CONFIRMATION' }));
     });
     expect(screen.getByRole('button', { name: 'Aguardando conferência' })).toBeDisabled();
+  });
+
+  it('abre o WhatsApp da loja com o número e o valor do pedido', () => {
+    render(
+      <ManualPixCheckout
+        embedded
+        orderCode="1042"
+        payment={payment}
+        storePhone="11988887777"
+      />
+    );
+    const link = screen.getByRole('link', { name: 'Enviar comprovante WhatsApp' });
+    const href = manualPixReceiptWhatsAppUrl('11988887777', '1042', 49.9);
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(decodeURIComponent(href)).toContain('olá, realizei o pedido 1042 de valor');
+    expect(decodeURIComponent(href)).toContain('49,90');
+  });
+
+  it('não oferece o WhatsApp quando a loja não tem telefone', () => {
+    render(
+      <ManualPixCheckout
+        embedded
+        orderCode="1042"
+        payment={payment}
+      />
+    );
+    expect(screen.queryByRole('link', { name: 'Enviar comprovante WhatsApp' })).not.toBeInTheDocument();
   });
 });
