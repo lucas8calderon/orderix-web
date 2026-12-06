@@ -37,7 +37,7 @@ export default function DeliveryStoreHeader({
   const addressHint = hasAddress
     ? (offersPickup(fulfillmentModes) && !offersDelivery(fulfillmentModes) ? 'Retirada' : 'Endereço')
     : '';
-  const todayHours = formatTodayHours(catalog.schedule);
+  const todayHours = formatTodayHours(catalog.schedule, new Date(), catalog.timezone);
   const estimateLabel = formatDeliveryEstimateLabel(catalog);
 
   return (

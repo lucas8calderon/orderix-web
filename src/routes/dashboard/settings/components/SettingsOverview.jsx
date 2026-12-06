@@ -89,8 +89,8 @@ export function SettingsOverview({ settings, onNavigate, onSettingChange, saving
   const bannerInputRef = useRef(null);
   const openNow = useMemo(() => {
     const schedule = normalizeSchedule(settings?.schedule?.length ? settings.schedule : createDefaultSchedule());
-    return isStoreOpenNow({ schedule });
-  }, [settings?.schedule]);
+    return isStoreOpenNow({ schedule, timeZone: settings?.timezone });
+  }, [settings?.schedule, settings?.timezone]);
   const status = useMemo(() => storeStatus(settings), [settings]);
   const pending = status.filter((item) => !item.ok).length;
   const logo = isBrandingImage(settings?.deliveryLogoUrl)
