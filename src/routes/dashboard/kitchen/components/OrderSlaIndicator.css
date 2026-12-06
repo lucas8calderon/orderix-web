@@ -1,9 +1,11 @@
 .order-sla {
   --order-sla-color: #22c55e;
   display: grid;
-  gap: 4px;
+  gap: 6px;
   margin-top: 8px;
-  min-height: 28px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-bg);
 }
 
 .order-sla--attention { --order-sla-color: #eab308; }
@@ -18,9 +20,9 @@
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
-  font-weight: 650;
+  font-weight: 700;
   color: var(--order-sla-color);
 }
 
@@ -44,13 +46,65 @@
 }
 
 .order-sla__icon.MuiSvgIcon-root {
+  font-size: 16px;
+}
+
+.order-sla__headline {
+  flex: 0 0 auto;
+  font-size: 26px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-sla__headline--sentence {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.order-sla__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.order-sla__meta span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-sla__meta span:last-child {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-sla--detailed {
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+}
+
+.order-sla--detailed .order-sla__flag {
   font-size: 13px;
 }
 
+.order-sla--detailed .order-sla__bar {
+  height: 8px;
+}
+
 .order-sla__bar {
-  height: 5px;
+  height: 4px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--order-sla-color) 18%, transparent);
+  background: var(--color-border);
   overflow: hidden;
 }
 
@@ -80,7 +134,7 @@
 }
 
 .kds-card--compact:has(.order-sla) .kds-card__inner {
-  height: 292px;
+  height: 314px;
 }
 
 .kds-card--sla-pulse:has(.order-sla--overdue) .kds-card__inner {
