@@ -561,13 +561,13 @@ export function CheckoutDialog({ open, target, refreshKey = 0, onClose, onPaid, 
                               {formatCurrency(productLineTotal(product))}
                             </Typography>
                           </Box>
-                          {selections.map((selection) => (
+                          {selections.map((selection, selectionIndex) => (
                             <Typography
-                              key={`${selection.groupName}-${selection.itemName}`}
+                              key={`${selection.groupName}-${selection.itemName}-${selectionIndex}`}
                               variant="body2"
                               sx={{ color: 'var(--color-text-secondary)' }}
                             >
-                              {selection.groupName}: {selection.itemName}
+                              {selection.groupName}: {Number(selection.quantity) > 1 ? `${selection.quantity}x ` : ''}{selection.itemName}
                               {selection.price > 0 ? ` (+${formatCurrency(selection.price)})` : ''}
                             </Typography>
                           ))}
