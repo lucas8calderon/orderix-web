@@ -31,7 +31,7 @@ export function KitchenOrderDialog({
   onAdvance,
   onCancel,
 }) {
-  const [showComplementary, setShowComplementary] = useState(false);
+  const [showComplementary, setShowComplementary] = useState(true);
   const dialogProps = useDialogResponsiveProps({
     paperSx: {
       backgroundColor: 'var(--color-surface-elevated)',
@@ -43,7 +43,7 @@ export function KitchenOrderDialog({
   });
 
   useEffect(() => {
-    setShowComplementary(false);
+    setShowComplementary(true);
   }, [order?.id]);
 
   const attention = order ? kitchenAttention(order) : null;
@@ -116,7 +116,10 @@ export function KitchenOrderDialog({
                 <Collapse in={showComplementary} timeout={180} unmountOnExit>
                   <dl id="kds-complementary-panel" className="kds-dialog__complementary-list">
                     {complementary.map((entry) => (
-                      <div key={entry.label} className="kds-dialog__complementary-row">
+                      <div
+                        key={entry.label}
+                        className={`kds-dialog__complementary-row${entry.emphasis ? ' kds-dialog__complementary-row--emphasis' : ''}`}
+                      >
                         <dt>{entry.label}</dt>
                         <dd>{entry.value}</dd>
                       </div>

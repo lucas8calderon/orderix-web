@@ -130,7 +130,7 @@ describe('card compacto do KDS', () => {
     expect(within(card(31)).queryByText('Produto 3')).not.toBeInTheDocument();
   });
 
-  it('esconde telefone, endereço e pagamento do card e deixa no modal recolhido', async () => {
+  it('esconde telefone, endereço e pagamento do card e abre o modal com complementares expandidas', async () => {
     await renderWith([apiOrder(7, {
       salesChannel: 'delivery',
       orderSource: 'DELIVERY',
@@ -148,13 +148,16 @@ describe('card compacto do KDS', () => {
     fireEvent.click(within(card(7)).getByRole('button', { name: /Detalhes do pedido/ }));
     const dialog = await screen.findByRole('dialog');
     const toggle = within(dialog).getByRole('button', { name: /Informações complementares/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(within(dialog).queryByText('11999998888')).not.toBeInTheDocument();
-
-    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(within(dialog).getByText('11999998888')).toBeInTheDocument();
     expect(within(dialog).getByText(/Rua das Flores, 10/)).toBeInTheDocument();
     expect(within(dialog).getByText('PIX')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => {
+      expect(within(dialog).queryByText('11999998888')).not.toBeInTheDocument();
+    });
   });
 
   it('separa canal e modalidade: delivery para entrega, delivery para retirada, mesa, comanda e balcão', async () => {

@@ -646,9 +646,13 @@ test('comanda mostra a entrega prevista a partir do horário do pedido', () => {
   };
   const window = receiptHtml({ orders: [order] }, { estimateMin: 30, estimateMax: 60, routeQrByOrderId: { 4781: QR_SVG } });
   expect(window).toContain('08/09/2026 - 19:38');
-  expect(window).toContain('Entrega prevista 20:08 - 20:38');
+  expect(window).toContain('<p class="center forecast"><strong>Entrega prevista 20:08 - 20:38</strong></p>');
+  expect(window).toContain('p.forecast { font-size: 16pt; font-weight: 700; }');
   const kitchen = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN, estimateMin: 30, estimateMax: 60 });
-  expect(kitchen).toContain('Entrega prevista 20:08 - 20:38');
+  expect(kitchen).toContain('<p class="center forecast"><strong>Entrega prevista 20:08 - 20:38</strong></p>');
+  const narrow = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN, paper: '58', estimateMin: 30, estimateMax: 60 });
+  expect(narrow).toContain('p.forecast { font-size: 14pt; font-weight: 700; }');
+  expect(narrow).toContain('<strong>Entrega prevista 20:08 - 20:38</strong>');
 
   const single = receiptHtml({
     orders: [{ ...order, createdAt: '2026-12-06T00:30:00' }],

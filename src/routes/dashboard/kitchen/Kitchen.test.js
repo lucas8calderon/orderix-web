@@ -85,6 +85,32 @@ describe('Kitchen channel filters', () => {
     expect(paymentFor('PIX')).toBe('PIX');
   });
 
+  it('destaca a entrega prevista copiada do pedido nas informações complementares', () => {
+    const forecastFor = (overrides) => mapKitchenOrder({
+      id: 263,
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      kitchenStatus: 'NEW',
+      createdAt: '2026-09-08T22:38:00',
+      products: [],
+      ...overrides,
+    }).complementary.find((entry) => entry.label === 'Entrega prevista');
+
+    const range = forecastFor({ slaStartedAt: '2026-09-08T22:38:00', slaMinMinutes: 30, slaMaxMinutes: 60 });
+    expect(range).toMatchObject({ value: '20:08 - 20:38', emphasis: true });
+
+    const single = forecastFor({ slaStartedAt: '2026-12-06T00:30:00', slaMinMinutes: 30, slaMaxMinutes: 30 });
+    expect(single.value).toBe('22:00');
+
+    expect(forecastFor({ slaMinMinutes: 30 })).toBeUndefined();
+    expect(forecastFor({
+      deliveryFulfillment: 'PICKUP',
+      slaStartedAt: '2026-09-08T22:38:00',
+      slaMinMinutes: 30,
+      slaMaxMinutes: 60,
+    })).toBeUndefined();
+  });
+
   it('permite finalizar dinheiro na entrega e mantém Pix e cartão online no caixa', () => {
     const mapped = (overrides) => mapKitchenOrder({
       id: 257,

@@ -7,6 +7,7 @@ import {
   salesChannelLabel,
 } from '../../../services/salesChannel';
 import { kitchenChannelTag, resolveKitchenFulfillment } from './utils/kitchenFulfillment';
+import { deliveryForecastClock } from '../../../printing/deliveryForecast';
 
 const PAYMENT_LABELS = {
   PIX: 'PIX',
@@ -70,7 +71,9 @@ export function kitchenComplementaryInfo(order) {
     order.deliveryCity,
     order.deliveryState,
   ].filter(Boolean).join(', ');
+  const forecast = deliveryForecastClock(order);
   return [
+    forecast ? { label: 'Entrega prevista', value: forecast, emphasis: true } : null,
     order.customerPhone ? { label: 'Telefone', value: String(order.customerPhone) } : null,
     address ? { label: 'Endereço', value: address } : null,
     order.deliveryReference ? { label: 'Referência', value: String(order.deliveryReference) } : null,

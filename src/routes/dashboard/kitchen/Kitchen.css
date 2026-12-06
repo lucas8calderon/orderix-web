@@ -772,6 +772,19 @@
   overflow-wrap: anywhere;
 }
 
+.kds-dialog__complementary-row--emphasis {
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.kds-dialog__complementary-row--emphasis dt,
+.kds-dialog__complementary-row--emphasis dd {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
 .kds-dialog__actions.MuiDialogActions-root {
   padding: 12px 24px 16px;
   gap: 8px;
