@@ -21,6 +21,7 @@ import {
   YAxis,
 } from 'recharts';
 import { formatCurrency } from '../../../services/accessControl';
+import { formatApiTime } from '../../../services/apiDateTime';
 import { Loading } from '../../../commons/components/Loading';
 import { useDashboardOverview } from './hook/useDashboardOverview';
 import './DashboardGerencial.css';
@@ -60,10 +61,7 @@ function previousLabel(period) {
 }
 
 function formatClock(dateTime) {
-  if (!dateTime) return '—';
-  const date = new Date(dateTime);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return formatApiTime(dateTime) || '—';
 }
 
 function operationTone(kind, operation) {

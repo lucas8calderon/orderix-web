@@ -1,3 +1,4 @@
+import { parseApiDateTime } from '../../../../services/apiDateTime';
 import { KITCHEN_LATE_AFTER_MS } from '../kitchenFilters';
 
 /** Faixa laranja: 75% do limite de atraso (15 min com o limite de 20 min). */
@@ -8,9 +9,8 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 function toMillis(value) {
-  if (value == null || value === '') return null;
-  const time = value instanceof Date ? value.getTime() : Date.parse(value);
-  return Number.isFinite(time) ? time : null;
+  const date = parseApiDateTime(value);
+  return date ? date.getTime() : null;
 }
 
 /** "Agora", "5 min", "1h 20min", "2 dias". */

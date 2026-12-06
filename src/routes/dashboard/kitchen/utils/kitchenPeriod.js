@@ -1,3 +1,4 @@
+import { parseApiDateTime } from '../../../../services/apiDateTime';
 import { isKitchenOrderFinished, kitchenStoppedAt } from './kitchenTime';
 
 /** Valores aceitos por GET /kitchen/orders?period=. */
@@ -28,7 +29,7 @@ export function kitchenPeriodStart(period, now = Date.now()) {
  */
 export function isWithinKitchenPeriod(order, period, now = Date.now()) {
   if (!isKitchenOrderFinished(order)) return true;
-  const created = order?.createdAt instanceof Date ? order.createdAt.getTime() : Date.parse(order?.createdAt);
+  const created = parseApiDateTime(order?.createdAt)?.getTime();
   const reference = kitchenStoppedAt(order) ?? (Number.isFinite(created) ? created : null);
   if (reference == null) return true;
   return reference >= kitchenPeriodStart(period, now);

@@ -2,6 +2,7 @@
  * Configuração central do acompanhamento público de pedidos Delivery.
  * Fonte de verdade de textos/passos: trackingStatus do backend (não inventar avanço no client).
  */
+import { formatApiTime } from '../../services/apiDateTime';
 
 export const TRACKING_STATUS = {
   WAITING_PAYMENT: 'WAITING_PAYMENT',
@@ -261,10 +262,7 @@ export function formatDeliveryAddressSummary(order) {
 }
 
 export function formatTime(value) {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return formatApiTime(value) || null;
 }
 
 export function formatEstimateWindow(from, to) {

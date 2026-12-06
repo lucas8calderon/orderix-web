@@ -47,7 +47,7 @@ describe('pedidos de balcão', () => {
   });
 
   it('formata o tempo de atendimento', () => {
-    const now = Date.parse('2026-10-28T15:00:00');
+    const now = Date.parse('2026-10-28T15:00:00Z');
     expect(elapsedLabel('2026-10-28T14:40:00', now)).toBe('20 min');
     expect(elapsedLabel('', now)).toBe('');
   });
