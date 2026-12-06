@@ -113,7 +113,14 @@ function cityLine(order) {
 function formatReceiptWhen(value) {
   const date = parseApiDateTime(value);
   if (!date) return '';
-  const parts = new Intl.DateTimeFormat('pt-BR', {
+  const parts = receiptClockParts(date);
+  const part = (type) => parts.find((item) => item.type === type)?.value || '';
+  if (!part('day') || !part('hour')) return '';
+  return `${part('day')}/${part('month')}/${part('year')} - ${part('hour')}:${part('minute')}`;
+}
+
+function receiptClockParts(date) {
+  return new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
@@ -122,9 +129,51 @@ function formatReceiptWhen(value) {
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(date);
-  const part = (type) => parts.find((item) => item.type === type)?.value || '';
-  if (!part('day') || !part('hour')) return '';
-  return `${part('day')}/${part('month')}/${part('year')} - ${part('hour')}:${part('minute')}`;
+}
+
+function receiptClock(date) {
+  const part = (type) => receiptClockParts(date).find((item) => item.type === type)?.value || '';
+  if (!part('hour') || !part('minute')) return '';
+  return `${part('hour')}:${part('minute')}`;
+}
+
+function forecastMinutes(value) {
+  const minutes = Number(value);
+  if (!Number.isFinite(minutes)) return null;
+  const whole = Math.trunc(minutes);
+  if (whole < 1 || whole > 240) return null;
+  return whole;
+}
+
+/** Mínimo e máximo gravados no pedido têm prioridade sobre a configuração atual da loja. */
+function forecastWindow(order, options) {
+  const savedMin = forecastMinutes(order?.slaMinMinutes);
+  const savedMax = forecastMinutes(order?.slaMaxMinutes);
+  if (savedMax != null && (savedMin == null || savedMin <= savedMax)) {
+    return { min: savedMin ?? savedMax, max: savedMax };
+  }
+  const storeMin = forecastMinutes(options?.estimateMin);
+  const storeMax = forecastMinutes(options?.estimateMax);
+  if (storeMax != null && (storeMin == null || storeMin <= storeMax)) {
+    return { min: storeMin ?? storeMax, max: storeMax };
+  }
+  return null;
+}
+
+/**
+ * "Entrega prevista 20:08 - 20:38" quando mínimo e máximo diferem.
+ * Com um único limite, sai só o horário do pedido somado a esse limite.
+ */
+function deliveryForecastText(order, options) {
+  if (fulfillmentMode(order) !== 'DELIVERY') return '';
+  const window = forecastWindow(order, options);
+  const start = parseApiDateTime(order?.slaStartedAt) || parseApiDateTime(order?.createdAt);
+  if (!window || !start) return '';
+  const from = receiptClock(new Date(start.getTime() + window.min * 60000));
+  const to = receiptClock(new Date(start.getTime() + window.max * 60000));
+  if (!to) return '';
+  if (window.min === window.max || !from || from === to) return `Entrega prevista ${to}`;
+  return `Entrega prevista ${from} - ${to}`;
 }
 
 /** Vias da comanda de entrega. Sem `copy`, sai a do motoboy, que era a única antes. */
@@ -274,6 +323,7 @@ function paymentReceiptHtml(order) {
 function deliveryOrderBlock(order, options) {
   const number = orderNumberLabel(order);
   const when = formatReceiptWhen(order?.createdAt);
+  const forecast = deliveryForecastText(order, options);
   const customer = text(order?.customerName);
   const street = streetLine(order);
   const city = cityLine(order);
@@ -286,6 +336,7 @@ function deliveryOrderBlock(order, options) {
   return `<section class="delivery-order">
     <h2>PEDIDO ${number ? `#${escape(number)}` : ''}</h2>
     ${when ? `<p class="center">${escape(when)}</p>` : ''}
+    ${forecast ? `<p class="center">${escape(forecast)}</p>` : ''}
     ${cancelled ? `<strong>Cancelado${reason ? `: ${escape(reason)}` : ''}</strong>` : ''}
     ${productArticles(order)}
     ${text(order?.observation) ? `<p><strong>Observação do pedido:</strong> ${escape(order.observation)}</p>` : ''}
@@ -308,9 +359,10 @@ function deliveryOrderBlock(order, options) {
 }
 
 /** Via da cozinha: identifica o pedido e o preparo, sem endereço, rota, valores ou pagamento. */
-function kitchenOrderBlock(order) {
+function kitchenOrderBlock(order, options) {
   const number = orderNumberLabel(order);
   const when = formatReceiptWhen(order?.createdAt);
+  const forecast = deliveryForecastText(order, options);
   const customer = text(order?.customerName);
   const cancelled = String(order?.status || '').toUpperCase() === 'CANCELLED';
   const reason = text(order?.cancelReason);
@@ -318,6 +370,7 @@ function kitchenOrderBlock(order) {
     <p class="center"><strong>VIA COZINHA</strong></p>
     <h2>PEDIDO ${number ? `#${escape(number)}` : ''}</h2>
     ${when ? `<p class="center">${escape(when)}</p>` : ''}
+    ${forecast ? `<p class="center">${escape(forecast)}</p>` : ''}
     <p>Cliente: ${escape(customer || 'Cliente')}</p>
     ${cancelled ? `<strong>Cancelado${reason ? `: ${escape(reason)}` : ''}</strong>` : ''}
     ${productArticles(order, { prices: false })}
@@ -399,7 +452,7 @@ function deliveryReceiptHtml(account, options) {
   const storeName = text(options.storeName) || text(getCurrentUser()?.storeName);
   const kitchen = isKitchenCopy(options);
   const paper = resolveThermalPaper(options.paper);
-  const body = orders.map((order) => (kitchen ? kitchenOrderBlock(order) : deliveryOrderBlock(order, options))).join('');
+  const body = orders.map((order) => (kitchen ? kitchenOrderBlock(order, options) : deliveryOrderBlock(order, options))).join('');
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comanda</title>${deliveryStyle(paper)}</head><body>
     ${storeName ? `<h1 class="store">${escape(storeName.toLocaleUpperCase('pt-BR'))}</h1>` : ''}
     ${body}

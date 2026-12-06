@@ -591,6 +591,41 @@ test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores 
   expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
   expect(document.querySelector('iframe').contentDocument.documentElement.innerHTML).toContain('VIA COZINHA');
 });
+test('comanda mostra a entrega prevista a partir do horário do pedido', () => {
+  const order = {
+    id: 4781,
+    displayCode: '4781',
+    customerName: 'Lih Fritz Halls',
+    deliveryFulfillment: 'DELIVERY',
+    orderSource: 'DELIVERY',
+    createdAt: '2026-09-08T22:38:00',
+    products: [{ name: 'Combo Salad VJ', quantity: 1, value: 53.99 }],
+  };
+  const window = receiptHtml({ orders: [order] }, { estimateMin: 30, estimateMax: 60, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(window).toContain('08/09/2026 - 19:38');
+  expect(window).toContain('Entrega prevista 20:08 - 20:38');
+  const kitchen = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN, estimateMin: 30, estimateMax: 60 });
+  expect(kitchen).toContain('Entrega prevista 20:08 - 20:38');
+
+  const single = receiptHtml({
+    orders: [{ ...order, createdAt: '2026-12-06T00:30:00' }],
+  }, { estimateMax: 30, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(single).toContain('05/12/2026 - 21:30');
+  expect(single).toContain('Entrega prevista 22:00');
+  expect(single).not.toContain('Entrega prevista 22:00 -');
+
+  const saved = receiptHtml({
+    orders: [{ ...order, slaStartedAt: '2026-09-08T22:38:00', slaMinMinutes: 30, slaMaxMinutes: 60 }],
+  }, { estimateMin: 10, estimateMax: 15, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(saved).toContain('Entrega prevista 20:08 - 20:38');
+
+  const pickup = receiptHtml({
+    orders: [{ ...order, deliveryFulfillment: 'PICKUP' }],
+  }, { copy: RECEIPT_COPY.KITCHEN, estimateMin: 30, estimateMax: 60 });
+  expect(pickup).not.toContain('Entrega prevista');
+  const missing = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(missing).not.toContain('Entrega prevista');
+});
 test('comanda converte horário UTC sem fuso para São Paulo', () => {
   const html = receiptHtml({
     orders: [{

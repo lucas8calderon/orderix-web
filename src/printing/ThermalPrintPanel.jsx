@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import { Alert, Box, Button, MenuItem, TextField, Typography } from '@mui/material';
+import { getDeliverySettings, readDeliveryEstimateRange } from '../services/deliveryService';
 import {
   diagnosticReport,
   isDeliveryReceiptAccount,
@@ -14,6 +15,16 @@ import {
   thermalEnabled,
   writeThermalPaper,
 } from './thermalPrint';
+
+function receiptEstimateOptions() {
+  return getDeliverySettings()
+    .then((response) => {
+      const range = readDeliveryEstimateRange(response?.data);
+      if (!range || range.min > range.max) return {};
+      return { estimateMin: range.min, estimateMax: range.max };
+    })
+    .catch(() => ({}));
+}
 
 const RESULTS = [
   'Ainda não testei',
@@ -55,15 +66,18 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
     setReport('');
     const target = account || TEST_ACCOUNT;
     if (delivery && copy === RECEIPT_COPY.KITCHEN) {
-      finishPrint(target, { copy });
+      setBusy(true);
+      receiptEstimateOptions()
+        .then((estimate) => finishPrint(target, { copy, ...estimate }))
+        .finally(() => setBusy(false));
       return;
     }
     if (delivery) {
       setBusy(true);
-      loadDeliveryReceiptOptions(account, { regenerate })
-        .then((extra) => {
+      Promise.all([loadDeliveryReceiptOptions(account, { regenerate }), receiptEstimateOptions()])
+        .then(([extra, estimate]) => {
           if (Object.values(extra?.qrModeByOrderId || {}).includes(QR_MODE.DELIVERY_RUN)) setRunQrPrinted(true);
-          finishPrint(target, { ...extra, copy });
+          finishPrint(target, { ...estimate, ...extra, copy });
         })
         .catch((error) => {
           setAttempt({ state: 'error', time: new Date().toISOString() });
