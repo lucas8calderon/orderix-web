@@ -9,8 +9,11 @@ import {
   resolveSlaColumnOrder,
   seedSlaAlerts,
   slaConclusionLabel,
+  slaConsumedLabel,
   slaFlagLabel,
+  slaHeadlineMinutes,
   slaRemainingLabel,
+  slaWindowLabel,
   sortOrdersBySla,
 } from './orderSla';
 
@@ -60,17 +63,22 @@ describe('criticidade do prazo', () => {
     const attention = calculateOrderSla(order(), at(30));
     expect(attention.consumed).toBe(50);
     expect(attention.severity).toBe('ATTENTION');
+    expect(slaRemainingLabel(attention)).toBe('30 min restantes');
+    expect(slaHeadlineMinutes(attention)).toBe('30 min');
+    expect(slaConsumedLabel(attention)).toBe('50% do prazo consumido');
+    expect(slaWindowLabel(attention)).toBe('20-60 min');
 
     const priority = calculateOrderSla(order(), at(42));
     expect(priority.severity).toBe('PRIORITY');
 
     const critical = calculateOrderSla(order(), at(51));
     expect(critical.severity).toBe('CRITICAL');
-    expect(slaRemainingLabel(critical)).toBe('Restam 9 min');
+    expect(slaRemainingLabel(critical)).toBe('9 min restantes');
+    expect(slaHeadlineMinutes(critical)).toBe('9 min');
 
     const near = calculateOrderSla(order(), at(54));
     expect(near.severity).toBe('NEAR_DEADLINE');
-    expect(slaRemainingLabel(near)).toBe('Restam 6 min');
+    expect(slaRemainingLabel(near)).toBe('6 min restantes');
 
     const reached = calculateOrderSla(order(), at(60));
     expect(reached.severity).toBe('OVERDUE');
@@ -82,6 +90,7 @@ describe('criticidade do prazo', () => {
     expect(late.progress).toBe(100);
     expect(slaFlagLabel(late)).toBe('Atrasado');
     expect(slaRemainingLabel(late)).toBe('+8 min');
+    expect(slaHeadlineMinutes(late)).toBe('+8 min');
   });
 
   it('o tempo mínimo não muda a criticidade', () => {

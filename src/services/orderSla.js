@@ -151,10 +151,30 @@ export function slaFlagLabel(sla) {
 export function slaRemainingLabel(sla) {
   if (!sla?.visible || sla.completed) return '';
   if (sla.overdueMs > 0) return `+${formatSlaMinutes(sla.overdueMs)}`;
-  if (sla.severity === SLA_SEVERITY.NEAR_DEADLINE || sla.severity === SLA_SEVERITY.CRITICAL) {
-    return `Restam ${formatSlaMinutes(sla.remainingMs)}`;
-  }
   return `${formatSlaMinutes(sla.remainingMs)} restantes`;
+}
+
+/** Número grande do card largo: "30 min" ou "+8 min". */
+export function slaHeadlineMinutes(sla) {
+  if (!sla?.visible) return '';
+  if (sla.completed) return slaConclusionLabel(sla);
+  if (sla.overdueMs > 0) return `+${formatSlaMinutes(sla.overdueMs)}`;
+  return formatSlaMinutes(sla.remainingMs);
+}
+
+export function slaConsumedLabel(sla) {
+  if (!sla?.visible) return '';
+  const percent = Math.min(100, Math.round(sla.consumed));
+  return `${percent}% do prazo consumido`;
+}
+
+/** Faixa cadastrada, como "20-60 min". */
+export function slaWindowLabel(sla) {
+  if (!sla?.visible || sla.maxMinutes == null) return '';
+  if (sla.minMinutes != null && sla.minMinutes !== sla.maxMinutes) {
+    return `${sla.minMinutes}-${sla.maxMinutes} min`;
+  }
+  return `${sla.maxMinutes} min`;
 }
 
 export function slaConclusionLabel(sla) {

@@ -45,7 +45,7 @@ function CardHeader({ order, showSla }) {
         {order.promoLabel ? <span className="kds-tag kds-tag--promo">{order.promoLabel}</span> : null}
       </div>
       <div className="kds-card__meta">
-        {finishedWithSla ? null : <KitchenElapsed order={order} neutral={showSla} />}
+        {finishedWithSla ? null : <KitchenElapsed order={order} neutral={showSla} decorridos={showSla} />}
         {fulfillmentLabel ? (
           <span className={`kds-tag kds-tag--${order.fulfillment}`}>{fulfillmentLabel}</span>
         ) : null}
@@ -171,7 +171,7 @@ function KitchenOrderCardView({
         >
           <div className="kds-card__inner">
             <CardHeader order={order} showSla={showSla} />
-            {showSla ? <OrderSlaIndicator order={order} /> : null}
+            {showSla ? <OrderSlaIndicator order={order} detailed={!compact} /> : null}
             <hr className="kds-card__divider" />
             {compact ? (
               <CompactItems order={order} onOpen={onOpen} />
