@@ -30,7 +30,7 @@ import {
     updateKitchenOrderStatus,
 } from './kitchenService';
 import { clearKitchenFocusId, FOCUS_NEW_ORDER_EVENT, peekKitchenFocusId } from '../newOrderAlert/openNewOrderDestination';
-import { mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import { canFinalizeCashOnDelivery, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
 import { useOrderClock } from './hooks/useOrderClock';
 import { playSlaDeadlineBeep } from '../newOrderAlert/orderAlertSound';
 import {
@@ -69,6 +69,7 @@ const UI_TO_KITCHEN = {
     em_producao: 'IN_PREPARATION',
     feito: 'READY',
     entregue: 'DELIVERED',
+    finalizado: 'FINALIZED',
 };
 
 const STATUS_LABELS = {
@@ -112,13 +113,22 @@ function readPeriodPref() {
 
 const STATUS_FLOW = ['novo', 'em_producao', 'feito', 'entregue'];
 
-function nextStatusOf(status) {
+function nextStatusOf(order) {
+    const status = order?.status;
     const index = STATUS_FLOW.indexOf(status);
-    return index >= 0 && index < STATUS_FLOW.length - 1 ? STATUS_FLOW[index + 1] : null;
+    if (index >= 0 && index < STATUS_FLOW.length - 1) {
+        return STATUS_FLOW[index + 1];
+    }
+    if (status === 'entregue' && canFinalizeCashOnDelivery(order)) {
+        return 'finalizado';
+    }
+    return null;
 }
 
 function canAdvanceOrder(order) {
-    return Boolean(order) && order.status !== 'finalizado' && order.status !== 'entregue';
+    if (!order || order.status === 'finalizado') return false;
+    if (order.status === 'entregue') return canFinalizeCashOnDelivery(order);
+    return true;
 }
 
 /** Altura útil do quadro: do topo das colunas até o fim da janela. */
@@ -340,8 +350,8 @@ export function Kitchen({ initialFilter }) {
     }, []);
 
     const persistStatus = useCallback((orderId, uiStatus, previousStatus) => {
-        if (uiStatus === 'finalizado') {
-            const current = ordersRef.current.find((order) => order.id === orderId);
+        const current = ordersRef.current.find((order) => order.id === orderId);
+        if (uiStatus === 'finalizado' && !canFinalizeCashOnDelivery(current)) {
             if (current?.orderStatus !== 'CLOSED') {
                 showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
             }
@@ -350,7 +360,6 @@ export function Kitchen({ initialFilter }) {
         }
         const kitchenStatus = UI_TO_KITCHEN[uiStatus];
         if (!kitchenStatus) return;
-        const current = ordersRef.current.find((order) => order.id === orderId);
         if (current?.orderStatus === 'CLOSED') {
             loadOrders();
             return;
@@ -379,7 +388,7 @@ export function Kitchen({ initialFilter }) {
     const handleStatusChange = useCallback((orderId) => {
         const current = ordersRef.current.find((order) => order.id === orderId);
         if (!current) return;
-        const nextStatus = nextStatusOf(current.status);
+        const nextStatus = nextStatusOf(current);
         if (!nextStatus) return;
         setOrderStatus(orderId, nextStatus);
         persistStatus(orderId, nextStatus, current.status);
@@ -398,7 +407,7 @@ export function Kitchen({ initialFilter }) {
         const newStatus = destination.droppableId;
         const order = ordersRef.current.find((item) => item.id.toString() === draggableId);
         if (!order) return;
-        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED') {
+        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED' && !canFinalizeCashOnDelivery(order)) {
             showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
             return;
         }
@@ -578,7 +587,7 @@ export function Kitchen({ initialFilter }) {
                                                     displayMode={displayMode}
                                                     focused={String(pulseOrderId) === String(order.id)}
                                                     canAdvance={canAdvanceOrder(order)}
-                                                    nextStatusLabel={STATUS_LABELS[nextStatusOf(order.status)] || ''}
+                                                    nextStatusLabel={STATUS_LABELS[nextStatusOf(order)] || ''}
                                                     onOpen={handleOpenOrder}
                                                     onAdvance={handleStatusChange}
                                                     slaMonitoring={slaPrefs.monitoring}
@@ -602,7 +611,7 @@ export function Kitchen({ initialFilter }) {
             <KitchenOrderDialog
                 order={selectedOrder}
                 statusLabel={selectedOrder ? STATUS_LABELS[selectedOrder.status] : ''}
-                nextStatusLabel={selectedOrder ? STATUS_LABELS[nextStatusOf(selectedOrder.status)] || '' : ''}
+                nextStatusLabel={selectedOrder ? STATUS_LABELS[nextStatusOf(selectedOrder)] || '' : ''}
                 canAdvance={canAdvanceOrder(selectedOrder)}
                 canCancel={Boolean(selectedOrder) && selectedOrder.orderStatus !== 'CLOSED' && selectedOrder.orderStatus !== 'CANCELLED'}
                 cancelling={cancelling}

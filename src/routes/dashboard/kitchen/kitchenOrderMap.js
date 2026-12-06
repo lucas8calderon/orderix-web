@@ -22,6 +22,18 @@ export function kitchenPaymentLabel(method) {
   return PAYMENT_LABELS[key] || String(method || '').trim();
 }
 
+/**
+ * Dinheiro cobrado na entrega, ainda sem baixa no caixa.
+ * A cozinha pode levar esse pedido a Finalizado. Pix e cartão online continuam no fluxo de pagamento.
+ */
+export function canFinalizeCashOnDelivery(order) {
+  if (!order || order.onlinePayment === true) return false;
+  if (String(order.paymentMethod || '').toUpperCase() !== 'CASH') return false;
+  if (order.orderStatus === 'CLOSED' || order.orderStatus === 'CANCELLED') return false;
+  if (order.status === 'finalizado') return false;
+  return order.fulfillment === 'entrega';
+}
+
 const KITCHEN_TO_UI = {
   NEW: 'novo',
   IN_PREPARATION: 'em_producao',

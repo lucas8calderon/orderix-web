@@ -246,6 +246,37 @@ describe('quadro do KDS', () => {
     expect(await screen.findByText(/Finalizado são pedidos já pagos/)).toBeInTheDocument();
   });
 
+  it('finaliza entrega em dinheiro ainda não paga', async () => {
+    await renderWith([apiOrder(257, {
+      salesChannel: 'delivery',
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      paymentMethod: 'CASH',
+      onlinePayment: false,
+      status: 'ACTIVE',
+      kitchenStatus: 'DELIVERED',
+    })]);
+
+    fireEvent.click(within(card(257)).getByRole('button', { name: /Mover pedido #0257 para Finalizado/ }));
+
+    expect(updateKitchenOrderStatus).toHaveBeenCalledWith(257, 'FINALIZED');
+  });
+
+  it('não finaliza Pix na entrega pela cozinha', async () => {
+    await renderWith([apiOrder(258, {
+      salesChannel: 'delivery',
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      paymentMethod: 'PIX',
+      onlinePayment: false,
+      status: 'ACTIVE',
+      kitchenStatus: 'DELIVERED',
+    })]);
+
+    expect(within(card(258)).getByRole('button', { name: 'Etapa final' })).toBeDisabled();
+    expect(updateKitchenOrderStatus).not.toHaveBeenCalled();
+  });
+
   it('mantém pedido antigo em produção e esconde entregue antigo no filtro Hoje', async () => {
     await renderWith([
       apiOrder(11, { kitchenStatus: 'IN_PREPARATION', createdAt: '2026-01-10T10:00:00' }),
