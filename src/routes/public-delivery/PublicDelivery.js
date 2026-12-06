@@ -77,6 +77,7 @@ import {
   defaultCheckoutPayment,
 } from './utils/channelPayment';
 import { deliveryChangeForError, deliveryChangeForPayload } from './utils/deliveryChange';
+import { orderItemPayload, prepareCartForCheckout } from './utils/checkoutItems';
 import { productTags, resolveDeliveryImage } from './utils/resolveDeliveryImage';
 import DeliveryAddressGate from './components/DeliveryAddressGate';
 import { listPublicNeighborhoods } from '../../services/deliveryNeighborhoodService';
@@ -791,6 +792,16 @@ export default function PublicDelivery() {
         // O backend recalcula mesmo se a lista pública falhar.
       }
     }
+    const prepared = prepareCartForCheckout(cart.items, catalog);
+    if (!prepared.ok) {
+      setCheckoutError(`As escolhas de ${prepared.name} não pertencem mais a este produto. Remova o item e monte de novo.`);
+      return;
+    }
+    if (prepared.changed) {
+      setCart({ items: prepared.items });
+      setCheckoutError('O cardápio mudou. Confira o total e confirme de novo.');
+      return;
+    }
     setSubmitting(true);
     setCheckoutError('');
     try {
@@ -838,21 +849,7 @@ export default function PublicDelivery() {
         applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual ? true : null),
         firstPurchaseExpectedSavings: fpApplied ? Number(fpPreview.savings || 0) : null,
         campaignSource: captureCampaignSource().source,
-        items: cart.items.map((item) => ({
-          productId: item.productId,
-          variationId: item.variationId || null,
-          quantity: item.quantity,
-          observation: item.observation,
-          extras: (item.extras || []).map((extra) => ({
-            productExtraId: extra.productExtraId,
-            quantity: extra.quantity || 1,
-          })),
-          mandatorySelections: (item.mandatorySelections || []).map((selection) => ({
-            productId: selection.productId,
-            mandatoryGroupId: selection.mandatoryGroupId,
-            selectedItemId: selection.selectedItemId,
-          })),
-        })),
+        items: orderItemPayload(prepared.items),
       };
       const idempotencyKey = (window.crypto && window.crypto.randomUUID)
         ? window.crypto.randomUUID()
