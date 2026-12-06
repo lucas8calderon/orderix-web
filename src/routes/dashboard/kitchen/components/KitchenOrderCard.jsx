@@ -7,6 +7,8 @@ import {
   WarningAmberRounded as WarningIcon,
 } from '@mui/icons-material';
 import { KitchenElapsed } from './KitchenElapsed';
+import { OrderSlaIndicator } from './OrderSlaIndicator';
+import { orderSlaCompletion } from '../../../../services/orderSla';
 import { KitchenItemLines } from './KitchenItemLines';
 import {
   kitchenAttention,
@@ -25,8 +27,9 @@ function stop(event) {
   event.stopPropagation();
 }
 
-function CardHeader({ order }) {
+function CardHeader({ order, showSla }) {
   const fulfillmentLabel = KITCHEN_FULFILLMENT_LABELS[order.fulfillment];
+  const finishedWithSla = showSla && orderSlaCompletion(order).completed;
   return (
     <>
       <div className="kds-card__top">
@@ -42,7 +45,7 @@ function CardHeader({ order }) {
         {order.promoLabel ? <span className="kds-tag kds-tag--promo">{order.promoLabel}</span> : null}
       </div>
       <div className="kds-card__meta">
-        <KitchenElapsed order={order} />
+        {finishedWithSla ? null : <KitchenElapsed order={order} neutral={showSla} />}
         {fulfillmentLabel ? (
           <span className={`kds-tag kds-tag--${order.fulfillment}`}>{fulfillmentLabel}</span>
         ) : null}
@@ -133,8 +136,12 @@ function KitchenOrderCardView({
   nextStatusLabel,
   onOpen,
   onAdvance,
+  slaMonitoring = false,
+  slaBorder = false,
+  slaPulse = false,
 }) {
   const compact = displayMode !== 'DETAILED';
+  const showSla = slaMonitoring && order?.slaDeadlineAt != null;
   return (
     <Draggable draggableId={String(order.id)} index={index}>
       {(provided, snapshot) => (
@@ -147,6 +154,9 @@ function KitchenOrderCardView({
             'kitchen-order-card',
             'kds-card',
             compact ? 'kds-card--compact' : 'kds-card--detailed',
+            showSla ? 'kds-card--has-sla' : '',
+            showSla && slaBorder ? 'kds-card--sla-border' : '',
+            showSla && slaPulse ? 'kds-card--sla-pulse' : '',
             snapshot.isDragging ? 'is-dragging' : '',
             focused ? 'is-new-focus' : '',
           ].filter(Boolean).join(' ')}
@@ -160,7 +170,8 @@ function KitchenOrderCardView({
           }}
         >
           <div className="kds-card__inner">
-            <CardHeader order={order} />
+            <CardHeader order={order} showSla={showSla} />
+            {showSla ? <OrderSlaIndicator order={order} /> : null}
             <hr className="kds-card__divider" />
             {compact ? (
               <CompactItems order={order} onOpen={onOpen} />

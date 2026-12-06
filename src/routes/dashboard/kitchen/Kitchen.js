@@ -31,6 +31,15 @@ import {
 } from './kitchenService';
 import { clearKitchenFocusId, FOCUS_NEW_ORDER_EVENT, peekKitchenFocusId } from '../newOrderAlert/openNewOrderDestination';
 import { mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import { useOrderClock } from './hooks/useOrderClock';
+import { playSlaDeadlineBeep } from '../newOrderAlert/orderAlertSound';
+import {
+    collectNewSlaAlerts,
+    orderNow,
+    rememberServerDate,
+    resolveSlaColumnOrder,
+    seedSlaAlerts,
+} from '../../../services/orderSla';
 import {
     SALES_CHANNEL_FILTERS,
 } from '../../../services/salesChannel';
@@ -144,6 +153,18 @@ export function Kitchen({ initialFilter }) {
     const [showFinalized, setShowFinalized] = useState(readShowFinalizedPref);
     const [period, setPeriod] = useState(readPeriodPref);
     const [displayMode, setDisplayMode] = useState(KDS_CARD_DISPLAY_MODES.COMPACT);
+    const [slaPrefs, setSlaPrefs] = useState({
+        monitoring: true,
+        border: true,
+        sound: false,
+        prioritize: false,
+        pulse: false,
+    });
+    const [slaDragging, setSlaDragging] = useState(false);
+    const slaMinute = useOrderClock();
+    const groupedRef = useRef(null);
+    const slaSeen = useRef(new Set());
+    const slaSeeded = useRef(false);
     const [pulseOrderId, setPulseOrderId] = useState(null);
     const pendingFocusId = useRef(null);
     const ordersRef = useRef(orders);
@@ -169,6 +190,7 @@ export function Kitchen({ initialFilter }) {
         return getKitchenOrders({ period: requestedPeriod })
             .then((response) => {
                 if (requestedPeriod !== periodRef.current) return false;
+                rememberServerDate(response.headers?.date);
                 const data = Array.isArray(response.data) ? response.data : [];
                 const pending = inFlightStatus.current;
                 const next = data.map((raw) => {
@@ -234,7 +256,9 @@ export function Kitchen({ initialFilter }) {
         let active = true;
         const loadSettings = () => getKitchenSettings()
             .then((settings) => {
-                if (active) setDisplayMode(settings.cardDisplayMode);
+                if (!active) return;
+                setDisplayMode(settings.cardDisplayMode);
+                if (settings.sla) setSlaPrefs(settings.sla);
             })
             .catch(() => {});
         loadSettings();
@@ -248,17 +272,37 @@ export function Kitchen({ initialFilter }) {
     const selectedFilters = kitchenFilterSelection(filterState);
 
     const ordersByStatus = useMemo(() => {
-        const now = Date.now();
+        if (slaDragging && groupedRef.current) return groupedRef.current;
+        const now = orderNow();
         const visible = filterKitchenOrders(orders, filterState, now)
             .filter((order) => isWithinKitchenPeriod(order, period, now));
         const grouped = {};
         KITCHEN_COLUMNS.forEach((column) => {
-            grouped[column.key] = sortKitchenOrdersNewestFirst(
-                visible.filter((order) => order.status === column.key)
-            );
+            const list = visible.filter((order) => order.status === column.key);
+            const bySla = resolveSlaColumnOrder(list, now, { prioritize: slaPrefs.prioritize });
+            grouped[column.key] = bySla || sortKitchenOrdersNewestFirst(list);
         });
+        groupedRef.current = grouped;
         return grouped;
-    }, [orders, filterState, period]);
+    }, [orders, filterState, period, slaPrefs.prioritize, slaDragging, slaMinute]);
+
+    useEffect(() => {
+        if (!slaPrefs.sound) {
+            slaSeeded.current = false;
+            return undefined;
+        }
+        const now = orderNow();
+        if (!slaSeeded.current) {
+            slaSeen.current = seedSlaAlerts(orders, now);
+            slaSeeded.current = true;
+            return undefined;
+        }
+        const fresh = collectNewSlaAlerts(orders, now, slaSeen.current);
+        if (!fresh.length) return undefined;
+        fresh.forEach((id) => slaSeen.current.add(id));
+        playSlaDeadlineBeep();
+        return undefined;
+    }, [orders, slaMinute, slaPrefs.sound]);
 
     const finalizedCount = ordersByStatus.finalizado.length;
     const showFinalizedColumn = showFinalized && finalizedCount > 0;
@@ -342,7 +386,10 @@ export function Kitchen({ initialFilter }) {
         showToastMessage(`Pedido ${current.orderNumber} movido para ${STATUS_LABELS[nextStatus]}`);
     }, [persistStatus, setOrderStatus, showToastMessage]);
 
+    const handleDragStart = useCallback(() => setSlaDragging(true), []);
+
     const handleDragEnd = useCallback((result) => {
+        setSlaDragging(false);
         const { destination, source, draggableId } = result;
         if (!destination) return;
         if (destination.droppableId === source.droppableId) {
@@ -499,7 +546,7 @@ export function Kitchen({ initialFilter }) {
                 ) : null}
             </Box>
 
-            <DragDropContext onDragEnd={handleDragEnd}>
+            <DragDropContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
                 <div
                     ref={boardRef}
                     className={`kanban-board kds-board kds-board--${displayMode === KDS_CARD_DISPLAY_MODES.DETAILED ? 'detailed' : 'compact'}`}
@@ -534,6 +581,9 @@ export function Kitchen({ initialFilter }) {
                                                     nextStatusLabel={STATUS_LABELS[nextStatusOf(order.status)] || ''}
                                                     onOpen={handleOpenOrder}
                                                     onAdvance={handleStatusChange}
+                                                    slaMonitoring={slaPrefs.monitoring}
+                                                    slaBorder={slaPrefs.border}
+                                                    slaPulse={slaPrefs.pulse}
                                                 />
                                             ))}
                                             {columnOrders.length === 0 && !snapshot.isDraggingOver ? (

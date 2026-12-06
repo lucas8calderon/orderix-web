@@ -352,6 +352,58 @@ export const DeliverySettingsCard = React.memo(function DeliverySettingsCard({
             fullWidth
           />
         </Box>
+
+        <Box className="delivery-sla-settings" sx={{ display: 'grid', gap: 0.5, mt: 2 }}>
+          <Typography variant="subtitle1">Monitoramento de prazo dos pedidos</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Acompanhe o tempo de atendimento dos pedidos em tempo real e identifique pedidos próximos de atrasar.
+          </Typography>
+          <FormControlLabel
+            control={(
+              <Switch
+                checked={settings?.slaMonitoringEnabled !== false}
+                onChange={(e) => onSettingChange('slaMonitoringEnabled', null, e.target.checked)}
+              />
+            )}
+            label="Habilitar monitoramento de prazo"
+          />
+          <FormControlLabel
+            control={(
+              <Switch
+                checked={settings?.slaBorderEnabled !== false}
+                onChange={(e) => onSettingChange('slaBorderEnabled', null, e.target.checked)}
+              />
+            )}
+            label="Alterar a cor da borda conforme a criticidade"
+          />
+          <FormControlLabel
+            control={(
+              <Switch
+                checked={settings?.slaSoundEnabled === true}
+                onChange={(e) => onSettingChange('slaSoundEnabled', null, e.target.checked)}
+              />
+            )}
+            label="Emitir alerta sonoro ao atingir 90% do prazo"
+          />
+          <FormControlLabel
+            control={(
+              <Switch
+                checked={settings?.slaPrioritizeEnabled === true}
+                onChange={(e) => onSettingChange('slaPrioritizeEnabled', null, e.target.checked)}
+              />
+            )}
+            label="Priorizar pedidos críticos dentro de cada coluna"
+          />
+          <FormControlLabel
+            control={(
+              <Switch
+                checked={settings?.slaOverdueAnimationEnabled === true}
+                onChange={(e) => onSettingChange('slaOverdueAnimationEnabled', null, e.target.checked)}
+              />
+            )}
+            label="Ativar animação sutil em pedidos atrasados"
+          />
+        </Box>
       </DeliveryGroup>
 
       <Box sx={{ display: 'grid', gap: 1, mb: 2 }}>

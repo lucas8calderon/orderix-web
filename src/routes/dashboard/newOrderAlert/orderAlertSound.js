@@ -58,6 +58,23 @@ function scheduleTone(startAt, frequency, duration) {
   oscillator.stop(startAt + duration + 0.02);
 }
 
+let lastSlaBeepAt = 0;
+
+/** Um toque curto ao cruzar 90% do prazo. Não repete se vários pedidos cruzam juntos. */
+export function playSlaDeadlineBeep() {
+  if (blocked || !unlocked || !context) return false;
+  const nowMs = Date.now();
+  if (nowMs - lastSlaBeepAt < 2000) return false;
+  try {
+    lastSlaBeepAt = nowMs;
+    scheduleTone(context.currentTime || 0, 880, 0.18);
+    return true;
+  } catch {
+    blocked = true;
+    return false;
+  }
+}
+
 /** Alarme de pedido novo. Sem gesto prévio, ou se o navegador recusar, devolve false e segue a tela. */
 export function playNewOrderBeep() {
   if (blocked || !unlocked || !context) return false;
