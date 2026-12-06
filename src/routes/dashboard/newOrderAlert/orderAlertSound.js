@@ -33,12 +33,12 @@ export function unlockOrderAlertSound() {
   }
 }
 
-// Cozinha e salão são barulhentos: tons agudos, onda quadrada e ~2,5 s de duração.
+// Cozinha e salão são barulhentos: tons agudos, onda quadrada e cerca de 8 s de duração.
 const ALERT_VOLUME = 0.35;
-const ALERT_REPEATS = 3;
+const ALERT_REPEATS = 6;
 const ALERT_TONES = [
-  { frequency: 988, duration: 0.28 },
-  { frequency: 1319, duration: 0.38 },
+  { frequency: 988, duration: 0.42 },
+  { frequency: 1319, duration: 0.55 },
 ];
 const TONE_GAP = 0.06;
 const REPEAT_GAP = 0.2;
