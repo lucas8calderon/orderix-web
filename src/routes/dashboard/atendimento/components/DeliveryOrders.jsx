@@ -4,6 +4,7 @@ import { Box, Button, Card, CardActionArea, CardContent, Chip, Dialog, DialogAct
 import { EmptyState } from '../../../../commons/components/EmptyState';
 import { Loading } from '../../../../commons/components/Loading';
 import { formatCurrency } from '../../../../services/accessControl';
+import { formatApiDateTime } from '../../../../services/apiDateTime';
 import { formatOrderDisplayCode } from '../../../../services/salesChannel';
 import { confirmManualPix, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
@@ -20,12 +21,7 @@ import {
 } from '../utils/deliveryOrderView';
 
 function formatReportedAt(value) {
-  if (!value) return '';
-  const date = Array.isArray(value)
-    ? new Date(value[0], (value[1] || 1) - 1, value[2] || 1, value[3] || 0, value[4] || 0, value[5] || 0)
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  return formatApiDateTime(value, { dateStyle: 'short', timeStyle: 'short' });
 }
 
 export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 }) {

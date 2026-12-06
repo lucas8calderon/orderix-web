@@ -1,3 +1,4 @@
+import { parseApiDateTime } from '../services/apiDateTime';
 import { getCurrentUser } from '../services/session';
 import { formatCurrency } from '../services/accessControl';
 import { orderNumberLabel } from '../services/salesChannel';
@@ -110,15 +111,8 @@ function cityLine(order) {
 }
 
 function formatReceiptWhen(value) {
-  const raw = String(value ?? '').trim();
-  // A API manda LocalDateTime sem fuso. No servidor isso é UTC; sem o Z o
-  // relógio da comanda repetia o GMT e ficava 3 horas à frente de São Paulo.
-  let iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(iso)) {
-    iso = `${iso}Z`;
-  }
-  const date = new Date(iso);
-  if (!raw || Number.isNaN(date.getTime())) return '';
+  const date = parseApiDateTime(value);
+  if (!date) return '';
   const parts = new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo',
     day: '2-digit',

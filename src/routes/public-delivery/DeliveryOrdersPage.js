@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { formatCurrency } from '../../services/accessControl';
+import { formatApiDateTime } from '../../services/apiDateTime';
 import { listDeliveryCustomerOrders } from '../../services/deliveryCustomerService';
 import { readDeliveryCustomerSession } from '../../services/deliveryCustomerSession';
 import { getCurrentStatusCard } from './orderTrackingConfig';
@@ -13,16 +14,12 @@ import DeliveryLoyaltyPanel from './loyalty/DeliveryLoyaltyPanel';
 import './PublicDelivery.css';
 
 function formatWhen(value) {
-  if (!value) return '';
-  const date = Array.isArray(value) && value.length >= 3
-    ? new Date(value[0], value[1] - 1, value[2], value[3] || 0, value[4] || 0, value[5] || 0)
-    : new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleString('pt-BR', {
+  return formatApiDateTime(value, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   });
 }
 

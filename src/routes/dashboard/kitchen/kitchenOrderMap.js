@@ -1,3 +1,4 @@
+import { parseApiDateTime } from '../../../services/apiDateTime';
 import { resolveMandatorySelections } from '../atendimento/utils/accountTotals';
 import {
   formatOrderDisplayCode,
@@ -41,9 +42,7 @@ export function orderTypeLabel(orderType) {
 }
 
 function parseDate(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date : null;
+  return parseApiDateTime(value);
 }
 
 /**
@@ -113,7 +112,7 @@ export function mapKitchenOrder(order) {
     placeLabel: showsPlace && customerName ? locationLabel : '',
     items,
     status: resolveUiStatus(order),
-    createdAt: order.createdAt ? new Date(order.createdAt) : new Date(),
+    createdAt: parseDate(order.createdAt) || new Date(),
     closedAt: parseDate(order.closedAt),
     kitchenPreparingAt: parseDate(order.kitchenPreparingAt),
     kitchenReadyAt: parseDate(order.kitchenReadyAt),
