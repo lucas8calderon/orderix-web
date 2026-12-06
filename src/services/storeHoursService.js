@@ -140,13 +140,26 @@ export function localIsoWeekday(date = new Date()) {
   return jsDay === 0 ? 7 : jsDay;
 }
 
+const WEEKDAY_BY_SHORT = { Sun: 7, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+/** Dia da semana no fuso da loja. Sem fuso, usa o relógio do navegador. */
+export function isoWeekday(date = new Date(), timeZone) {
+  if (!timeZone) return localIsoWeekday(date);
+  try {
+    const short = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(date);
+    return WEEKDAY_BY_SHORT[short] || localIsoWeekday(date);
+  } catch (error) {
+    return localIsoWeekday(date);
+  }
+}
+
 /**
  * Horário de hoje para a vitrine. Null quando não há agenda.
  * Dia fechado devolve o aviso "Não abre hoje".
  */
-export function formatTodayHours(schedule, now = new Date()) {
+export function formatTodayHours(schedule, now = new Date(), timeZone) {
   if (!Array.isArray(schedule) || schedule.length === 0) return null;
-  const day = normalizeSchedule(schedule).find((item) => item.weekday === localIsoWeekday(now));
+  const day = normalizeSchedule(schedule).find((item) => item.weekday === isoWeekday(now, timeZone));
   if (!day?.enabled || !Array.isArray(day.intervals) || day.intervals.length === 0) {
     return { label: 'Hoje', value: 'Não abre hoje' };
   }

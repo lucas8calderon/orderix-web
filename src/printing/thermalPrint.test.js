@@ -292,7 +292,7 @@ test('entrega mostra endereço, complemento e referência; retirada não inventa
   });
   expect(delivery).toContain('WEPER BURGER');
   expect(delivery).toContain('PEDIDO #0158');
-  expect(delivery).toContain('14/11/2026 - 20:35');
+  expect(delivery).toContain('14/11/2026 - 17:35');
   expect(delivery).toContain('ENTREGA');
   expect(delivery).toContain('Cliente: João Silva');
   expect(delivery).toContain('Rua das Flores, 120');
@@ -570,7 +570,7 @@ test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores 
   expect(html).toContain('MINIONS');
   expect(html).toContain('VIA COZINHA');
   expect(html).toContain('PEDIDO #0158');
-  expect(html).toContain('30/11/2026 - 20:50');
+  expect(html).toContain('30/11/2026 - 17:50');
   expect(html).toContain('Cliente: João Silva');
   expect(html).toContain('1x Dog Bacon');
   expect(html).toContain('Adicionais: Calabresa');
@@ -590,6 +590,31 @@ test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores 
   expect(result.state).toBe('print_requested');
   expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
   expect(document.querySelector('iframe').contentDocument.documentElement.innerHTML).toContain('VIA COZINHA');
+});
+test('comanda converte horário UTC sem fuso para São Paulo', () => {
+  const html = receiptHtml({
+    orders: [{
+      id: 8,
+      displayCode: '8',
+      customerName: 'Kaio Lafayette',
+      deliveryFulfillment: 'DELIVERY',
+      orderSource: 'DELIVERY',
+      createdAt: '2026-12-05T01:43:00',
+      products: [{ name: 'X-SALAD VJ', quantity: 1, value: 23 }],
+    }],
+  }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(html).toContain('04/12/2026 - 22:43');
+  const zoned = receiptHtml({
+    orders: [{
+      id: 8,
+      displayCode: '8',
+      deliveryFulfillment: 'DELIVERY',
+      orderSource: 'DELIVERY',
+      createdAt: '2026-12-04T22:43:00-03:00',
+      products: [{ name: 'X-SALAD VJ', quantity: 1, value: 23 }],
+    }],
+  }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(zoned).toContain('04/12/2026 - 22:43');
 });
 test('via motoboy é a comanda completa e continua sendo o padrão', () => {
   const order = deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false });

@@ -111,11 +111,13 @@ function cityLine(order) {
 
 function formatReceiptWhen(value) {
   const raw = String(value ?? '').trim();
-  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-  if (match && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw)) {
-    return `${match[3]}/${match[2]}/${match[1]} - ${match[4]}:${match[5]}`;
+  // A API manda LocalDateTime sem fuso. No servidor isso é UTC; sem o Z o
+  // relógio da comanda repetia o GMT e ficava 3 horas à frente de São Paulo.
+  let iso = raw.includes('T') ? raw : raw.replace(' ', 'T');
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(iso)) {
+    iso = `${iso}Z`;
   }
-  const date = new Date(raw);
+  const date = new Date(iso);
   if (!raw || Number.isNaN(date.getTime())) return '';
   const parts = new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo',

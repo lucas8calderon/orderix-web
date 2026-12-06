@@ -44,8 +44,8 @@ export const HoursCard = React.memo(function HoursCard({
   );
 
   const previewOpen = useMemo(
-    () => isStoreOpenNow({ schedule }),
-    [schedule]
+    () => isStoreOpenNow({ schedule, timeZone: settings?.timezone }),
+    [schedule, settings?.timezone]
   );
 
   const updateSchedule = (next) => {
