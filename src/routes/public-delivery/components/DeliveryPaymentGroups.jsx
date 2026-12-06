@@ -79,7 +79,7 @@ export default function DeliveryPaymentGroups({
           <RadioGroup
             className="delivery-pay-list"
             value={manualSelected ? 'MANUAL_PIX' : ''}
-            onChange={() => setField({ onlinePayment: false, manualPix: true, paymentMethod: 'PIX', needsChange: false })}
+            onChange={() => setField({ onlinePayment: false, manualPix: true, paymentMethod: 'PIX', changeFor: '' })}
           >
             <FormControlLabel
               className="delivery-pay-option"
@@ -109,10 +109,10 @@ export default function DeliveryPaymentGroups({
               value={onlineValue}
               onChange={(e) => {
                 if (e.target.value === 'CARD_ONLINE') {
-                  setField({ onlinePayment: true, manualPix: false, paymentMethod: 'CREDIT', needsChange: false });
+                  setField({ onlinePayment: true, manualPix: false, paymentMethod: 'CREDIT', changeFor: '' });
                   return;
                 }
-                setField({ onlinePayment: true, manualPix: false, paymentMethod: 'PIX', needsChange: false });
+                setField({ onlinePayment: true, manualPix: false, paymentMethod: 'PIX', changeFor: '' });
               }}
             >
               {onlinePixEnabled ? (
@@ -153,52 +153,53 @@ export default function DeliveryPaymentGroups({
               onlinePayment: false,
               manualPix: false,
               paymentMethod: e.target.value,
-              needsChange: e.target.value === 'CASH' ? checkout.needsChange : false,
+              ...(e.target.value === 'CASH' ? {} : { changeFor: '' }),
             })}
           >
-            {ON_DELIVERY_OPTIONS.map((option) => (
-              <FormControlLabel
-                className="delivery-pay-option"
-                key={option.id}
-                value={option.id}
-                control={<Radio sx={paymentRadioSx} />}
-                label={option.label}
-                sx={paymentLabelSx}
-              />
-            ))}
+            {ON_DELIVERY_OPTIONS.map((option) => {
+              const cashSelected = option.id === 'CASH'
+                && !onlineSelected
+                && !manualSelected
+                && !checkout.onlinePayment
+                && checkout.paymentMethod === 'CASH';
+              return (
+                <Box key={option.id} className={option.id === 'CASH' ? 'delivery-pay-cash' : undefined}>
+                  <FormControlLabel
+                    className="delivery-pay-option"
+                    value={option.id}
+                    control={<Radio sx={paymentRadioSx} />}
+                    label={option.label}
+                    sx={paymentLabelSx}
+                  />
+                  {cashSelected ? (
+                    <TextField
+                      className="delivery-pay-change"
+                      fullWidth
+                      label="Precisa de troco para quanto?"
+                      placeholder="0,00"
+                      value={formatCurrencyInput(checkout.changeFor)}
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => e.stopPropagation()}
+                      onChange={(e) => {
+                        e.stopPropagation();
+                        const parsed = parseCurrencyInput(e.target.value);
+                        setField({ changeFor: parsed === '' ? '' : parsed });
+                      }}
+                      autoComplete="off"
+                      InputProps={{
+                        startAdornment: <InputAdornment position="start">R$</InputAdornment>,
+                      }}
+                      inputProps={{
+                        inputMode: 'numeric',
+                        'aria-label': 'Precisa de troco para quanto?',
+                      }}
+                      helperText={`Total ${formatCurrency(total)}`}
+                    />
+                  ) : null}
+                </Box>
+              );
+            })}
           </RadioGroup>
-          {!onlineSelected && checkout.paymentMethod === 'CASH' ? (
-            <>
-              <FormControlLabel
-                className="delivery-pay-option"
-                control={<Radio sx={paymentRadioSx} checked={checkout.needsChange} onClick={() => setField({ needsChange: !checkout.needsChange })} />}
-                label="Precisa de troco?"
-                sx={paymentLabelSx}
-              />
-              {checkout.needsChange ? (
-                <TextField
-                  className="delivery-pay-change"
-                  fullWidth
-                  label="Troco para quanto?"
-                  placeholder="0,00"
-                  value={formatCurrencyInput(checkout.changeFor)}
-                  onChange={(e) => {
-                    const parsed = parseCurrencyInput(e.target.value);
-                    setField({ changeFor: parsed === '' ? '' : parsed });
-                  }}
-                  autoComplete="off"
-                  InputProps={{
-                    startAdornment: <InputAdornment position="start">R$</InputAdornment>,
-                  }}
-                  inputProps={{
-                    inputMode: 'numeric',
-                    'aria-label': 'Troco para quanto em reais',
-                  }}
-                  helperText={`Total ${formatCurrency(total)}`}
-                />
-              ) : null}
-            </>
-          ) : null}
         </section>
       ) : null}
     </Box>

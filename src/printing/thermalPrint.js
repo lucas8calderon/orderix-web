@@ -320,6 +320,26 @@ function paymentReceiptHtml(order) {
   return `<p class="pay"><strong>${escape(title)}</strong></p>${method ? `<p class="pay">${escape(method)}</p>` : ''}`;
 }
 
+/** Dinheiro na entrega com valor preenchido. Vazio ou zero não gera linha. */
+function cashOnDeliveryChangeAmount(order) {
+  if (fulfillmentMode(order) !== 'DELIVERY') return null;
+  if (order?.onlinePayment === true) return null;
+  if (String(order?.paymentMethod || '').trim().toUpperCase() !== 'CASH') return null;
+  const raw = order?.deliveryChangeFor != null && order?.deliveryChangeFor !== ''
+    ? order.deliveryChangeFor
+    : order?.changeFor;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return value;
+}
+
+function cashChangeNoteHtml(order) {
+  const amount = cashOnDeliveryChangeAmount(order);
+  if (amount == null) return '';
+  const sentence = `O cliente escolheu o pagamento na entrega e precisa de troco para ${money(amount)}.`;
+  return `<p class="change-note"><strong>${escape(sentence)}</strong></p>`;
+}
+
 function deliveryOrderBlock(order, options) {
   const number = orderNumberLabel(order);
   const when = formatReceiptWhen(order?.createdAt);
@@ -346,6 +366,7 @@ function deliveryOrderBlock(order, options) {
     <div class="line"><strong>TOTAL</strong><span>${escape(money(orderPrintTotal(order)))}</span></div>
     ${order?.promoLabel ? `<p class="center"><strong>${escape(String(order.promoLabel).toUpperCase())}</strong></p>` : ''}
     ${paymentReceiptHtml(order)}
+    ${cashChangeNoteHtml(order)}
     ${qrBlock(order, options, qr)}
     <div class="delivery-info">
     <h3>ENTREGA</h3>
@@ -358,7 +379,7 @@ function deliveryOrderBlock(order, options) {
     </section>`;
 }
 
-/** Via da cozinha: identifica o pedido e o preparo, sem endereço, rota, valores ou pagamento. */
+/** Via da cozinha: identifica o pedido e o preparo, sem endereço, rota, valores ou pagamento. Troco em dinheiro na entrega é a exceção. */
 function kitchenOrderBlock(order, options) {
   const number = orderNumberLabel(order);
   const when = formatReceiptWhen(order?.createdAt);
@@ -375,6 +396,7 @@ function kitchenOrderBlock(order, options) {
     ${cancelled ? `<strong>Cancelado${reason ? `: ${escape(reason)}` : ''}</strong>` : ''}
     ${productArticles(order, { prices: false })}
     ${text(order?.observation) ? `<p><strong>Observação do pedido:</strong> ${escape(order.observation)}</p>` : ''}
+    ${cashChangeNoteHtml(order)}
     </section>`;
 }
 
@@ -403,6 +425,7 @@ const DELIVERY_STYLE = `<style>
     .qr svg { display: block; width: 100%; height: 100%; }
     .delivery-info { border-top: 1px dashed; margin-top: 3mm; padding-top: 1mm; }
     p.pay { margin: 2mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
+    p.change-note { margin: 2mm 0; text-align: center; }
     </style>`;
 
 function deliveryStyle(paper) {
@@ -426,6 +449,7 @@ function deliveryStyle(paper) {
     .qr svg { display: block; width: 100%; height: 100%; }
     .delivery-info { border-top: 1px dashed; margin-top: 2mm; padding-top: 1mm; }
     p.pay { margin: 1.5mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
+    p.change-note { margin: 1.5mm 0; text-align: center; }
     </style>`;
 }
 
