@@ -292,7 +292,7 @@ test('entrega mostra endereço, complemento e referência; retirada não inventa
   });
   expect(delivery).toContain('WEPER BURGER');
   expect(delivery).toContain('PEDIDO #0158');
-  expect(delivery).toContain('14/11/2026 - 20:35');
+  expect(delivery).toContain('14/11/2026 - 17:35');
   expect(delivery).toContain('ENTREGA');
   expect(delivery).toContain('Cliente: João Silva');
   expect(delivery).toContain('Rua das Flores, 120');
@@ -570,7 +570,7 @@ test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores 
   expect(html).toContain('MINIONS');
   expect(html).toContain('VIA COZINHA');
   expect(html).toContain('PEDIDO #0158');
-  expect(html).toContain('30/11/2026 - 20:50');
+  expect(html).toContain('30/11/2026 - 17:50');
   expect(html).toContain('Cliente: João Silva');
   expect(html).toContain('1x Dog Bacon');
   expect(html).toContain('Adicionais: Calabresa');
@@ -590,6 +590,66 @@ test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores 
   expect(result.state).toBe('print_requested');
   expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
   expect(document.querySelector('iframe').contentDocument.documentElement.innerHTML).toContain('VIA COZINHA');
+});
+test('comanda mostra a entrega prevista a partir do horário do pedido', () => {
+  const order = {
+    id: 4781,
+    displayCode: '4781',
+    customerName: 'Lih Fritz Halls',
+    deliveryFulfillment: 'DELIVERY',
+    orderSource: 'DELIVERY',
+    createdAt: '2026-09-08T22:38:00',
+    products: [{ name: 'Combo Salad VJ', quantity: 1, value: 53.99 }],
+  };
+  const window = receiptHtml({ orders: [order] }, { estimateMin: 30, estimateMax: 60, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(window).toContain('08/09/2026 - 19:38');
+  expect(window).toContain('Entrega prevista 20:08 - 20:38');
+  const kitchen = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN, estimateMin: 30, estimateMax: 60 });
+  expect(kitchen).toContain('Entrega prevista 20:08 - 20:38');
+
+  const single = receiptHtml({
+    orders: [{ ...order, createdAt: '2026-12-06T00:30:00' }],
+  }, { estimateMax: 30, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(single).toContain('05/12/2026 - 21:30');
+  expect(single).toContain('Entrega prevista 22:00');
+  expect(single).not.toContain('Entrega prevista 22:00 -');
+
+  const saved = receiptHtml({
+    orders: [{ ...order, slaStartedAt: '2026-09-08T22:38:00', slaMinMinutes: 30, slaMaxMinutes: 60 }],
+  }, { estimateMin: 10, estimateMax: 15, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(saved).toContain('Entrega prevista 20:08 - 20:38');
+
+  const pickup = receiptHtml({
+    orders: [{ ...order, deliveryFulfillment: 'PICKUP' }],
+  }, { copy: RECEIPT_COPY.KITCHEN, estimateMin: 30, estimateMax: 60 });
+  expect(pickup).not.toContain('Entrega prevista');
+  const missing = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(missing).not.toContain('Entrega prevista');
+});
+test('comanda converte horário UTC sem fuso para São Paulo', () => {
+  const html = receiptHtml({
+    orders: [{
+      id: 8,
+      displayCode: '8',
+      customerName: 'Kaio Lafayette',
+      deliveryFulfillment: 'DELIVERY',
+      orderSource: 'DELIVERY',
+      createdAt: '2026-12-05T01:43:00',
+      products: [{ name: 'X-SALAD VJ', quantity: 1, value: 23 }],
+    }],
+  }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(html).toContain('04/12/2026 - 22:43');
+  const zoned = receiptHtml({
+    orders: [{
+      id: 8,
+      displayCode: '8',
+      deliveryFulfillment: 'DELIVERY',
+      orderSource: 'DELIVERY',
+      createdAt: '2026-12-04T22:43:00-03:00',
+      products: [{ name: 'X-SALAD VJ', quantity: 1, value: 23 }],
+    }],
+  }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(zoned).toContain('04/12/2026 - 22:43');
 });
 test('via motoboy é a comanda completa e continua sendo o padrão', () => {
   const order = deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false });
