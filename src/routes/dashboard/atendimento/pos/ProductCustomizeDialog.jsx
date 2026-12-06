@@ -22,8 +22,9 @@ import {
   choiceHint,
   groupLimits,
   groupSatisfied,
+  itemQuantity,
   selectedIds,
-  toggleChoice,
+  setItemQuantity,
 } from '../../menu/utils/mandatoryChoices';
 import { activeVariations } from '../../menu/utils/productVariations';
 import { lineUnitPrice } from './cartMath';
@@ -158,24 +159,45 @@ export function ProductCustomizeDialog({ open, product, initialLine, onClose, on
                   ))}
                 </RadioGroup>
               ) : (
-                (group.items || []).map((item) => (
-                  <FormControlLabel
-                    key={item.id}
-                    control={(
-                      <Checkbox
-                        size="small"
-                        checked={chosen.includes(String(item.id))}
-                        onChange={() => {
-                          setSelections((current) => ({
-                            ...current,
-                            [group.id]: toggleChoice(group, current, item.id),
-                          }));
-                        }}
-                      />
-                    )}
-                    label={item.price ? `${item.name} (+ ${formatCurrency(item.price)})` : item.name}
-                  />
-                ))
+                (group.items || []).map((item) => {
+                  const quantity = itemQuantity(selections, group.id, item.id);
+                  const atMax = chosen.length >= max;
+                  const label = item.price ? `${item.name} (+ ${formatCurrency(item.price)})` : item.name;
+                  return (
+                    <Box key={item.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, py: 0.25 }}>
+                      <Typography variant="body2">{label}</Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Diminuir ${item.name}`}
+                          disabled={quantity === 0}
+                          onClick={() => {
+                            setSelections((current) => ({
+                              ...current,
+                              [group.id]: setItemQuantity(group, current, item.id, quantity - 1),
+                            }));
+                          }}
+                        >
+                          <RemoveIcon fontSize="small" />
+                        </IconButton>
+                        <Typography sx={{ minWidth: 16, textAlign: 'center' }}>{quantity}</Typography>
+                        <IconButton
+                          size="small"
+                          aria-label={`Aumentar ${item.name}`}
+                          disabled={atMax}
+                          onClick={() => {
+                            setSelections((current) => ({
+                              ...current,
+                              [group.id]: setItemQuantity(group, current, item.id, quantity + 1),
+                            }));
+                          }}
+                        >
+                          <AddIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
+                    </Box>
+                  );
+                })
               )}
             </Box>
           );

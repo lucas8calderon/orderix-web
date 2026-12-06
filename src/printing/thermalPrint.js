@@ -187,7 +187,7 @@ function productArticles(order, { prices = true } = {}) {
     const selections = resolveMandatorySelections(product);
     const name = text(product?.name) || 'Item';
     return `<article><div class="line"><strong>${escape(formatQty(product?.quantity))}x ${escape(name)}</strong>${prices ? `<span>${escape(money(productLineTotal(product)))}</span>` : ''}</div>
-      ${selections.map((selection) => `<p>${escape(selection.groupName)}: ${escape(selection.itemName)}${prices && selection.price > 0 ? ` (+${escape(money(selection.price))})` : ''}</p>`).join('')}
+      ${selections.map((selection) => `<p>${escape(selection.groupName)}: ${Number(selection.quantity) > 1 ? `${escape(formatQty(selection.quantity))}x ` : ''}${escape(selection.itemName)}${prices && selection.price > 0 ? ` (+${escape(money(selection.price))})` : ''}</p>`).join('')}
       ${extras.map((extra) => {
         const extraName = text(extra?.name) || 'Adicional';
         const price = prices && Number(extra?.price) > 0 ? ` (+${escape(money(extra.price))})` : '';

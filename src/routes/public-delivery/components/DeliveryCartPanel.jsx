@@ -4,6 +4,21 @@ import { Button, Divider, IconButton, Typography } from '@mui/material';
 import { formatCurrency } from '../../../services/accessControl';
 import { itemKey, lineTotal } from '../../../services/deliveryCart';
 
+function choiceLines(selections) {
+  const counts = [];
+  (selections || []).forEach((selection) => {
+    const name = selection.name || selection.itemName;
+    if (!name) return;
+    const found = counts.find((entry) => entry.name === name);
+    if (found) found.quantity += 1;
+    else counts.push({ name, quantity: 1 });
+  });
+  return counts.map((entry) => ({
+    key: entry.name,
+    label: entry.quantity > 1 ? `${entry.quantity}x ${entry.name}` : entry.name,
+  }));
+}
+
 export default function DeliveryCartPanel({
   deliveryFeeText,
   items,
@@ -37,6 +52,9 @@ export default function DeliveryCartPanel({
               <Typography fontWeight={700}>{item.name}</Typography>
               <Typography>{formatCurrency(lineTotal(item))}</Typography>
             </div>
+            {choiceLines(item.mandatorySelections).map((line) => (
+              <Typography key={line.key} variant="caption" display="block">{line.label}</Typography>
+            ))}
             {(item.extras || []).map((extra) => (
               <Typography key={extra.productExtraId} variant="caption" display="block">+ {extra.name}</Typography>
             ))}

@@ -4,9 +4,26 @@ import {
   choiceHint,
   groupLimits,
   priceMode,
+  itemQuantity,
   selectedIds,
+  setItemQuantity,
   toggleChoice,
 } from '../utils/mandatoryChoices';
+
+function choiceButtonStyle(active, disabled) {
+  return {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    border: '1px solid #c9a27a',
+    background: active ? '#8a4b08' : 'transparent',
+    color: active ? '#fff' : '#8a4b08',
+    fontSize: 22,
+    lineHeight: 1,
+    cursor: disabled ? 'default' : 'pointer',
+    opacity: disabled ? 0.35 : 1,
+  };
+}
 
 function formatMoney(value, formatCurrency) {
   if (typeof formatCurrency === 'function') return formatCurrency(value);
@@ -79,6 +96,9 @@ export default function MandatoryChoiceList({
             <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
               {items.map((item) => {
                 const active = chosen.some((id) => String(id) === String(item.id));
+                const quantity = itemQuantity(selections, group.id, item.id);
+                const { max } = groupLimits(group);
+                const atMax = chosen.length >= max;
                 return (
                   <Box
                     component="li"
@@ -99,25 +119,39 @@ export default function MandatoryChoiceList({
                       ) : null}
                       <Typography variant="body2">+ {formatMoney(item.price, formatCurrency)}</Typography>
                     </Box>
-                    <button
-                      type="button"
-                      aria-pressed={active}
-                      aria-label={`${active ? 'Remover' : 'Escolher'} ${item.name}`}
-                      onClick={() => onChange(group.id, toggleChoice(group, selections, item.id))}
-                      style={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: 8,
-                        border: '1px solid #c9a27a',
-                        background: active ? '#8a4b08' : 'transparent',
-                        color: active ? '#fff' : '#8a4b08',
-                        fontSize: 22,
-                        lineHeight: 1,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {active ? '✓' : '+'}
-                    </button>
+                    {max > 1 ? (
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <button
+                          type="button"
+                          aria-label={`Diminuir ${item.name}`}
+                          disabled={quantity === 0}
+                          onClick={() => onChange(group.id, setItemQuantity(group, selections, item.id, quantity - 1))}
+                          style={choiceButtonStyle(quantity > 0)}
+                        >
+                          −
+                        </button>
+                        <Typography sx={{ minWidth: 16, textAlign: 'center', fontWeight: 700 }}>{quantity}</Typography>
+                        <button
+                          type="button"
+                          aria-label={`Aumentar ${item.name}`}
+                          disabled={atMax}
+                          onClick={() => onChange(group.id, setItemQuantity(group, selections, item.id, quantity + 1))}
+                          style={choiceButtonStyle(false, atMax)}
+                        >
+                          +
+                        </button>
+                      </Box>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        aria-label={`${active ? 'Remover' : 'Escolher'} ${item.name}`}
+                        onClick={() => onChange(group.id, toggleChoice(group, selections, item.id))}
+                        style={choiceButtonStyle(active)}
+                      >
+                        {active ? '✓' : '+'}
+                      </button>
+                    )}
                   </Box>
                 );
               })}

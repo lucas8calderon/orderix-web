@@ -80,9 +80,10 @@ export function mapKitchenOrder(order) {
         return extra.name ? `${extra.name}${extraQty}` : '';
       })
       .filter(Boolean);
-    const selections = resolveMandatorySelections(product).map(
-      (selection) => `${selection.groupName}: ${selection.itemName}`
-    );
+    const selections = resolveMandatorySelections(product).map((selection) => {
+      const times = Number(selection.quantity) > 1 ? `${selection.quantity}x ` : '';
+      return `${selection.groupName}: ${times}${selection.itemName}`;
+    });
     const selectionValues = resolveMandatorySelections(product).map((selection) => selection.itemName);
     const name = String(product.name || '').trim() || 'Item';
     return {

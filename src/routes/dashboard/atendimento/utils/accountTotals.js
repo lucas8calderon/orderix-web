@@ -2,7 +2,7 @@ import { selectionAdjustment } from '../../menu/utils/mandatoryChoices';
 
 export function resolveMandatorySelections(product) {
   const groups = product?.mandatoryGroups || [];
-  return (product?.mandatorySelections || [])
+  const rows = (product?.mandatorySelections || [])
     .map((selection) => {
       const group = groups.find(
         (item) =>
@@ -19,6 +19,18 @@ export function resolveMandatorySelections(product) {
       };
     })
     .filter((selection) => selection.itemName);
+  const grouped = [];
+  rows.forEach((selection) => {
+    const existing = grouped.find(
+      (entry) => entry.groupName === selection.groupName && entry.itemName === selection.itemName
+    );
+    if (existing) {
+      existing.quantity += 1;
+      return;
+    }
+    grouped.push({ ...selection, quantity: 1 });
+  });
+  return grouped;
 }
 
 export function productLineTotal(product) {
@@ -42,7 +54,7 @@ export function productLineTotal(product) {
     total += selectionAdjustment(Number(product?.value) || 0, groups, selections) * quantity;
   } else {
     resolveMandatorySelections(product).forEach((selection) => {
-      total += (Number(selection.price) || 0) * quantity;
+      total += (Number(selection.price) || 0) * (Number(selection.quantity) || 1) * quantity;
     });
   }
 
