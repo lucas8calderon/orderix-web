@@ -76,6 +76,7 @@ import {
   checkoutPaymentStillValid,
   defaultCheckoutPayment,
 } from './utils/channelPayment';
+import { deliveryChangeForError, deliveryChangeForPayload } from './utils/deliveryChange';
 import { productTags, resolveDeliveryImage } from './utils/resolveDeliveryImage';
 import DeliveryAddressGate from './components/DeliveryAddressGate';
 import { listPublicNeighborhoods } from '../../services/deliveryNeighborhoodService';
@@ -692,6 +693,7 @@ export default function PublicDelivery() {
     setCheckout((prev) => ({
       ...prev,
       ...defaultCheckoutPayment(catalog, prev.fulfillment),
+      changeFor: '',
     }));
     setCheckoutOpen(true);
   };
@@ -750,10 +752,8 @@ export default function PublicDelivery() {
     if (!checkout.onlinePayment && !checkout.manualPix && !paymentOptions.showPayOnFulfillment) {
       return 'Esta loja exige pagamento online antes de produzir o pedido.';
     }
-    if (checkout.paymentMethod === 'CASH' && checkout.needsChange) {
-      const changeFor = Number(checkout.changeFor);
-      if (!(changeFor > displayTotal)) return 'O troco precisa ser maior que o total.';
-    }
+    const changeError = deliveryChangeForError(checkout, displayTotal);
+    if (changeError) return changeError;
     return '';
   };
 
@@ -808,9 +808,7 @@ export default function PublicDelivery() {
             || (catalog?.onlineCardEnabled && checkout.onlinePayment && checkout.paymentMethod === 'CREDIT')
           )
         ),
-        changeFor: !checkout.onlinePayment && checkout.paymentMethod === 'CASH' && checkout.needsChange
-          ? Number(checkout.changeFor)
-          : null,
+        changeFor: deliveryChangeForPayload(checkout),
         postalCode: cepDigits(checkout.postalCode),
         street: checkout.street,
         number: checkout.number,
@@ -1367,6 +1365,7 @@ export default function PublicDelivery() {
                     ...prev,
                     fulfillment,
                     ...defaultCheckoutPayment(catalog, fulfillment),
+                    changeFor: '',
                   }));
                 }}
               >

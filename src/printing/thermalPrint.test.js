@@ -1,4 +1,5 @@
 import { diagnosticReport, fitNarrowPrintFrame, loadDeliveryReceiptOptions, openThermalPrint, readThermalPaper, RECEIPT_COPY, receiptHtml, resolveThermalPaper, TEST_ACCOUNT, thermalEnabled, thermalPageWidth, writeThermalPaper } from './thermalPrint';
+import { formatCurrency } from '../services/accessControl';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 import { ensureDeliveryRunLink, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
@@ -476,6 +477,48 @@ test('comanda de entrega mostra pago com Pix, a receber e a forma', () => {
   expect(onlinePending).toContain('Pix');
   expect(onlinePending).not.toContain('A receber na entrega');
   expect(onlinePending).not.toContain('Pago ·');
+});
+test('dinheiro na entrega com troco sai na via da cozinha e na do motoboy', () => {
+  const line = `O cliente escolheu o pagamento na entrega e precisa de troco para ${formatCurrency(100)}.`;
+  const order = deliveryPrintOrder({
+    paymentMethod: 'CASH',
+    onlinePayment: false,
+    deliveryChangeFor: 100,
+  });
+  const options = { routeQrByOrderId: { 158: QR_SVG } };
+  const kitchen = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN });
+  const courier = receiptHtml({ orders: [order] }, { ...options, copy: RECEIPT_COPY.COURIER });
+  expect(kitchen).toContain('VIA COZINHA');
+  expect(kitchen).toContain(line);
+  expect(kitchen).not.toContain('TOTAL');
+  expect(kitchen).not.toContain('A receber');
+  expect(kitchen).not.toContain('Rua das Flores');
+  expect(courier).toContain(line);
+  expect(courier).toContain('A receber na entrega');
+  expect(courier).toContain('Dinheiro');
+  expect(courier.indexOf('A receber na entrega')).toBeLessThan(courier.indexOf(line));
+  expect(receiptHtml({
+    orders: [deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, changeFor: 80 })],
+  }, { copy: RECEIPT_COPY.KITCHEN })).toContain(`precisa de troco para ${formatCurrency(80)}.`);
+
+  const quiet = [
+    deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false }),
+    deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, deliveryChangeFor: 0 }),
+    deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, deliveryChangeFor: '' }),
+    deliveryPrintOrder({ paymentMethod: 'PIX', onlinePayment: false, deliveryChangeFor: 100 }),
+    deliveryPrintOrder({ paymentMethod: 'CREDIT', onlinePayment: false, deliveryChangeFor: 100 }),
+    deliveryPrintOrder({ paymentMethod: 'DEBIT', onlinePayment: false, deliveryChangeFor: 100 }),
+    deliveryPrintOrder({ paymentMethod: 'PIX', onlinePayment: true, deliveryChangeFor: 100 }),
+    {
+      ...deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, deliveryChangeFor: 100 }),
+      deliveryFulfillment: 'PICKUP',
+      orderSource: 'PICKUP',
+    },
+  ];
+  quiet.forEach((item) => {
+    expect(receiptHtml({ orders: [item] }, { copy: RECEIPT_COPY.KITCHEN })).not.toContain('precisa de troco');
+    expect(receiptHtml({ orders: [item] }, options)).not.toContain('precisa de troco');
+  });
 });
 test('o QR da entrega recebe só a URL e a comanda não repete o link', async () => {
   const QRCode = (await import('qrcode')).default;
