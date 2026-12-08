@@ -43,7 +43,7 @@ jest.mock('react-beautiful-dnd', () => ({
 }));
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import { canFinalizeCashOnDelivery, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
 import { SALES_CHANNEL_FILTERS } from '../../../services/salesChannel';
 import { getKitchenOrders, getKitchenSettings } from './kitchenService';
 import { openThermalPrint } from '../../../printing/thermalPrint';
@@ -83,6 +83,52 @@ describe('Kitchen channel filters', () => {
     expect(paymentFor('CREDIT')).toBe('Crédito');
     expect(paymentFor('DEBIT')).toBe('Débito');
     expect(paymentFor('PIX')).toBe('PIX');
+  });
+
+  it('destaca a entrega prevista copiada do pedido nas informações complementares', () => {
+    const forecastFor = (overrides) => mapKitchenOrder({
+      id: 263,
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      kitchenStatus: 'NEW',
+      createdAt: '2026-09-08T22:38:00',
+      products: [],
+      ...overrides,
+    }).complementary.find((entry) => entry.label === 'Entrega prevista');
+
+    const range = forecastFor({ slaStartedAt: '2026-09-08T22:38:00', slaMinMinutes: 30, slaMaxMinutes: 60 });
+    expect(range).toMatchObject({ value: '20:08 - 20:38', emphasis: true });
+
+    const single = forecastFor({ slaStartedAt: '2026-12-06T00:30:00', slaMinMinutes: 30, slaMaxMinutes: 30 });
+    expect(single.value).toBe('22:00');
+
+    expect(forecastFor({ slaMinMinutes: 30 })).toBeUndefined();
+    expect(forecastFor({
+      deliveryFulfillment: 'PICKUP',
+      slaStartedAt: '2026-09-08T22:38:00',
+      slaMinMinutes: 30,
+      slaMaxMinutes: 60,
+    })).toBeUndefined();
+  });
+
+  it('permite finalizar dinheiro na entrega e mantém Pix e cartão online no caixa', () => {
+    const mapped = (overrides) => mapKitchenOrder({
+      id: 257,
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      kitchenStatus: 'DELIVERED',
+      status: 'ACTIVE',
+      products: [],
+      ...overrides,
+    });
+    expect(canFinalizeCashOnDelivery(mapped({ paymentMethod: 'CASH', onlinePayment: false }))).toBe(true);
+    expect(canFinalizeCashOnDelivery(mapped({ paymentMethod: 'PIX', onlinePayment: false }))).toBe(false);
+    expect(canFinalizeCashOnDelivery(mapped({ paymentMethod: 'CREDIT', onlinePayment: true }))).toBe(false);
+    expect(canFinalizeCashOnDelivery(mapped({
+      paymentMethod: 'CASH',
+      orderSource: 'COUNTER',
+      deliveryFulfillment: null,
+    }))).toBe(false);
   });
 
   it('classifica pedido de garçom mesmo com mesa', () => {

@@ -38,6 +38,7 @@ import { CompanySection } from './components/CompanySection';
 import { SubscriptionBillingCenter } from './components/SubscriptionBillingCenter';
 import { SettingsSectionCard } from './components/SettingsSectionCard';
 import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsCard';
+import { OrderAutomationSection } from './components/OrderAutomationSection';
 import './Settings.css';
 import { SettingsFinder } from './components/SettingsFinder';
 
@@ -88,6 +89,18 @@ export function Settings() {
     }
     navigate(settingsSectionPath(sectionId));
   }, [navigate, isDirty, activeSection]);
+
+  const savePendingSection = async () => {
+    const target = SECTION_SAVE_TARGET[activeSection];
+    if (target) {
+      await saveSettings(target);
+      return;
+    }
+    if (activeSection === 'delivery' || activeSection === 'canais') {
+      const paymentsOk = await saveSettings('onlinePayments');
+      if (paymentsOk) await saveSettings('delivery');
+    }
+  };
 
   const leaveWithoutSaving = () => {
     const target = pendingSection;
@@ -200,6 +213,7 @@ export function Settings() {
       settings={settings}
       onSettingChange={updateSetting}
       onSave={saveSettings}
+      onToast={showToast}
       switchStyles={switchStyles}
       saving={saving}
     />
@@ -305,8 +319,12 @@ export function Settings() {
         <div className="settings-section-stack">
           {deliveryCard}
           {onlineDeliveryPayments}
+          <OrderAutomationSection />
         </div>
       );
+      break;
+    case 'automacao':
+      sectionContent = <OrderAutomationSection />;
       break;
     case 'cardapio':
       sectionContent = (
@@ -400,11 +418,11 @@ export function Settings() {
             <Button onClick={discardChanges} disabled={saving} sx={{ textTransform: 'none', fontWeight: 700 }}>
               Descartar
             </Button>
-            {SECTION_SAVE_TARGET[activeSection] ? (
+            {SECTION_SAVE_TARGET[activeSection] || activeSection === 'delivery' || activeSection === 'canais' ? (
               <Button
                 variant="contained"
                 disableElevation
-                onClick={() => saveSettings(SECTION_SAVE_TARGET[activeSection])}
+                onClick={() => savePendingSection()}
                 disabled={saving}
                 sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px' }}
               >

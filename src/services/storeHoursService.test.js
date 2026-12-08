@@ -132,6 +132,16 @@ describe('storeHoursService', () => {
     expect(formatTodayHours(null)).toBeNull();
   });
 
+  it('meia-noite de Brasília ainda é o dia anterior em Boa Vista', () => {
+    const schedule = [
+      { weekday: 1, enabled: true, intervals: [{ open: '13:00', close: '23:00' }] },
+      { weekday: 2, enabled: false, intervals: [] },
+    ];
+    const instant = new Date('2026-09-22T00:30:00-03:00');
+    expect(formatTodayHours(schedule, instant, 'America/Sao_Paulo').value).toBe('Não abre hoje');
+    expect(formatTodayHours(schedule, instant, 'America/Boa_Vista').value).toBe('13:00–23:00');
+  });
+
   it('considera fechado fora do horário ou em dia desativado', () => {
     const schedule = createDefaultSchedule().map((day) => ({
       ...day,

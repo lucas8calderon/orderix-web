@@ -30,6 +30,7 @@ it('só considera as páginas institucionais', () => {
   expect(isMarketingPath('/contratar')).toBe(true);
   expect(isMarketingPath('/delivery/minions')).toBe(false);
   expect(isMarketingPath('/cardapio/minions')).toBe(false);
+  expect(isMarketingPath('/entrega/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12')).toBe(false);
   expect(isMarketingPath('/app/atendimento')).toBe(false);
   expect(isMarketingPath('/democracia')).toBe(false);
 });

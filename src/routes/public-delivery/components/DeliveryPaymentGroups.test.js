@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DeliveryPaymentGroups, { PREPAY_NO_ONLINE_MSG } from './DeliveryPaymentGroups';
 import { INFINITEPAY_ADDRESS_NOTICE } from '../infinitePayAddressNotice';
@@ -120,6 +120,71 @@ describe('DeliveryPaymentGroups', () => {
     expect(screen.queryByText(/PagBank/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Mercado Pago/)).not.toBeInTheDocument();
     expect(screen.queryByText(INFINITEPAY_ADDRESS_NOTICE)).not.toBeInTheDocument();
+  });
+
+  it('oferece Pix manual e esconde o pagamento online', () => {
+    render(
+      <DeliveryPaymentGroups
+        checkout={{ ...baseCheckout, manualPix: true }}
+        onChange={jest.fn()}
+        onlinePixEnabled
+        onlineCardEnabled
+        manualPixEnabled
+        total={49.9}
+      />
+    );
+    expect(screen.getByText('Pague diretamente pelo aplicativo do seu banco.')).toBeInTheDocument();
+    expect(screen.getByText('Pagamento sujeito à confirmação pelo estabelecimento.')).toBeInTheDocument();
+    expect(screen.queryByText('Pague online')).not.toBeInTheDocument();
+    expect(screen.getByText('Pague na entrega')).toBeInTheDocument();
+  });
+
+  it('mostra o troco embaixo do dinheiro e não como forma de pagamento', () => {
+    const onChange = jest.fn();
+    render(
+      <DeliveryPaymentGroups
+        checkout={{ ...baseCheckout, paymentMethod: 'CASH', onlinePayment: false, changeFor: '' }}
+        onChange={onChange}
+        onlinePixEnabled
+        total={71.97}
+      />
+    );
+    expect(screen.queryByRole('radio', { name: 'Precisa de troco?' })).not.toBeInTheDocument();
+    const cash = screen.getByRole('radio', { name: 'Dinheiro' });
+    const input = screen.getByLabelText('Precisa de troco para quanto?');
+    const pix = screen.getByRole('radio', { name: 'Pix' });
+    expect(cash.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(input.compareDocumentPosition(pix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(input, { target: { value: '10000' } });
+    const next = onChange.mock.calls.at(-1)[0]({ paymentMethod: 'CASH', changeFor: '' });
+    expect(next.changeFor).toBe(100);
+  });
+
+  it.each(['PIX', 'CREDIT', 'DEBIT'])('não pede troco em %s na entrega', (paymentMethod) => {
+    render(
+      <DeliveryPaymentGroups
+        checkout={{ ...baseCheckout, paymentMethod, onlinePayment: false, changeFor: 100 }}
+        onChange={jest.fn()}
+        onlinePixEnabled
+        onlineCardEnabled
+        total={71.97}
+      />
+    );
+    expect(screen.queryByLabelText('Precisa de troco para quanto?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Precisa de troco?' })).not.toBeInTheDocument();
+  });
+
+  it('não pede troco no pagamento online', () => {
+    render(
+      <DeliveryPaymentGroups
+        checkout={{ ...baseCheckout, paymentMethod: 'PIX', onlinePayment: true, changeFor: 100 }}
+        onChange={jest.fn()}
+        onlinePixEnabled
+        onlineCardEnabled
+        total={71.97}
+      />
+    );
+    expect(screen.queryByLabelText('Precisa de troco para quanto?')).not.toBeInTheDocument();
   });
 
   it.each(['PICKUP', 'DELIVERY'])('avisa que a InfinitePay pede endereço no pagamento online (%s)', (fulfillment) => {

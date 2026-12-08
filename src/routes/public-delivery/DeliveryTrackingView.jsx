@@ -24,6 +24,7 @@ import RestaurantIcon from '@mui/icons-material/Restaurant';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import { formatCurrency } from '../../services/accessControl';
+import ManualPixCheckout from './components/ManualPixCheckout';
 import WeperPlatformPromo from '../../components/WeperPlatformPromo';
 import {
   buildTelUrl,
@@ -99,7 +100,7 @@ export default function DeliveryTrackingView({
   const storeAddress = (order?.storeAddress || '').trim();
   const items = order?.items || [];
   const count = itemCount(items);
-  const paymentLabel = formatPaymentLabel(order?.paymentMethod, fulfillment, order?.onlinePayment);
+  const paymentLabel = formatPaymentLabel(order?.paymentMethod, fulfillment, order?.onlinePayment, order?.manualPix);
   const fulfillmentDetail = isPickup
     ? 'No estabelecimento'
     : formatDeliveryAddressSummary(order);
@@ -165,8 +166,27 @@ export default function DeliveryTrackingView({
         </section>
       ) : null}
 
+      {order.manualPixPayment && order.trackingStatus !== TRACKING_STATUS.CANCELLED ? (
+        <ManualPixCheckout
+          embedded
+          orderCode={order.displayCode || order.id}
+          payment={order.manualPixPayment}
+          slug={order.storeSlug}
+          orderId={order.id}
+          publicToken={order.publicToken}
+          storePhone={order.storePhone}
+          trackingStatus={order.trackingStatus}
+          onReported={() => onRetryRefresh?.()}
+        />
+      ) : null}
+
       {showHomeButton && onGoHome ? (
-        <Button className="dt-home-button" variant="contained" fullWidth onClick={onGoHome}>
+        <Button
+          className={`dt-home-button${order.manualPixPayment ? ' dt-home-button--after-pix' : ''}`}
+          variant="contained"
+          fullWidth
+          onClick={onGoHome}
+        >
           {homeButtonLabel}
         </Button>
       ) : null}

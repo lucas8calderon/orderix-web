@@ -130,7 +130,7 @@ describe('card compacto do KDS', () => {
     expect(within(card(31)).queryByText('Produto 3')).not.toBeInTheDocument();
   });
 
-  it('esconde telefone, endereço e pagamento do card e deixa no modal recolhido', async () => {
+  it('esconde telefone, endereço e pagamento do card e abre o modal com complementares expandidas', async () => {
     await renderWith([apiOrder(7, {
       salesChannel: 'delivery',
       orderSource: 'DELIVERY',
@@ -148,13 +148,16 @@ describe('card compacto do KDS', () => {
     fireEvent.click(within(card(7)).getByRole('button', { name: /Detalhes do pedido/ }));
     const dialog = await screen.findByRole('dialog');
     const toggle = within(dialog).getByRole('button', { name: /Informações complementares/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(within(dialog).queryByText('11999998888')).not.toBeInTheDocument();
-
-    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(within(dialog).getByText('11999998888')).toBeInTheDocument();
     expect(within(dialog).getByText(/Rua das Flores, 10/)).toBeInTheDocument();
     expect(within(dialog).getByText('PIX')).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => {
+      expect(within(dialog).queryByText('11999998888')).not.toBeInTheDocument();
+    });
   });
 
   it('separa canal e modalidade: delivery para entrega, delivery para retirada, mesa, comanda e balcão', async () => {
@@ -244,6 +247,37 @@ describe('quadro do KDS', () => {
 
     expect(updateKitchenOrderStatus).not.toHaveBeenCalled();
     expect(await screen.findByText(/Finalizado são pedidos já pagos/)).toBeInTheDocument();
+  });
+
+  it('finaliza entrega em dinheiro ainda não paga', async () => {
+    await renderWith([apiOrder(257, {
+      salesChannel: 'delivery',
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      paymentMethod: 'CASH',
+      onlinePayment: false,
+      status: 'ACTIVE',
+      kitchenStatus: 'DELIVERED',
+    })]);
+
+    fireEvent.click(within(card(257)).getByRole('button', { name: /Mover pedido #0257 para Finalizado/ }));
+
+    expect(updateKitchenOrderStatus).toHaveBeenCalledWith(257, 'FINALIZED');
+  });
+
+  it('não finaliza Pix na entrega pela cozinha', async () => {
+    await renderWith([apiOrder(258, {
+      salesChannel: 'delivery',
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      paymentMethod: 'PIX',
+      onlinePayment: false,
+      status: 'ACTIVE',
+      kitchenStatus: 'DELIVERED',
+    })]);
+
+    expect(within(card(258)).getByRole('button', { name: 'Etapa final' })).toBeDisabled();
+    expect(updateKitchenOrderStatus).not.toHaveBeenCalled();
   });
 
   it('mantém pedido antigo em produção e esconde entregue antigo no filtro Hoje', async () => {

@@ -8,6 +8,7 @@ import {
   PercentOutlined as PercentIcon,
   PeopleOutline as PeopleIcon,
   BusinessOutlined as BusinessIcon,
+  BoltOutlined as BoltIcon,
 } from '@mui/icons-material';
 import { SETTINGS_GROUPS, sectionGroup } from '../settingsSections';
 
@@ -22,6 +23,7 @@ const SECTION_ICONS = {
   horarios: ScheduleIcon,
   pagamentos: CreditCardIcon,
   delivery: DeliveryIcon,
+  automacao: BoltIcon,
   'cardapio-digital': QrCodeIcon,
   taxas: PercentIcon,
   cozinha: ScheduleIcon,

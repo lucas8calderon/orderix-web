@@ -3,6 +3,7 @@ import {
   choiceHint,
   groupSatisfied,
   mandatoryReady,
+  setItemQuantity,
   toggleChoice,
 } from './mandatoryChoices';
 
@@ -80,5 +81,24 @@ describe('mandatoryChoices', () => {
     expect(both).toEqual(['1', '2']);
     expect(blocked).toEqual(['1', '2']);
     expect(chargeableUnit(27, broto, { 9: both })).toBe(30);
+  });
+
+  it('permite repetir o mesmo lanche até o máximo do combo', () => {
+    const combo = {
+      id: 35,
+      name: 'Escolha os 2 lanches',
+      minSelections: 2,
+      maxSelections: 2,
+      priceMode: 'SUM',
+      items: [
+        { id: 415, name: 'X-SALAD VJ', price: 0 },
+        { id: 416, name: 'X-BACON VJ', price: 0 },
+      ],
+    };
+    const twoSalads = setItemQuantity(combo, {}, 415, 2);
+    expect(twoSalads).toEqual(['415', '415']);
+    expect(groupSatisfied(combo, { 35: twoSalads })).toBe(true);
+    expect(setItemQuantity(combo, { 35: twoSalads }, 416, 1)).toEqual(['415', '415']);
+    expect(setItemQuantity(combo, { 35: ['415'] }, 416, 1)).toEqual(['415', '416']);
   });
 });

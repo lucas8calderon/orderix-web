@@ -1,8 +1,11 @@
+import { parseApiDateTime } from '../services/apiDateTime';
+import { deliveryForecastText, receiptClockParts } from './deliveryForecast';
 import { getCurrentUser } from '../services/session';
 import { formatCurrency } from '../services/accessControl';
 import { orderNumberLabel } from '../services/salesChannel';
 import { productLineTotal, resolveMandatorySelections } from '../routes/dashboard/atendimento/utils/accountTotals';
 import { apiErrorMessage, ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
+import { ensureDeliveryRunLink, isSafeDeliveryRunUrl, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
 
 export const PRINT_VERSION = 'usb-browser-80mm-v1';
 
@@ -109,22 +112,9 @@ function cityLine(order) {
 }
 
 function formatReceiptWhen(value) {
-  const raw = String(value ?? '').trim();
-  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-  if (match && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(raw)) {
-    return `${match[3]}/${match[2]}/${match[1]} - ${match[4]}:${match[5]}`;
-  }
-  const date = new Date(raw);
-  if (!raw || Number.isNaN(date.getTime())) return '';
-  const parts = new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Sao_Paulo',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(date);
+  const date = parseApiDateTime(value);
+  if (!date) return '';
+  const parts = receiptClockParts(date);
   const part = (type) => parts.find((item) => item.type === type)?.value || '';
   if (!part('day') || !part('hour')) return '';
   return `${part('day')}/${part('month')}/${part('year')} - ${part('hour')}:${part('minute')}`;
@@ -156,13 +146,35 @@ function routeQrFor(order, options) {
   return safeQrSvg(map[order.id] || map[String(order.id)]);
 }
 
+/** QR do entregador (/entrega/{token}) quando "Atualizar entrega pelo QR Code" está ligado. */
+export const QR_MODE = { ROUTE: 'route', DELIVERY_RUN: 'delivery-run' };
+
+function qrModeFor(order, options) {
+  const map = options?.qrModeByOrderId || {};
+  if (order?.id == null) return QR_MODE.ROUTE;
+  const mode = map[order.id] || map[String(order.id)];
+  return mode === QR_MODE.DELIVERY_RUN ? QR_MODE.DELIVERY_RUN : QR_MODE.ROUTE;
+}
+
+function qrBlock(order, options, qr) {
+  if (!qr) return '';
+  if (qrModeFor(order, options) === QR_MODE.DELIVERY_RUN) {
+    return `<h3 class="center route-title">INICIAR ENTREGA</h3>
+    <div class="qr" role="img" aria-label="QR Code para iniciar a entrega">${qr}</div>
+    <p class="center">Escaneie para iniciar a entrega e acessar a rota do cliente.</p>`;
+  }
+  return `<h3 class="center route-title">ROTA DE ENTREGA</h3>
+    <div class="qr" role="img" aria-label="QR Code da rota">${qr}</div>
+    <p class="center">Escaneie para abrir a rota</p>`;
+}
+
 function productArticles(order, { prices = true } = {}) {
   return (order.products || []).map((product) => {
     const extras = product.extras || [];
     const selections = resolveMandatorySelections(product);
     const name = text(product?.name) || 'Item';
     return `<article><div class="line"><strong>${escape(formatQty(product?.quantity))}x ${escape(name)}</strong>${prices ? `<span>${escape(money(productLineTotal(product)))}</span>` : ''}</div>
-      ${selections.map((selection) => `<p>${escape(selection.groupName)}: ${escape(selection.itemName)}${prices && selection.price > 0 ? ` (+${escape(money(selection.price))})` : ''}</p>`).join('')}
+      ${selections.map((selection) => `<p>${escape(selection.groupName)}: ${Number(selection.quantity) > 1 ? `${escape(formatQty(selection.quantity))}x ` : ''}${escape(selection.itemName)}${prices && selection.price > 0 ? ` (+${escape(money(selection.price))})` : ''}</p>`).join('')}
       ${extras.map((extra) => {
         const extraName = text(extra?.name) || 'Adicional';
         const price = prices && Number(extra?.price) > 0 ? ` (+${escape(money(extra.price))})` : '';
@@ -252,9 +264,36 @@ function paymentReceiptHtml(order) {
   return `<p class="pay"><strong>${escape(title)}</strong></p>${method ? `<p class="pay">${escape(method)}</p>` : ''}`;
 }
 
+/** Dinheiro na entrega com valor preenchido. Vazio ou zero não gera linha. */
+function cashOnDeliveryChangeAmount(order) {
+  if (fulfillmentMode(order) !== 'DELIVERY') return null;
+  if (order?.onlinePayment === true) return null;
+  if (String(order?.paymentMethod || '').trim().toUpperCase() !== 'CASH') return null;
+  const raw = order?.deliveryChangeFor != null && order?.deliveryChangeFor !== ''
+    ? order.deliveryChangeFor
+    : order?.changeFor;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return value;
+}
+
+function cashChangeNoteHtml(order) {
+  const amount = cashOnDeliveryChangeAmount(order);
+  if (amount == null) return '';
+  const sentence = `O cliente escolheu o pagamento na entrega e precisa de troco para ${money(amount)}.`;
+  return `<p class="change-note"><strong>${escape(sentence)}</strong></p>`;
+}
+
+function forecastLineHtml(order, options) {
+  const forecast = deliveryForecastText(order, options);
+  if (!forecast) return '';
+  return `<p class="center forecast"><strong>${escape(forecast)}</strong></p>`;
+}
+
 function deliveryOrderBlock(order, options) {
   const number = orderNumberLabel(order);
   const when = formatReceiptWhen(order?.createdAt);
+  const forecast = forecastLineHtml(order, options);
   const customer = text(order?.customerName);
   const street = streetLine(order);
   const city = cityLine(order);
@@ -267,6 +306,7 @@ function deliveryOrderBlock(order, options) {
   return `<section class="delivery-order">
     <h2>PEDIDO ${number ? `#${escape(number)}` : ''}</h2>
     ${when ? `<p class="center">${escape(when)}</p>` : ''}
+    ${forecast}
     ${cancelled ? `<strong>Cancelado${reason ? `: ${escape(reason)}` : ''}</strong>` : ''}
     ${productArticles(order)}
     ${text(order?.observation) ? `<p><strong>Observação do pedido:</strong> ${escape(order.observation)}</p>` : ''}
@@ -276,9 +316,8 @@ function deliveryOrderBlock(order, options) {
     <div class="line"><strong>TOTAL</strong><span>${escape(money(orderPrintTotal(order)))}</span></div>
     ${order?.promoLabel ? `<p class="center"><strong>${escape(String(order.promoLabel).toUpperCase())}</strong></p>` : ''}
     ${paymentReceiptHtml(order)}
-    ${qr ? `<h3 class="center route-title">ROTA DE ENTREGA</h3>
-    <div class="qr" role="img" aria-label="QR Code da rota">${qr}</div>
-    <p class="center">Escaneie para abrir a rota</p>` : ''}
+    ${cashChangeNoteHtml(order)}
+    ${qrBlock(order, options, qr)}
     <div class="delivery-info">
     <h3>ENTREGA</h3>
     <p>Cliente: ${escape(customer || 'Cliente')}</p>
@@ -290,10 +329,11 @@ function deliveryOrderBlock(order, options) {
     </section>`;
 }
 
-/** Via da cozinha: identifica o pedido e o preparo, sem endereço, rota, valores ou pagamento. */
-function kitchenOrderBlock(order) {
+/** Via da cozinha: identifica o pedido e o preparo, sem endereço, rota, valores ou pagamento. Troco em dinheiro na entrega é a exceção. */
+function kitchenOrderBlock(order, options) {
   const number = orderNumberLabel(order);
   const when = formatReceiptWhen(order?.createdAt);
+  const forecast = forecastLineHtml(order, options);
   const customer = text(order?.customerName);
   const cancelled = String(order?.status || '').toUpperCase() === 'CANCELLED';
   const reason = text(order?.cancelReason);
@@ -301,10 +341,12 @@ function kitchenOrderBlock(order) {
     <p class="center"><strong>VIA COZINHA</strong></p>
     <h2>PEDIDO ${number ? `#${escape(number)}` : ''}</h2>
     ${when ? `<p class="center">${escape(when)}</p>` : ''}
+    ${forecast}
     <p>Cliente: ${escape(customer || 'Cliente')}</p>
     ${cancelled ? `<strong>Cancelado${reason ? `: ${escape(reason)}` : ''}</strong>` : ''}
     ${productArticles(order, { prices: false })}
     ${text(order?.observation) ? `<p><strong>Observação do pedido:</strong> ${escape(order.observation)}</p>` : ''}
+    ${cashChangeNoteHtml(order)}
     </section>`;
 }
 
@@ -324,6 +366,7 @@ const DELIVERY_STYLE = `<style>
     h3 { font-size: 12pt; margin: 3mm 0 1mm; }
     p { margin: 2mm 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .center { text-align: center; }
+    p.forecast { font-size: 16pt; font-weight: 700; }
     section { border-top: 1px dashed; padding-top: 2mm; margin-top: 2mm; }
     article { margin: 3mm 0; }
     .line { display: flex; align-items: flex-start; gap: 2mm; justify-content: space-between; }
@@ -333,6 +376,7 @@ const DELIVERY_STYLE = `<style>
     .qr svg { display: block; width: 100%; height: 100%; }
     .delivery-info { border-top: 1px dashed; margin-top: 3mm; padding-top: 1mm; }
     p.pay { margin: 2mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
+    p.change-note { margin: 2mm 0; text-align: center; }
     </style>`;
 
 function deliveryStyle(paper) {
@@ -347,6 +391,7 @@ function deliveryStyle(paper) {
     p, h1, h2, h3, strong { overflow-wrap: break-word; word-break: normal; }
     p { margin: 1.5mm 0; white-space: pre-wrap; }
     .center { text-align: center; }
+    p.forecast { font-size: 14pt; font-weight: 700; }
     section { border-top: 1px dashed; padding-top: 1.5mm; margin-top: 1.5mm; }
     article { margin: 2mm 0; }
     .line { display: block; }
@@ -356,6 +401,7 @@ function deliveryStyle(paper) {
     .qr svg { display: block; width: 100%; height: 100%; }
     .delivery-info { border-top: 1px dashed; margin-top: 2mm; padding-top: 1mm; }
     p.pay { margin: 1.5mm 0 0; text-align: center; } p.pay + p.pay { margin-top: 0; }
+    p.change-note { margin: 1.5mm 0; text-align: center; }
     </style>`;
 }
 
@@ -382,7 +428,7 @@ function deliveryReceiptHtml(account, options) {
   const storeName = text(options.storeName) || text(getCurrentUser()?.storeName);
   const kitchen = isKitchenCopy(options);
   const paper = resolveThermalPaper(options.paper);
-  const body = orders.map((order) => (kitchen ? kitchenOrderBlock(order) : deliveryOrderBlock(order, options))).join('');
+  const body = orders.map((order) => (kitchen ? kitchenOrderBlock(order, options) : deliveryOrderBlock(order, options))).join('');
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comanda</title>${deliveryStyle(paper)}</head><body>
     ${storeName ? `<h1 class="store">${escape(storeName.toLocaleUpperCase('pt-BR'))}</h1>` : ''}
     ${body}
@@ -400,32 +446,71 @@ function isSafeRouteUrl(value) {
   }
 }
 
-export async function loadDeliveryReceiptOptions(account) {
+/**
+ * Link do QR de uma entrega. Com o QR do entregador ligado na loja, usa /entrega/{token}
+ * (a reimpressão devolve o mesmo link). Desligado, ou num backend sem o recurso, segue com /rotas.
+ */
+async function resolveOrderQrLink(orderId, { regenerate = false } = {}) {
+  let run = null;
+  try {
+    const response = regenerate ? await regenerateDeliveryRunLink(orderId) : await ensureDeliveryRunLink(orderId);
+    run = response?.data || null;
+  } catch (error) {
+    const status = error?.response?.status;
+    if (regenerate || (status !== 404 && status !== 405)) {
+      throw new Error(apiErrorMessage(error, 'Não foi possível gerar o QR da entrega.'));
+    }
+  }
+  if (run?.enabled) {
+    const publicUrl = text(run.publicUrl);
+    if (!isSafeDeliveryRunUrl(publicUrl)) {
+      throw new Error('Não foi possível gerar o QR da entrega.');
+    }
+    return { mode: QR_MODE.DELIVERY_RUN, publicUrl, storeName: text(run.storeName) };
+  }
+  let response;
+  try {
+    response = await ensureDeliveryReceiptRoute(orderId);
+  } catch (error) {
+    throw new Error(apiErrorMessage(error, 'Não foi possível gerar o QR da rota.'));
+  }
+  const publicUrl = text(response?.data?.publicUrl);
+  if (!isSafeRouteUrl(publicUrl)) {
+    throw new Error('Não foi possível gerar o QR da rota.');
+  }
+  return { mode: QR_MODE.ROUTE, publicUrl, storeName: text(response?.data?.storeName) };
+}
+
+/** Link relativo (backend sem PUBLIC_WEB_BASE_URL) vira absoluto na origem da web. */
+function absoluteUrl(publicUrl) {
+  try {
+    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://www.weper.com.br';
+    return new URL(publicUrl, origin).toString();
+  } catch {
+    return publicUrl;
+  }
+}
+
+export async function loadDeliveryReceiptOptions(account, { regenerate = false } = {}) {
   const orders = (account?.orders || []).filter((order) => fulfillmentMode(order) === 'DELIVERY');
   if (!orders.length) return {};
   const QRCode = (await import('qrcode')).default;
   const routeQrByOrderId = {};
+  const qrModeByOrderId = {};
   let storeName = '';
   for (const order of orders) {
-    let response;
-    try {
-      response = await ensureDeliveryReceiptRoute(order.id);
-    } catch (error) {
-      throw new Error(apiErrorMessage(error, 'Não foi possível gerar o QR da rota.'));
-    }
-    const publicUrl = text(response?.data?.publicUrl);
-    if (!isSafeRouteUrl(publicUrl)) {
-      throw new Error('Não foi possível gerar o QR da rota.');
-    }
-    if (!storeName) storeName = text(response?.data?.storeName);
+    const link = await resolveOrderQrLink(order.id, { regenerate });
+    if (!storeName) storeName = link.storeName;
+    qrModeByOrderId[order.id] = link.mode;
     // SVG inline já está desenhado quando o iframe chama print(); um <img> com data URL ainda não estava.
-    routeQrByOrderId[order.id] = await QRCode.toString(publicUrl, {
+    const target = link.mode === QR_MODE.DELIVERY_RUN ? absoluteUrl(link.publicUrl) : link.publicUrl;
+    routeQrByOrderId[order.id] = await QRCode.toString(target, {
       type: 'svg',
       margin: 2,
       errorCorrectionLevel: 'M',
     });
   }
-  return { storeName, routeQrByOrderId };
+  return { storeName, routeQrByOrderId, qrModeByOrderId };
 }
 
 export function receiptHtml(account, options = {}) {

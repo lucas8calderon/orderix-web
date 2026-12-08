@@ -30,7 +30,16 @@ import {
     updateKitchenOrderStatus,
 } from './kitchenService';
 import { clearKitchenFocusId, FOCUS_NEW_ORDER_EVENT, peekKitchenFocusId } from '../newOrderAlert/openNewOrderDestination';
-import { mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import { canFinalizeCashOnDelivery, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import { useOrderClock } from './hooks/useOrderClock';
+import { playSlaDeadlineBeep } from '../newOrderAlert/orderAlertSound';
+import {
+    collectNewSlaAlerts,
+    orderNow,
+    rememberServerDate,
+    resolveSlaColumnOrder,
+    seedSlaAlerts,
+} from '../../../services/orderSla';
 import {
     SALES_CHANNEL_FILTERS,
 } from '../../../services/salesChannel';
@@ -61,6 +70,7 @@ const UI_TO_KITCHEN = {
     em_producao: 'IN_PREPARATION',
     feito: 'READY',
     entregue: 'DELIVERED',
+    finalizado: 'FINALIZED',
 };
 
 const STATUS_LABELS = {
@@ -104,13 +114,22 @@ function readPeriodPref() {
 
 const STATUS_FLOW = ['novo', 'em_producao', 'feito', 'entregue'];
 
-function nextStatusOf(status) {
+function nextStatusOf(order) {
+    const status = order?.status;
     const index = STATUS_FLOW.indexOf(status);
-    return index >= 0 && index < STATUS_FLOW.length - 1 ? STATUS_FLOW[index + 1] : null;
+    if (index >= 0 && index < STATUS_FLOW.length - 1) {
+        return STATUS_FLOW[index + 1];
+    }
+    if (status === 'entregue' && canFinalizeCashOnDelivery(order)) {
+        return 'finalizado';
+    }
+    return null;
 }
 
 function canAdvanceOrder(order) {
-    return Boolean(order) && order.status !== 'finalizado' && order.status !== 'entregue';
+    if (!order || order.status === 'finalizado') return false;
+    if (order.status === 'entregue') return canFinalizeCashOnDelivery(order);
+    return true;
 }
 
 /** Altura útil do quadro: do topo das colunas até o fim da janela. */
@@ -145,6 +164,18 @@ export function Kitchen({ initialFilter }) {
     const [showFinalized, setShowFinalized] = useState(readShowFinalizedPref);
     const [period, setPeriod] = useState(readPeriodPref);
     const [displayMode, setDisplayMode] = useState(KDS_CARD_DISPLAY_MODES.COMPACT);
+    const [slaPrefs, setSlaPrefs] = useState({
+        monitoring: true,
+        border: true,
+        sound: false,
+        prioritize: false,
+        pulse: false,
+    });
+    const [slaDragging, setSlaDragging] = useState(false);
+    const slaMinute = useOrderClock();
+    const groupedRef = useRef(null);
+    const slaSeen = useRef(new Set());
+    const slaSeeded = useRef(false);
     const [pulseOrderId, setPulseOrderId] = useState(null);
     const pendingFocusId = useRef(null);
     const ordersRef = useRef(orders);
@@ -170,6 +201,7 @@ export function Kitchen({ initialFilter }) {
         return getKitchenOrders({ period: requestedPeriod })
             .then((response) => {
                 if (requestedPeriod !== periodRef.current) return false;
+                rememberServerDate(response.headers?.date);
                 const data = Array.isArray(response.data) ? response.data : [];
                 const pending = inFlightStatus.current;
                 const next = data.map((raw) => {
@@ -234,7 +266,9 @@ export function Kitchen({ initialFilter }) {
         let active = true;
         const loadSettings = () => getKitchenSettings()
             .then((settings) => {
-                if (active) setDisplayMode(settings.cardDisplayMode);
+                if (!active) return;
+                setDisplayMode(settings.cardDisplayMode);
+                if (settings.sla) setSlaPrefs(settings.sla);
             })
             .catch(() => {});
         loadSettings();
@@ -248,17 +282,37 @@ export function Kitchen({ initialFilter }) {
     const selectedFilters = kitchenFilterSelection(filterState);
 
     const ordersByStatus = useMemo(() => {
-        const now = Date.now();
+        if (slaDragging && groupedRef.current) return groupedRef.current;
+        const now = orderNow();
         const visible = filterKitchenOrders(orders, filterState, now)
             .filter((order) => isWithinKitchenPeriod(order, period, now));
         const grouped = {};
         KITCHEN_COLUMNS.forEach((column) => {
-            grouped[column.key] = sortKitchenOrdersNewestFirst(
-                visible.filter((order) => order.status === column.key)
-            );
+            const list = visible.filter((order) => order.status === column.key);
+            const bySla = resolveSlaColumnOrder(list, now, { prioritize: slaPrefs.prioritize });
+            grouped[column.key] = bySla || sortKitchenOrdersNewestFirst(list);
         });
+        groupedRef.current = grouped;
         return grouped;
-    }, [orders, filterState, period]);
+    }, [orders, filterState, period, slaPrefs.prioritize, slaDragging, slaMinute]);
+
+    useEffect(() => {
+        if (!slaPrefs.sound) {
+            slaSeeded.current = false;
+            return undefined;
+        }
+        const now = orderNow();
+        if (!slaSeeded.current) {
+            slaSeen.current = seedSlaAlerts(orders, now);
+            slaSeeded.current = true;
+            return undefined;
+        }
+        const fresh = collectNewSlaAlerts(orders, now, slaSeen.current);
+        if (!fresh.length) return undefined;
+        fresh.forEach((id) => slaSeen.current.add(id));
+        playSlaDeadlineBeep();
+        return undefined;
+    }, [orders, slaMinute, slaPrefs.sound]);
 
     const finalizedCount = ordersByStatus.finalizado.length;
     const showFinalizedColumn = showFinalized && finalizedCount > 0;
@@ -296,8 +350,8 @@ export function Kitchen({ initialFilter }) {
     }, []);
 
     const persistStatus = useCallback((orderId, uiStatus, previousStatus) => {
-        if (uiStatus === 'finalizado') {
-            const current = ordersRef.current.find((order) => order.id === orderId);
+        const current = ordersRef.current.find((order) => order.id === orderId);
+        if (uiStatus === 'finalizado' && !canFinalizeCashOnDelivery(current)) {
             if (current?.orderStatus !== 'CLOSED') {
                 showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
             }
@@ -306,7 +360,6 @@ export function Kitchen({ initialFilter }) {
         }
         const kitchenStatus = UI_TO_KITCHEN[uiStatus];
         if (!kitchenStatus) return;
-        const current = ordersRef.current.find((order) => order.id === orderId);
         if (current?.orderStatus === 'CLOSED') {
             loadOrders();
             return;
@@ -335,14 +388,17 @@ export function Kitchen({ initialFilter }) {
     const handleStatusChange = useCallback((orderId) => {
         const current = ordersRef.current.find((order) => order.id === orderId);
         if (!current) return;
-        const nextStatus = nextStatusOf(current.status);
+        const nextStatus = nextStatusOf(current);
         if (!nextStatus) return;
         setOrderStatus(orderId, nextStatus);
         persistStatus(orderId, nextStatus, current.status);
         showToastMessage(`Pedido ${current.orderNumber} movido para ${STATUS_LABELS[nextStatus]}`);
     }, [persistStatus, setOrderStatus, showToastMessage]);
 
+    const handleDragStart = useCallback(() => setSlaDragging(true), []);
+
     const handleDragEnd = useCallback((result) => {
+        setSlaDragging(false);
         const { destination, source, draggableId } = result;
         if (!destination) return;
         if (destination.droppableId === source.droppableId) {
@@ -351,7 +407,7 @@ export function Kitchen({ initialFilter }) {
         const newStatus = destination.droppableId;
         const order = ordersRef.current.find((item) => item.id.toString() === draggableId);
         if (!order) return;
-        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED') {
+        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED' && !canFinalizeCashOnDelivery(order)) {
             showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
             return;
         }
@@ -499,7 +555,7 @@ export function Kitchen({ initialFilter }) {
                 ) : null}
             </Box>
 
-            <DragDropContext onDragEnd={handleDragEnd}>
+            <DragDropContext onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
                 <div
                     ref={boardRef}
                     className={`kanban-board kds-board kds-board--${displayMode === KDS_CARD_DISPLAY_MODES.DETAILED ? 'detailed' : 'compact'}`}
@@ -531,9 +587,12 @@ export function Kitchen({ initialFilter }) {
                                                     displayMode={displayMode}
                                                     focused={String(pulseOrderId) === String(order.id)}
                                                     canAdvance={canAdvanceOrder(order)}
-                                                    nextStatusLabel={STATUS_LABELS[nextStatusOf(order.status)] || ''}
+                                                    nextStatusLabel={STATUS_LABELS[nextStatusOf(order)] || ''}
                                                     onOpen={handleOpenOrder}
                                                     onAdvance={handleStatusChange}
+                                                    slaMonitoring={slaPrefs.monitoring}
+                                                    slaBorder={slaPrefs.border}
+                                                    slaPulse={slaPrefs.pulse}
                                                 />
                                             ))}
                                             {columnOrders.length === 0 && !snapshot.isDraggingOver ? (
@@ -552,7 +611,7 @@ export function Kitchen({ initialFilter }) {
             <KitchenOrderDialog
                 order={selectedOrder}
                 statusLabel={selectedOrder ? STATUS_LABELS[selectedOrder.status] : ''}
-                nextStatusLabel={selectedOrder ? STATUS_LABELS[nextStatusOf(selectedOrder.status)] || '' : ''}
+                nextStatusLabel={selectedOrder ? STATUS_LABELS[nextStatusOf(selectedOrder)] || '' : ''}
                 canAdvance={canAdvanceOrder(selectedOrder)}
                 canCancel={Boolean(selectedOrder) && selectedOrder.orderStatus !== 'CLOSED' && selectedOrder.orderStatus !== 'CANCELLED'}
                 cancelling={cancelling}

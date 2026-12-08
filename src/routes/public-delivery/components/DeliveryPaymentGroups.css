@@ -84,8 +84,15 @@
   color: #2563eb;
 }
 
+.delivery-pay-cash {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 .delivery-pay-change {
-  margin-top: 4px;
+  margin: 0;
 }
 
 .delivery-pay-change .MuiInputBase-root {

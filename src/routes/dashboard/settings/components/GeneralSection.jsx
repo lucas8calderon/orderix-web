@@ -20,6 +20,7 @@ import {
   createDefaultSchedule,
   formatDayHours,
   isStoreOpenNow,
+  isoWeekday,
   normalizeSchedule,
   WEEKDAY_OPTIONS,
 } from '../../../../services/storeHoursService';
@@ -40,12 +41,11 @@ export function GeneralSection({ settings, onNavigate }) {
     () => normalizeSchedule(settings?.schedule?.length ? settings.schedule : createDefaultSchedule()),
     [settings?.schedule]
   );
-  const openNow = useMemo(() => isStoreOpenNow({ schedule }), [schedule]);
-  const todayOption = WEEKDAY_OPTIONS.find((d) => {
-    const jsDay = new Date().getDay(); // 0=Sun
-    const weekday = jsDay === 0 ? 7 : jsDay;
-    return d.id === weekday;
-  });
+  const openNow = useMemo(
+    () => isStoreOpenNow({ schedule, timeZone: settings?.timezone }),
+    [schedule, settings?.timezone]
+  );
+  const todayOption = WEEKDAY_OPTIONS.find((d) => d.id === isoWeekday(new Date(), settings?.timezone));
   const todayHours = schedule.find((d) => d.weekday === todayOption?.id);
   const menuUrl = buildPublicMenuUrl(settings?.slug);
   const deliveryUrl = buildDeliveryUrl(settings?.slug);

@@ -29,7 +29,9 @@ function isPublicBillingApi(config) {
 
 function isPublicRouteApi(config) {
   const url = `${config?.baseURL || ''}${config?.url || ''}`;
-  return url.includes('/api/public/routes');
+  // Rota do motoboy e link do entregador: anônimos (o prefixo /api/public/delivery-runs
+  // também casa com /api/public/delivery, então é tratado antes do delivery do cliente).
+  return url.includes('/api/public/routes') || url.includes('/api/public/delivery-runs');
 }
 
 axios.interceptors.request.use((config) => {

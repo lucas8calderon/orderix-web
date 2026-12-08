@@ -1,9 +1,10 @@
+import { calculateOrderSla } from '../../../services/orderSla';
 import { isSalesChannel } from '../../../services/salesChannel';
 
 export const KITCHEN_ALL_FILTER = 'todos';
 export const KITCHEN_LATE_FILTER = 'atrasados';
 
-/** Pedido em Novo ou Em Produção há pelo menos 20 minutos. */
+/** Sem prazo gravado, Novo ou Em Produção há pelo menos 20 minutos. Com SLA, só depois do limite. */
 export const KITCHEN_LATE_AFTER_MS = 20 * 60 * 1000;
 
 export function createKitchenFilterState(initialFilter) {
@@ -74,6 +75,10 @@ export function applyKitchenFilterClick(state, nextValue) {
 export function isLateKitchenOrder(order, now = Date.now()) {
   if (!order || (order.status !== 'novo' && order.status !== 'em_producao')) {
     return false;
+  }
+  if (order.slaDeadlineAt) {
+    const sla = calculateOrderSla(order, now);
+    if (sla.visible && !sla.completed) return sla.severity === 'OVERDUE';
   }
   const createdAt = order.createdAt;
   if (!createdAt || typeof createdAt.getTime !== 'function') {

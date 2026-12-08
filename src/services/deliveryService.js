@@ -73,6 +73,11 @@ function estimateFieldsFromApi(data = {}) {
     deliveryEstimatedMinutes: min,
     deliveryEstimatedMinutesMin: min,
     deliveryEstimatedMinutesMax: max,
+    slaMonitoringEnabled: data.slaMonitoringEnabled !== false,
+    slaBorderEnabled: data.slaBorderEnabled !== false,
+    slaSoundEnabled: data.slaSoundEnabled === true,
+    slaPrioritizeEnabled: data.slaPrioritizeEnabled === true,
+    slaOverdueAnimationEnabled: data.slaOverdueAnimationEnabled === true,
   };
 }
 
@@ -176,6 +181,11 @@ export function toDeliverySettingsPayload(ui = {}) {
     estimatedMinutes: eta.estimatedMinutes ?? null,
     estimatedMinutesMin: eta.estimatedMinutesMin ?? null,
     estimatedMinutesMax: eta.estimatedMinutesMax ?? null,
+    slaMonitoringEnabled: ui.slaMonitoringEnabled !== false,
+    slaBorderEnabled: ui.slaBorderEnabled !== false,
+    slaSoundEnabled: ui.slaSoundEnabled === true,
+    slaPrioritizeEnabled: ui.slaPrioritizeEnabled === true,
+    slaOverdueAnimationEnabled: ui.slaOverdueAnimationEnabled === true,
     address: address || null,
     logoUrl: brandingField(ui.deliveryLogoUrl),
     coverUrl: brandingField(ui.deliveryCoverUrl),

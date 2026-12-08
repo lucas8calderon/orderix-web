@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isDeliveryOnlinePaymentField, PAYMENT_METHOD_LABELS } from '../../../../services/paymentConfigService';
 import { isValidStoreWhatsApp } from '../../../public-delivery/utils/neighborhoodWhatsApp';
 import { CLEARED_STORE_PHONE, formatStoreWhatsAppInput, normalizeStoreWhatsApp } from '../../../../utils/phoneInput';
+import { manualPixSaveError } from '../utils/manualPixKey';
 import { settingsStorage } from '../utils/settingsStorage';
 import { brandingValueForSave, deliveryEstimateForSave } from '../../../../services/deliveryService';
 import { companyProfileEchoes, companyProfileError } from '../../../../services/companyProfileService';
@@ -110,6 +111,13 @@ const DEFAULT_PAYMENT = {
   asaasApiKey: '',
   asaasPublicKey: '',
   asaasWebhookToken: '',
+  deliveryCheckoutMode: 'ONLINE',
+  manualPixKeyType: 'RANDOM',
+  manualPixKey: '',
+  manualPixBeneficiaryName: '',
+  manualPixTermsAccepted: false,
+  manualPixTermsAcceptedAt: null,
+  manualPixAllowProductionBeforeConfirmation: false,
 };
 
 const DEFAULT_PUBLIC_MENU = {
@@ -138,6 +146,11 @@ const DEFAULT_DELIVERY = {
   deliveryEstimatedMinutes: '',
   deliveryEstimatedMinutesMin: '',
   deliveryEstimatedMinutesMax: '',
+  slaMonitoringEnabled: true,
+  slaBorderEnabled: true,
+  slaSoundEnabled: false,
+  slaPrioritizeEnabled: false,
+  slaOverdueAnimationEnabled: false,
   deliveryMinOrder: 0,
   storeAddress: '',
   deliveryPublicPath: '',
@@ -217,6 +230,11 @@ function deliveryPayloadFrom(current, savedImages = {}) {
     deliveryEstimatedMinutes: current.deliveryEstimatedMinutes,
     deliveryEstimatedMinutesMin: current.deliveryEstimatedMinutesMin,
     deliveryEstimatedMinutesMax: current.deliveryEstimatedMinutesMax,
+    slaMonitoringEnabled: current.slaMonitoringEnabled !== false,
+    slaBorderEnabled: current.slaBorderEnabled !== false,
+    slaSoundEnabled: current.slaSoundEnabled === true,
+    slaPrioritizeEnabled: current.slaPrioritizeEnabled === true,
+    slaOverdueAnimationEnabled: current.slaOverdueAnimationEnabled === true,
     storeAddress: current.storeAddress,
     storePhone: current.storePhone,
     deliveryPricingMethod: current.deliveryPricingMethod || 'NEIGHBORHOOD',
@@ -530,6 +548,13 @@ export const useSettingsState = () => {
         ...current,
         ...(options.paymentOverrides || {}),
       };
+      if (section === 'onlinePayments' && paymentSettings.deliveryCheckoutMode === 'MANUAL_PIX') {
+        const problem = manualPixSaveError(paymentSettings);
+        if (problem) {
+          showToast(problem, 'error');
+          return false;
+        }
+      }
       const payment = await settingsStorage.updatePaymentConfig({
         timing: paymentSettings.timing,
         tableTiming: paymentSettings.tableTiming,
@@ -563,7 +588,24 @@ export const useSettingsState = () => {
         asaasApiKey: paymentSettings.asaasApiKey,
         asaasPublicKey: paymentSettings.asaasPublicKey,
         asaasWebhookToken: paymentSettings.asaasWebhookToken,
+        deliveryCheckoutMode: paymentSettings.deliveryCheckoutMode,
+        manualPixKeyType: paymentSettings.manualPixKeyType,
+        manualPixKey: paymentSettings.manualPixKey,
+        manualPixBeneficiaryName: paymentSettings.manualPixBeneficiaryName,
+        manualPixTermsAccepted: paymentSettings.manualPixTermsAccepted,
+        manualPixAllowProductionBeforeConfirmation: paymentSettings.manualPixAllowProductionBeforeConfirmation,
       }, { scope: section === 'onlinePayments' ? 'all' : 'salon' });
+      if (
+        section === 'onlinePayments'
+        && paymentSettings.deliveryCheckoutMode === 'MANUAL_PIX'
+        && (payment?.deliveryCheckoutMode !== 'MANUAL_PIX' || !String(payment?.manualPixKey || '').trim())
+      ) {
+        showToast(
+          'Os dados do Pix manual não foram gravados. Confira a chave, o nome do beneficiário e a confirmação.',
+          'error'
+        );
+        return false;
+      }
       setSettings((prev) => ({ ...prev, ...payment }));
       showToast(
         section === 'serviceFee'

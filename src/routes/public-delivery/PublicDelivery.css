@@ -1042,6 +1042,10 @@
   margin: 0 0 16px !important;
 }
 
+.dt-home-button--after-pix {
+  margin-top: 16px !important;
+}
+
 .delivery-account-card {
   padding: 16px;
   border-radius: 16px;

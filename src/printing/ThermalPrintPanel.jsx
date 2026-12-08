@@ -1,18 +1,30 @@
 import React, { useState } from 'react';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import { Alert, Box, Button, MenuItem, TextField, Typography } from '@mui/material';
+import { getDeliverySettings, readDeliveryEstimateRange } from '../services/deliveryService';
 import {
   diagnosticReport,
   isDeliveryReceiptAccount,
   loadDeliveryReceiptOptions,
   openThermalPrint,
   readThermalPaper,
+  QR_MODE,
   RECEIPT_COPY,
   TEST_ACCOUNT,
   THERMAL_PAPER_58,
   thermalEnabled,
   writeThermalPaper,
 } from './thermalPrint';
+
+function receiptEstimateOptions() {
+  return getDeliverySettings()
+    .then((response) => {
+      const range = readDeliveryEstimateRange(response?.data);
+      if (!range || range.min > range.max) return {};
+      return { estimateMin: range.min, estimateMax: range.max };
+    })
+    .catch(() => ({}));
+}
 
 const RESULTS = [
   'Ainda não testei',
@@ -31,6 +43,9 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
   const [report, setReport] = useState('');
   const [busy, setBusy] = useState(false);
   const [paper, setPaper] = useState(readThermalPaper);
+  // O QR do entregador já saiu nesta tela: aí faz sentido oferecer um QR novo (o antigo deixa de valer).
+  const [runQrPrinted, setRunQrPrinted] = useState(false);
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   if (!thermalEnabled()) return null;
   const finishPrint = (target, extra = {}) => {
     try {
@@ -44,19 +59,26 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
     }
   };
   const delivery = Boolean(account) && isDeliveryReceiptAccount(account);
-  const print = (copy = RECEIPT_COPY.COURIER) => {
+  const print = (copy = RECEIPT_COPY.COURIER, { regenerate = false } = {}) => {
     if (busy) return;
+    setConfirmRegenerate(false);
     setResult('Ainda não testei');
     setReport('');
     const target = account || TEST_ACCOUNT;
     if (delivery && copy === RECEIPT_COPY.KITCHEN) {
-      finishPrint(target, { copy });
+      setBusy(true);
+      receiptEstimateOptions()
+        .then((estimate) => finishPrint(target, { copy, ...estimate }))
+        .finally(() => setBusy(false));
       return;
     }
     if (delivery) {
       setBusy(true);
-      loadDeliveryReceiptOptions(account)
-        .then((extra) => finishPrint(target, { ...extra, copy }))
+      Promise.all([loadDeliveryReceiptOptions(account, { regenerate }), receiptEstimateOptions()])
+        .then(([extra, estimate]) => {
+          if (Object.values(extra?.qrModeByOrderId || {}).includes(QR_MODE.DELIVERY_RUN)) setRunQrPrinted(true);
+          finishPrint(target, { ...estimate, ...extra, copy });
+        })
         .catch((error) => {
           setAttempt({ state: 'error', time: new Date().toISOString() });
           setTone('error');
@@ -85,9 +107,26 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
         <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 1 }}>
           <Button type="button" variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => print(RECEIPT_COPY.KITCHEN)} disabled={busy} sx={{ textTransform: 'none' }}>Imprimir cozinha</Button>
           <Button type="button" variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => print(RECEIPT_COPY.COURIER)} disabled={busy} sx={{ textTransform: 'none' }}>Imprimir motoboy</Button>
+          {runQrPrinted && !confirmRegenerate && (
+            <Button type="button" variant="text" onClick={() => setConfirmRegenerate(true)} disabled={busy} sx={{ textTransform: 'none' }}>Gerar novo QR do entregador</Button>
+          )}
         </Box>
       ) : (
         <Button type="button" variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => print()} disabled={busy} sx={{ textTransform: 'none' }}>Imprimir</Button>
+      )}
+      {delivery && confirmRegenerate && (
+        <Alert
+          severity="warning"
+          role="alert"
+          action={(
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
+              <Button type="button" color="inherit" size="small" onClick={() => setConfirmRegenerate(false)} disabled={busy}>Cancelar</Button>
+              <Button type="button" color="inherit" size="small" onClick={() => print(RECEIPT_COPY.COURIER, { regenerate: true })} disabled={busy}>Gerar e imprimir</Button>
+            </Box>
+          )}
+        >
+          O QR impresso antes deixa de funcionar.
+        </Alert>
       )}
       {tone === 'error' && message && <Alert severity="error" role="alert">{message}</Alert>}
     </Box>;

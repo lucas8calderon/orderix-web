@@ -162,6 +162,12 @@ export const settingsStorage = {
       asaasApiKey,
       asaasPublicKey,
       asaasWebhookToken,
+      deliveryCheckoutMode,
+      manualPixKeyType,
+      manualPixKey,
+      manualPixBeneficiaryName,
+      manualPixTermsAccepted,
+      manualPixAllowProductionBeforeConfirmation,
       ...rest
     } = newSettings || {};
     mockSettings = { ...mockSettings, ...rest };
@@ -198,6 +204,12 @@ export const settingsStorage = {
       asaasApiKey,
       asaasPublicKey,
       asaasWebhookToken,
+      deliveryCheckoutMode,
+      manualPixKeyType,
+      manualPixKey,
+      manualPixBeneficiaryName,
+      manualPixTermsAccepted,
+      manualPixAllowProductionBeforeConfirmation,
     });
     return { ...mockSettings, ...payment };
   },
@@ -236,6 +248,12 @@ export const settingsStorage = {
       'asaasApiKey',
       'asaasPublicKey',
       'asaasWebhookToken',
+      'deliveryCheckoutMode',
+      'manualPixKeyType',
+      'manualPixKey',
+      'manualPixBeneficiaryName',
+      'manualPixTermsAccepted',
+      'manualPixAllowProductionBeforeConfirmation',
     ]);
     if (paymentKeys.has(key)) {
       const current = await this.getPaymentConfig();

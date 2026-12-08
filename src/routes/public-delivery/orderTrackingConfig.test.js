@@ -70,7 +70,8 @@ describe('orderTrackingConfig', () => {
 
     it('OUT_FOR_DELIVERY enfatiza a caminho', () => {
       const card = getCurrentStatusCard({ ...base, trackingStatus: 'OUT_FOR_DELIVERY' });
-      expect(card.title).toMatch(/caminho/i);
+      expect(card.title).toBe('Seu pedido está a caminho!');
+      expect(card.description).toBe('O entregador saiu do estabelecimento e está indo até você. Prepare-se para receber seu pedido.');
       expect(card.emphasize).toBe(true);
       const steps = getTrackingSteps({ ...base, trackingStatus: 'OUT_FOR_DELIVERY' });
       expect(steps[3].state).toBe(STEP_STATE.CURRENT);
@@ -78,7 +79,8 @@ describe('orderTrackingConfig', () => {
 
     it('DELIVERED final', () => {
       const card = getCurrentStatusCard({ ...base, trackingStatus: 'DELIVERED' });
-      expect(card.title).toBe('Pedido entregue');
+      expect(card.title).toBe('Pedido entregue!');
+      expect(card.description).toBe('Obrigado pela preferência. Esperamos receber você novamente em breve!');
       expect(FINAL_TRACKING_STATUSES.has(TRACKING_STATUS.DELIVERED)).toBe(true);
     });
   });

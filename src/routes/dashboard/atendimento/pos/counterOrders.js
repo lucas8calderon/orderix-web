@@ -1,11 +1,12 @@
+import { parseApiDateTime } from '../../../../services/apiDateTime';
 import { normalizeSearch } from './catalogView';
 
 export function isOpenCounterOrder(order) {
   const status = String(order?.status || 'ACTIVE').toUpperCase();
   if (status === 'CLOSED') return false;
   if (status !== 'CANCELLED') return true;
-  const cancelledAt = order?.cancelledAt ? new Date(order.cancelledAt) : null;
-  if (!cancelledAt || Number.isNaN(cancelledAt.getTime())) return true;
+  const cancelledAt = parseApiDateTime(order?.cancelledAt);
+  if (!cancelledAt) return true;
   return Date.now() - cancelledAt.getTime() < 24 * 60 * 60 * 1000;
 }
 
@@ -15,8 +16,8 @@ export function isActiveCounterSale(order) {
 }
 
 function recencyMillis(order) {
-  const time = Date.parse(order?.createdAt);
-  return Number.isFinite(time) ? time : null;
+  const date = parseApiDateTime(order?.createdAt);
+  return date ? date.getTime() : null;
 }
 
 /** Mais novo no topo. Empate de createdAt (ou data ausente) desempata pelo id maior. */
@@ -50,8 +51,8 @@ export function counterOrderMatches(order, query) {
 
 export function elapsedLabel(value, now = Date.now()) {
   if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
+  const date = parseApiDateTime(value);
+  if (!date) return '';
   const minutes = Math.max(0, Math.floor((now - date.getTime()) / 60000));
   if (minutes < 1) return 'agora';
   if (minutes < 60) return `${minutes} min`;

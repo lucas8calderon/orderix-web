@@ -46,6 +46,23 @@ export function toggleChoice(group, selections, itemId) {
   return [...current, id];
 }
 
+export function itemQuantity(selections, groupId, itemId) {
+  const id = String(itemId);
+  return selectedIds(selections, groupId).filter((entry) => String(entry) === id).length;
+}
+
+/** Repete o id na lista até a quantidade pedida, sem passar do máximo do grupo. */
+export function setItemQuantity(group, selections, itemId, quantity) {
+  const { max } = groupLimits(group);
+  const current = selectedIds(selections, group?.id).map(String);
+  const id = String(itemId);
+  const others = current.filter((entry) => entry !== id);
+  const wanted = Math.max(0, Math.floor(Number(quantity) || 0));
+  const room = Math.max(0, max - others.length);
+  const next = Math.min(wanted, room);
+  return [...others, ...Array(next).fill(id)];
+}
+
 export function highestPrices(product) {
   return (product?.mandatoryGroups || [])
     .filter((group) => priceMode(group) === 'HIGHEST')

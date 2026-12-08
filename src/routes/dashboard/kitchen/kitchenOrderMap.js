@@ -1,3 +1,4 @@
+import { parseApiDateTime } from '../../../services/apiDateTime';
 import { resolveMandatorySelections } from '../atendimento/utils/accountTotals';
 import {
   formatOrderDisplayCode,
@@ -6,6 +7,7 @@ import {
   salesChannelLabel,
 } from '../../../services/salesChannel';
 import { kitchenChannelTag, resolveKitchenFulfillment } from './utils/kitchenFulfillment';
+import { deliveryForecastClock } from '../../../printing/deliveryForecast';
 
 const PAYMENT_LABELS = {
   PIX: 'PIX',
@@ -19,6 +21,18 @@ const PAYMENT_LABELS = {
 export function kitchenPaymentLabel(method) {
   const key = String(method || '').trim().toUpperCase();
   return PAYMENT_LABELS[key] || String(method || '').trim();
+}
+
+/**
+ * Dinheiro cobrado na entrega, ainda sem baixa no caixa.
+ * A cozinha pode levar esse pedido a Finalizado. Pix e cartão online continuam no fluxo de pagamento.
+ */
+export function canFinalizeCashOnDelivery(order) {
+  if (!order || order.onlinePayment === true) return false;
+  if (String(order.paymentMethod || '').toUpperCase() !== 'CASH') return false;
+  if (order.orderStatus === 'CLOSED' || order.orderStatus === 'CANCELLED') return false;
+  if (order.status === 'finalizado') return false;
+  return order.fulfillment === 'entrega';
 }
 
 const KITCHEN_TO_UI = {
@@ -41,9 +55,7 @@ export function orderTypeLabel(orderType) {
 }
 
 function parseDate(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date : null;
+  return parseApiDateTime(value);
 }
 
 /**
@@ -59,7 +71,9 @@ export function kitchenComplementaryInfo(order) {
     order.deliveryCity,
     order.deliveryState,
   ].filter(Boolean).join(', ');
+  const forecast = deliveryForecastClock(order);
   return [
+    forecast ? { label: 'Entrega prevista', value: forecast, emphasis: true } : null,
     order.customerPhone ? { label: 'Telefone', value: String(order.customerPhone) } : null,
     address ? { label: 'Endereço', value: address } : null,
     order.deliveryReference ? { label: 'Referência', value: String(order.deliveryReference) } : null,
@@ -80,9 +94,10 @@ export function mapKitchenOrder(order) {
         return extra.name ? `${extra.name}${extraQty}` : '';
       })
       .filter(Boolean);
-    const selections = resolveMandatorySelections(product).map(
-      (selection) => `${selection.groupName}: ${selection.itemName}`
-    );
+    const selections = resolveMandatorySelections(product).map((selection) => {
+      const times = Number(selection.quantity) > 1 ? `${selection.quantity}x ` : '';
+      return `${selection.groupName}: ${times}${selection.itemName}`;
+    });
     const selectionValues = resolveMandatorySelections(product).map((selection) => selection.itemName);
     const name = String(product.name || '').trim() || 'Item';
     return {
@@ -112,11 +127,15 @@ export function mapKitchenOrder(order) {
     placeLabel: showsPlace && customerName ? locationLabel : '',
     items,
     status: resolveUiStatus(order),
-    createdAt: order.createdAt ? new Date(order.createdAt) : new Date(),
+    createdAt: parseDate(order.createdAt) || new Date(),
     closedAt: parseDate(order.closedAt),
     kitchenPreparingAt: parseDate(order.kitchenPreparingAt),
     kitchenReadyAt: parseDate(order.kitchenReadyAt),
     kitchenDispatchedAt: parseDate(order.kitchenDispatchedAt),
+    slaStartedAt: parseDate(order.slaStartedAt),
+    slaDeadlineAt: parseDate(order.slaDeadlineAt),
+    slaMinMinutes: order.slaMinMinutes ?? null,
+    slaMaxMinutes: order.slaMaxMinutes ?? null,
     tableNumber: locationLabel,
     locationLabel,
     waiter: order.waiterName || '—',

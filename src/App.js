@@ -35,6 +35,7 @@ const PublicMenu = lazy(() => import('./routes/public-menu/PublicMenu'));
 const PublicDelivery = lazy(() => import('./routes/public-delivery/PublicDelivery'));
 const DeliveryTracking = lazy(() => import('./routes/public-delivery/DeliveryTracking'));
 const CourierRoutePage = lazy(() => import('./routes/courier-route/CourierRoutePage'));
+const CourierDeliveryPage = lazy(() => import('./routes/courier-delivery/CourierDeliveryPage'));
 const DeliveryOrdersPage = lazy(() => import('./routes/public-delivery/DeliveryOrdersPage'));
 const DeliveryAccountPage = lazy(() => import('./routes/public-delivery/DeliveryAccountPage'));
 const PartnersPage = lazy(() => import('./routes/partners/PartnersPage'));
@@ -276,6 +277,14 @@ function App() {
             element={(
               <Suspense fallback={<RouteFallback />}>
                 <CourierRoutePage />
+              </Suspense>
+            )}
+          />
+          <Route
+            path={PATHS.COURIER_DELIVERY}
+            element={(
+              <Suspense fallback={<RouteFallback />}>
+                <CourierDeliveryPage />
               </Suspense>
             )}
           />

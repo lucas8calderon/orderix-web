@@ -1,10 +1,18 @@
 import { diagnosticReport, fitNarrowPrintFrame, loadDeliveryReceiptOptions, openThermalPrint, readThermalPaper, RECEIPT_COPY, receiptHtml, resolveThermalPaper, TEST_ACCOUNT, thermalEnabled, thermalPageWidth, writeThermalPaper } from './thermalPrint';
+import { formatCurrency } from '../services/accessControl';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
+import { ensureDeliveryRunLink, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
 
 jest.mock('../services/deliveryRouteApi', () => ({
   ensureDeliveryReceiptRoute: jest.fn(),
   apiErrorMessage: (error, fallback) => error?.response?.data?.message || fallback,
+}));
+
+jest.mock('../services/deliveryRunApi', () => ({
+  ...jest.requireActual('../services/deliveryRunApi'),
+  ensureDeliveryRunLink: jest.fn(() => Promise.resolve({ data: { enabled: false } })),
+  regenerateDeliveryRunLink: jest.fn(),
 }));
 
 jest.mock('qrcode', () => ({
@@ -285,7 +293,7 @@ test('entrega mostra endereço, complemento e referência; retirada não inventa
   });
   expect(delivery).toContain('WEPER BURGER');
   expect(delivery).toContain('PEDIDO #0158');
-  expect(delivery).toContain('14/11/2026 - 20:35');
+  expect(delivery).toContain('14/11/2026 - 17:35');
   expect(delivery).toContain('ENTREGA');
   expect(delivery).toContain('Cliente: João Silva');
   expect(delivery).toContain('Rua das Flores, 120');
@@ -470,6 +478,48 @@ test('comanda de entrega mostra pago com Pix, a receber e a forma', () => {
   expect(onlinePending).not.toContain('A receber na entrega');
   expect(onlinePending).not.toContain('Pago ·');
 });
+test('dinheiro na entrega com troco sai na via da cozinha e na do motoboy', () => {
+  const line = `O cliente escolheu o pagamento na entrega e precisa de troco para ${formatCurrency(100)}.`;
+  const order = deliveryPrintOrder({
+    paymentMethod: 'CASH',
+    onlinePayment: false,
+    deliveryChangeFor: 100,
+  });
+  const options = { routeQrByOrderId: { 158: QR_SVG } };
+  const kitchen = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN });
+  const courier = receiptHtml({ orders: [order] }, { ...options, copy: RECEIPT_COPY.COURIER });
+  expect(kitchen).toContain('VIA COZINHA');
+  expect(kitchen).toContain(line);
+  expect(kitchen).not.toContain('TOTAL');
+  expect(kitchen).not.toContain('A receber');
+  expect(kitchen).not.toContain('Rua das Flores');
+  expect(courier).toContain(line);
+  expect(courier).toContain('A receber na entrega');
+  expect(courier).toContain('Dinheiro');
+  expect(courier.indexOf('A receber na entrega')).toBeLessThan(courier.indexOf(line));
+  expect(receiptHtml({
+    orders: [deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, changeFor: 80 })],
+  }, { copy: RECEIPT_COPY.KITCHEN })).toContain(`precisa de troco para ${formatCurrency(80)}.`);
+
+  const quiet = [
+    deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false }),
+    deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, deliveryChangeFor: 0 }),
+    deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, deliveryChangeFor: '' }),
+    deliveryPrintOrder({ paymentMethod: 'PIX', onlinePayment: false, deliveryChangeFor: 100 }),
+    deliveryPrintOrder({ paymentMethod: 'CREDIT', onlinePayment: false, deliveryChangeFor: 100 }),
+    deliveryPrintOrder({ paymentMethod: 'DEBIT', onlinePayment: false, deliveryChangeFor: 100 }),
+    deliveryPrintOrder({ paymentMethod: 'PIX', onlinePayment: true, deliveryChangeFor: 100 }),
+    {
+      ...deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false, deliveryChangeFor: 100 }),
+      deliveryFulfillment: 'PICKUP',
+      orderSource: 'PICKUP',
+    },
+  ];
+  quiet.forEach((item) => {
+    expect(receiptHtml({ orders: [item] }, { copy: RECEIPT_COPY.KITCHEN })).not.toContain('precisa de troco');
+    expect(receiptHtml({ orders: [item] }, options)).not.toContain('precisa de troco');
+  });
+});
 test('o QR da entrega recebe só a URL e a comanda não repete o link', async () => {
   const QRCode = (await import('qrcode')).default;
   ensureDeliveryReceiptRoute.mockResolvedValue({
@@ -563,7 +613,7 @@ test('via cozinha da entrega mostra o preparo, sem endereço, rota, QR, valores 
   expect(html).toContain('MINIONS');
   expect(html).toContain('VIA COZINHA');
   expect(html).toContain('PEDIDO #0158');
-  expect(html).toContain('30/11/2026 - 20:50');
+  expect(html).toContain('30/11/2026 - 17:50');
   expect(html).toContain('Cliente: João Silva');
   expect(html).toContain('1x Dog Bacon');
   expect(html).toContain('Adicionais: Calabresa');
@@ -623,6 +673,70 @@ test('comanda do motoboy usa o total gravado e mostra o desconto de primeira com
   expect(kitchen).not.toContain('46,17');
   expect(kitchen).not.toContain('50,97');
   expect(kitchen).not.toContain('TOTAL');
+});
+test('comanda mostra a entrega prevista a partir do horário do pedido', () => {
+  const order = {
+    id: 4781,
+    displayCode: '4781',
+    customerName: 'Lih Fritz Halls',
+    deliveryFulfillment: 'DELIVERY',
+    orderSource: 'DELIVERY',
+    createdAt: '2026-09-08T22:38:00',
+    products: [{ name: 'Combo Salad VJ', quantity: 1, value: 53.99 }],
+  };
+  const window = receiptHtml({ orders: [order] }, { estimateMin: 30, estimateMax: 60, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(window).toContain('08/09/2026 - 19:38');
+  expect(window).toContain('<p class="center forecast"><strong>Entrega prevista 20:08 - 20:38</strong></p>');
+  expect(window).toContain('p.forecast { font-size: 16pt; font-weight: 700; }');
+  const kitchen = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN, estimateMin: 30, estimateMax: 60 });
+  expect(kitchen).toContain('<p class="center forecast"><strong>Entrega prevista 20:08 - 20:38</strong></p>');
+  const narrow = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN, paper: '58', estimateMin: 30, estimateMax: 60 });
+  expect(narrow).toContain('p.forecast { font-size: 14pt; font-weight: 700; }');
+  expect(narrow).toContain('<strong>Entrega prevista 20:08 - 20:38</strong>');
+
+  const single = receiptHtml({
+    orders: [{ ...order, createdAt: '2026-12-06T00:30:00' }],
+  }, { estimateMax: 30, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(single).toContain('05/12/2026 - 21:30');
+  expect(single).toContain('Entrega prevista 22:00');
+  expect(single).not.toContain('Entrega prevista 22:00 -');
+
+  const saved = receiptHtml({
+    orders: [{ ...order, slaStartedAt: '2026-09-08T22:38:00', slaMinMinutes: 30, slaMaxMinutes: 60 }],
+  }, { estimateMin: 10, estimateMax: 15, routeQrByOrderId: { 4781: QR_SVG } });
+  expect(saved).toContain('Entrega prevista 20:08 - 20:38');
+
+  const pickup = receiptHtml({
+    orders: [{ ...order, deliveryFulfillment: 'PICKUP' }],
+  }, { copy: RECEIPT_COPY.KITCHEN, estimateMin: 30, estimateMax: 60 });
+  expect(pickup).not.toContain('Entrega prevista');
+  const missing = receiptHtml({ orders: [order] }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(missing).not.toContain('Entrega prevista');
+});
+test('comanda converte horário UTC sem fuso para São Paulo', () => {
+  const html = receiptHtml({
+    orders: [{
+      id: 8,
+      displayCode: '8',
+      customerName: 'Kaio Lafayette',
+      deliveryFulfillment: 'DELIVERY',
+      orderSource: 'DELIVERY',
+      createdAt: '2026-12-05T01:43:00',
+      products: [{ name: 'X-SALAD VJ', quantity: 1, value: 23 }],
+    }],
+  }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(html).toContain('04/12/2026 - 22:43');
+  const zoned = receiptHtml({
+    orders: [{
+      id: 8,
+      displayCode: '8',
+      deliveryFulfillment: 'DELIVERY',
+      orderSource: 'DELIVERY',
+      createdAt: '2026-12-04T22:43:00-03:00',
+      products: [{ name: 'X-SALAD VJ', quantity: 1, value: 23 }],
+    }],
+  }, { copy: RECEIPT_COPY.KITCHEN });
+  expect(zoned).toContain('04/12/2026 - 22:43');
 });
 test('via motoboy é a comanda completa e continua sendo o padrão', () => {
   const order = deliveryPrintOrder({ paymentMethod: 'CASH', onlinePayment: false });
@@ -727,4 +841,90 @@ test('falha no print não confirma impressão', () => {
   });
   expect(() => openThermalPrint(TEST_ACCOUNT)).toThrow('Não foi possível enviar');
   expect(document.querySelector('iframe')).toBeNull();
+});
+
+describe('QR do entregador (Automação de pedidos)', () => {
+  const TOKEN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12';
+  const account = {
+    orders: [{
+      id: 158,
+      displayCode: '48',
+      customerName: 'João',
+      deliveryFulfillment: 'DELIVERY',
+      deliveryStreet: 'Rua das Flores',
+      deliveryNumber: '120',
+      products: [{ name: 'X-Bacon', quantity: 2, value: 25 }],
+    }],
+  };
+
+  beforeEach(async () => {
+    const QRCode = (await import('qrcode')).default;
+    QRCode.toString.mockImplementation(() => Promise.resolve(QR_SVG));
+    ensureDeliveryReceiptRoute.mockReset();
+    ensureDeliveryRunLink.mockReset();
+    regenerateDeliveryRunLink.mockReset();
+  });
+
+  test('com o QR ligado, a via motoboy imprime INICIAR ENTREGA com o link /entrega', async () => {
+    const QRCode = (await import('qrcode')).default;
+    ensureDeliveryRunLink.mockResolvedValue({
+      data: { enabled: true, publicUrl: `https://www.weper.com.br/entrega/${TOKEN}`, storeName: 'Weper Burger' },
+    });
+
+    const options = await loadDeliveryReceiptOptions(account);
+
+    expect(ensureDeliveryRunLink).toHaveBeenCalledWith(158);
+    expect(ensureDeliveryReceiptRoute).not.toHaveBeenCalled();
+    expect(QRCode.toString).toHaveBeenCalledWith(
+      `https://www.weper.com.br/entrega/${TOKEN}`,
+      expect.objectContaining({ type: 'svg', errorCorrectionLevel: 'M' }),
+    );
+    expect(options.qrModeByOrderId[158]).toBe('delivery-run');
+    const html = receiptHtml(account, options);
+    expect(html).toContain('INICIAR ENTREGA');
+    expect(html).toContain('Escaneie para iniciar a entrega e acessar a rota do cliente.');
+    expect(html).not.toContain('ROTA DE ENTREGA');
+    expect(html).not.toContain(TOKEN);
+  });
+
+  test('com o QR desligado, a comanda segue com a rota de sempre', async () => {
+    ensureDeliveryRunLink.mockResolvedValue({ data: { enabled: false } });
+    ensureDeliveryReceiptRoute.mockResolvedValue({ data: { publicUrl: 'https://www.weper.com.br/rotas/abc' } });
+
+    const options = await loadDeliveryReceiptOptions(account);
+
+    expect(options.qrModeByOrderId[158]).toBe('route');
+    const html = receiptHtml(account, options);
+    expect(html).toContain('ROTA DE ENTREGA');
+    expect(html).toContain('Escaneie para abrir a rota');
+    expect(html).not.toContain('INICIAR ENTREGA');
+  });
+
+  test('backend sem o recurso (404) cai na rota; outro erro aparece para o operador', async () => {
+    ensureDeliveryRunLink.mockRejectedValueOnce({ response: { status: 404 } });
+    ensureDeliveryReceiptRoute.mockResolvedValue({ data: { publicUrl: 'https://www.weper.com.br/rotas/abc' } });
+    await expect(loadDeliveryReceiptOptions(account)).resolves.toMatchObject({ qrModeByOrderId: { 158: 'route' } });
+
+    ensureDeliveryRunLink.mockRejectedValueOnce({ response: { status: 400, data: { message: 'Este pedido foi cancelado. Entre em contato com o estabelecimento.' } } });
+    await expect(loadDeliveryReceiptOptions(account)).rejects.toThrow('cancelado');
+  });
+
+  test('link fora do formato /entrega/{token} não vira QR', async () => {
+    ensureDeliveryRunLink.mockResolvedValue({
+      data: { enabled: true, publicUrl: `https://www.weper.com.br/entrega/${TOKEN}?x=1` },
+    });
+    await expect(loadDeliveryReceiptOptions(account)).rejects.toThrow('QR');
+    ensureDeliveryRunLink.mockResolvedValue({ data: { enabled: true, publicUrl: 'https://evil.example/entrega/curto' } });
+    await expect(loadDeliveryReceiptOptions(account)).rejects.toThrow('QR');
+  });
+
+  test('gerar novo QR usa a troca do link', async () => {
+    regenerateDeliveryRunLink.mockResolvedValue({
+      data: { enabled: true, publicUrl: `/entrega/${TOKEN}` },
+    });
+    const options = await loadDeliveryReceiptOptions(account, { regenerate: true });
+    expect(regenerateDeliveryRunLink).toHaveBeenCalledWith(158);
+    expect(ensureDeliveryRunLink).not.toHaveBeenCalled();
+    expect(options.qrModeByOrderId[158]).toBe('delivery-run');
+  });
 });

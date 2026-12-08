@@ -5,12 +5,13 @@ import { getCurrentUser } from '../../../../services/authService';
 
 jest.mock('../../../../services/authService', () => ({ getCurrentUser: jest.fn() }));
 
-function renderSection(settings = {}, onSettingChange = jest.fn(), onSave = jest.fn()) {
+function renderSection(settings = {}, onSettingChange = jest.fn(), onSave = jest.fn(), onToast = jest.fn()) {
   return render(
     <OnlineDeliveryPayments
       settings={settings}
       onSettingChange={onSettingChange}
       onSave={onSave}
+      onToast={onToast}
       switchStyles={{}}
       saving={false}
     />,
@@ -49,7 +50,7 @@ describe('OnlineDeliveryPayments', () => {
 
   it('mostra campos vazios e desliga Pix online sem credencial', () => {
     renderSection();
-    expect(screen.getByText('Pagamentos online')).toBeInTheDocument();
+    expect(screen.getByText('Pagamentos do delivery')).toBeInTheDocument();
     expect(screen.getByLabelText('Access Token')).toHaveValue('');
     expect(screen.getByLabelText('Public Key')).toHaveValue('');
     expect(screen.getByLabelText('Webhook secret')).toHaveValue('');
@@ -490,5 +491,46 @@ describe('OnlineDeliveryPayments', () => {
     expect(screen.getByLabelText('API key da loja')).toHaveValue(secretInputMask(18));
     expect(screen.getByText(/Asaas · produção · configurado/)).toBeInTheDocument();
     expect(screen.getByLabelText('Pix online')).not.toBeDisabled();
+  });
+
+  it('avisa por que o Pix manual não foi salvo e não dispara o save', () => {
+    const onSave = jest.fn();
+    const onToast = jest.fn();
+    renderSection({ deliveryCheckoutMode: 'MANUAL_PIX' }, jest.fn(), onSave, onToast);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onToast).toHaveBeenCalledWith('Informe a chave Pix.', 'error');
+    expect(screen.getByText('Informe a chave Pix.')).toBeInTheDocument();
+  });
+
+  it('pede a caixa de confirmação antes de gravar o Pix manual', () => {
+    const onSave = jest.fn();
+    const onToast = jest.fn();
+    const onSettingChange = jest.fn();
+    renderSection({
+      deliveryCheckoutMode: 'MANUAL_PIX',
+      manualPixKeyType: 'EMAIL',
+      manualPixKey: 'financeiro@loja.com.br',
+      manualPixBeneficiaryName: 'Loja',
+      manualPixTermsAccepted: false,
+    }, onSettingChange, onSave, onToast);
+    fireEvent.click(screen.getByRole('checkbox', { name: /Estou ciente/ }));
+    expect(onSettingChange).toHaveBeenCalledWith('manualPixTermsAccepted', null, true);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onToast.mock.calls[0][0]).toMatch(/Estou ciente/);
+  });
+
+  it('salva o Pix manual quando a chave, o beneficiário e o aceite estão preenchidos', () => {
+    const onSave = jest.fn();
+    renderSection({
+      deliveryCheckoutMode: 'MANUAL_PIX',
+      manualPixKeyType: 'EMAIL',
+      manualPixKey: 'financeiro@loja.com.br',
+      manualPixBeneficiaryName: 'Loja',
+      manualPixTermsAccepted: true,
+    }, jest.fn(), onSave);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(onSave).toHaveBeenCalledWith('onlinePayments');
   });
 });

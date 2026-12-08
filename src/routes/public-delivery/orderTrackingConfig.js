@@ -2,6 +2,7 @@
  * Configuração central do acompanhamento público de pedidos Delivery.
  * Fonte de verdade de textos/passos: trackingStatus do backend (não inventar avanço no client).
  */
+import { formatApiTime } from '../../services/apiDateTime';
 
 export const TRACKING_STATUS = {
   WAITING_PAYMENT: 'WAITING_PAYMENT',
@@ -148,7 +149,7 @@ export function getCurrentStatusCard(order) {
       status,
       eyebrow: 'STATUS ATUAL',
       title: 'Seu pedido está a caminho!',
-      description: 'Seu pedido já saiu do estabelecimento e está indo até você.',
+      description: 'O entregador saiu do estabelecimento e está indo até você. Prepare-se para receber seu pedido.',
       tone: 'transit',
       icon: 'delivery',
       emphasize: true,
@@ -160,10 +161,10 @@ export function getCurrentStatusCard(order) {
     return {
       status,
       eyebrow: 'STATUS ATUAL',
-      title: pickup ? 'Pedido retirado' : 'Pedido entregue',
+      title: pickup ? 'Pedido retirado' : 'Pedido entregue!',
       description: pickup
         ? 'A retirada foi confirmada. Obrigado pela preferência!'
-        : 'Pedido entregue. Esperamos que aproveite!',
+        : 'Obrigado pela preferência. Esperamos receber você novamente em breve!',
       tone: 'done',
       icon: 'check',
       emphasize: true,
@@ -239,7 +240,8 @@ export function getEstimateCopy(fulfillment) {
     : 'Previsão de entrega';
 }
 
-export function formatPaymentLabel(paymentMethod, fulfillment, onlinePayment) {
+export function formatPaymentLabel(paymentMethod, fulfillment, onlinePayment, manualPix) {
+  if (manualPix) return 'Pix';
   const method = PAYMENT_LABELS[paymentMethod] || paymentMethod || 'Pagamento';
   if (onlinePayment && String(paymentMethod || '').toUpperCase() === 'PIX') {
     return 'Pix online';
@@ -260,10 +262,7 @@ export function formatDeliveryAddressSummary(order) {
 }
 
 export function formatTime(value) {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return formatApiTime(value) || null;
 }
 
 export function formatEstimateWindow(from, to) {

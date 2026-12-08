@@ -7,8 +7,14 @@ export function parseMoney(value) {
   return Number.isFinite(number) ? Math.round(number * 100) / 100 : null;
 }
 
+const EXTRA_METHOD_LABELS = {
+  MANUAL_PIX: 'Pix manual',
+  PIX_ONLINE: 'Pix online',
+  CARD_ONLINE: 'Cartão de crédito online',
+};
+
 export function methodLabel(method) {
-  return PAYMENT_METHOD_LABELS[method] || method || 'Outro';
+  return EXTRA_METHOD_LABELS[method] || PAYMENT_METHOD_LABELS[method] || method || 'Outro';
 }
 
 // O backend serializa LocalDateTime como lista Jackson [ano, mês, dia, hora, min, seg, nanos].
