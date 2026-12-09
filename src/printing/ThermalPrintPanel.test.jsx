@@ -4,6 +4,12 @@ import { ThermalPrintPanel } from './ThermalPrintPanel';
 import { saveSession, clearSession } from '../services/session';
 import { ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 import { ensureDeliveryRunLink, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
+import { getDeliverySettings } from '../services/deliveryService';
+
+jest.mock('../services/deliveryService', () => ({
+  ...jest.requireActual('../services/deliveryService'),
+  getDeliverySettings: jest.fn(),
+}));
 
 jest.mock('../services/deliveryRouteApi', () => ({
   ensureDeliveryReceiptRoute: jest.fn(),
@@ -34,6 +40,8 @@ function installIframePrint() {
 beforeAll(() => { installIframePrint(); });
 beforeEach(() => {
   ensureDeliveryRunLink.mockImplementation(() => Promise.resolve({ data: { enabled: false } }));
+  // Loja sem tempo de entrega configurado: a comanda sai sem a previsão.
+  getDeliverySettings.mockImplementation(() => Promise.resolve({ data: {} }));
 });
 afterEach(() => {
   clearSession();
@@ -134,7 +142,7 @@ function deliveryAccount() {
     }],
   };
 }
-test('entrega oferece as duas vias; a da cozinha sai sem rota, endereço nem valores', () => {
+test('entrega oferece as duas vias; a da cozinha sai sem rota, endereço nem valores', async () => {
   saveSession('test', { storeId: 3, storeName: 'Weper Burger' });
   process.env.REACT_APP_THERMAL_PRINT_SCOPE = 'all';
   ensureDeliveryReceiptRoute.mockClear();
@@ -142,8 +150,10 @@ test('entrega oferece as duas vias; a da cozinha sai sem rota, endereço nem val
   expect(screen.queryByRole('button', { name: 'Imprimir' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Imprimir motoboy' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Imprimir cozinha' }));
+  await waitFor(() => {
+    expect(document.querySelector('iframe')?.dataset.printed).toBe('1');
+  });
   const frame = document.querySelector('iframe');
-  expect(frame.dataset.printed).toBe('1');
   const html = frame.contentDocument.documentElement.innerHTML;
   expect(html).toContain('VIA COZINHA');
   expect(html).toContain('PEDIDO #0158');
