@@ -7,7 +7,9 @@ import { getCommercialPlanMap, formatCurrency } from '../../../services/accessCo
 
 function PlanCard({ plan, stores }) {
   const planStores = stores.filter((store) => store.plan === plan.id);
-  const revenue = planStores.reduce((sum, store) => sum + (Number(store.price) || 0), 0);
+  const revenue = planStores
+    .filter((store) => !store.billingTest && store.subscriptionStatus === 'ACTIVE')
+    .reduce((sum, store) => sum + (Number(store.price) || 0), 0);
 
   return (
     <Grid item xs={12} sm={6} lg={4}>
@@ -30,7 +32,7 @@ function PlanCard({ plan, stores }) {
           {planStores.length}
         </Typography>
         <Typography variant="caption" color="text.secondary">
-          estabelecimentos · {formatCurrency(revenue)} recorrente
+          estabelecimentos · {formatCurrency(revenue)} no faturamento
         </Typography>
       </Paper>
     </Grid>

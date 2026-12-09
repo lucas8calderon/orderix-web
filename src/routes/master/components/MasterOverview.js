@@ -165,6 +165,7 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
   const blockedOrOverdue = summary?.blockedOrOverdueStores ?? 0;
   const mrr = summary?.monthlyRecurringRevenue ?? 0;
   const activeRate = totalStores > 0 ? Math.round((activeStores / totalStores) * 100) : 0;
+  const testStores = stores.filter((store) => store.billingTest).length;
 
 
   const statusDistribution = React.useMemo(() => {
@@ -237,7 +238,7 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
           <MetricCard
             title="Faturamento MRR"
             value={formatCurrency(mrr)}
-            hint="Soma das assinaturas ativas"
+            hint={testStores > 0 ? `Sem as ${testStores} lojas de teste` : 'Soma das assinaturas ativas'}
             icon={<AttachMoneyIcon />}
             accent="rgba(10, 104, 71, 0.14)"
           />
@@ -354,9 +355,14 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
               {recentStores.map((store) => (
                 <TableRow key={store.id} hover>
                   <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      {store.name}
-                    </Typography>
+                    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {store.name}
+                      </Typography>
+                      {store.billingTest ? (
+                        <Chip size="small" label="Teste" variant="outlined" />
+                      ) : null}
+                    </Stack>
                   </TableCell>
                   <TableCell>{formatPlanSummary(store.plan)}</TableCell>
                   <TableCell>
@@ -392,9 +398,14 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
               sx={{ p: 1.5, borderRadius: 2, bgcolor: '#f8faf9' }}
             >
               <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
-                <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
-                  {store.name}
-                </Typography>
+                <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
+                    {store.name}
+                  </Typography>
+                  {store.billingTest ? (
+                    <Chip size="small" label="Teste" variant="outlined" />
+                  ) : null}
+                </Stack>
                 <Chip
                   size="small"
                   label={SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus] || store.subscriptionStatus || '—'}
