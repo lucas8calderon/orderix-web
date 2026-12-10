@@ -40,12 +40,6 @@ import {
 import { postFood99OrderAction } from '../../../services/food99Connect';
 import { postKeetaOrderAction } from '../../../services/keetaConnect';
 
-const MARKETPLACE_NAMES = { ifood: 'iFood', food99: '99Food', keeta: 'Keeta' };
-const MARKETPLACE_ACTIONS = {
-    ifood: postIfoodOrderAction,
-    food99: postFood99OrderAction,
-    keeta: postKeetaOrderAction,
-};
 import { useOrderClock } from './hooks/useOrderClock';
 import { playSlaDeadlineBeep } from '../newOrderAlert/orderAlertSound';
 import {
@@ -73,6 +67,13 @@ import {
     KITCHEN_PERIODS,
 } from './utils/kitchenPeriod';
 import { reconcileKitchenOrders } from './utils/kitchenReconcile';
+
+const MARKETPLACE_NAMES = { ifood: 'iFood', food99: '99Food', keeta: 'Keeta' };
+const MARKETPLACE_ACTIONS = {
+    ifood: postIfoodOrderAction,
+    food99: postFood99OrderAction,
+    keeta: postKeetaOrderAction,
+};
 
 const KITCHEN_FILTERS = [
     ...SALES_CHANNEL_FILTERS,
