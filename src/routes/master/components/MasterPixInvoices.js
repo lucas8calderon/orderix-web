@@ -16,6 +16,7 @@ import {
   Typography,
 } from '@mui/material';
 import { formatCurrency } from '../../../services/accessControl';
+import { planLabel } from '../planChangeMessage';
 import { listPixInvoices } from '../service/financeAdminService';
 
 const STATUS_OPTIONS = [
@@ -111,7 +112,7 @@ export default function MasterPixInvoices() {
           {ACCESS_OPTIONS.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
         </TextField>
         <TextField select size="small" label="Plano" value={filters.plan} onChange={(e) => update('plan', e.target.value)} sx={{ minWidth: 120 }}>
-          {PLAN_OPTIONS.map((plan) => <MenuItem key={plan || 'all'} value={plan}>{plan || 'Todos'}</MenuItem>)}
+          {PLAN_OPTIONS.map((plan) => <MenuItem key={plan || 'all'} value={plan}>{plan ? planLabel(plan) : 'Todos'}</MenuItem>)}
         </TextField>
         <TextField size="small" label="Loja (id)" value={filters.storeId} onChange={(e) => update('storeId', e.target.value.replace(/\D/g, ''))} sx={{ width: 110 }} />
         <TextField size="small" type="date" label="Vence de" InputLabelProps={{ shrink: true }} value={filters.dueFrom} onChange={(e) => update('dueFrom', e.target.value)} />

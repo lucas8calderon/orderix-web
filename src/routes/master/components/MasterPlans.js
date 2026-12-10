@@ -3,9 +3,22 @@ import React, { useEffect, useState } from 'react';
 import { Alert, Box, Chip, Grid, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import axios from 'axios';
 import '../../../services/apiConfig';
-import { getCommercialPlanMap, formatCurrency } from '../../../services/accessControl';
+import { getCommercialPlanMap, formatCurrency, formatPlanSummary } from '../../../services/accessControl';
+import { getRetainedPlan } from '../../../config/pricingTiers';
 
-function PlanCard({ plan, stores }) {
+function contractedPlan(code) {
+  if (code === 'PLAN_TEST') {
+    return { id: code, label: 'Plano teste', volumeLabel: 'Homologação R$ 5,00', price: 5 };
+  }
+  const retained = getRetainedPlan(code);
+  if (retained) {
+    return { id: code, label: retained.name, volumeLabel: retained.label, price: retained.monthlyPrice };
+  }
+  const summary = formatPlanSummary(code);
+  return { id: code || 'sem-plano', label: summary, volumeLabel: 'Plano já contratado', price: null };
+}
+
+function PlanCard({ plan, stores, note }) {
   const planStores = stores.filter((store) => store.plan === plan.id);
   const revenue = planStores
     .filter((store) => !store.billingTest && store.subscriptionStatus === 'ACTIVE')
@@ -26,7 +39,8 @@ function PlanCard({ plan, stores }) {
           </Typography>
         ) : null}
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-          {formatCurrency(plan.price)} / mês
+          {plan.price == null ? 'Preço contratado' : `${formatCurrency(plan.price)} / mês`}
+          {note ? ` · ${note}` : ''}
         </Typography>
         <Typography variant="h4" sx={{ fontWeight: 700 }}>
           {planStores.length}
@@ -48,6 +62,8 @@ const BAND_LABEL = {
 
 export function MasterPlans({ stores = [] }) {
   const plans = Object.values(getCommercialPlanMap());
+  const publicIds = new Set(plans.map((plan) => plan.id));
+  const contractedCodes = [...new Set(stores.map((store) => store.plan).filter((code) => code && !publicIds.has(code)))];
   const [usage, setUsage] = useState([]);
   const [filter, setFilter] = useState('ALL');
 
@@ -71,13 +87,30 @@ export function MasterPlans({ stores = [] }) {
     <Box>
       <PageHeader
         title="Planos"
-        description="Sete faixas comerciais, com as mesmas funcionalidades. A mensalidade contratada pode ser diferente da tabela vigente."
+        description="Quatro planos, com todas as funcionalidades, suporte 24h e nenhuma comissão por pedido. A mensalidade contratada pode ser diferente da tabela vigente."
       />
       <Grid container spacing={2}>
         {plans.map((plan) => (
           <PlanCard key={plan.id} plan={plan} stores={stores} />
         ))}
       </Grid>
+      {contractedCodes.length > 0 ? (
+        <Box sx={{ mt: 3 }}>
+          <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+            Planos já contratados
+          </Typography>
+          <Grid container spacing={2}>
+            {contractedCodes.map((code) => (
+              <PlanCard
+                key={code}
+                plan={contractedPlan(code)}
+                stores={stores}
+                note="fora da oferta atual"
+              />
+            ))}
+          </Grid>
+        </Box>
+      ) : null}
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 3, mb: 1 }}>
         <Chip label="Todos" color={filter === 'ALL' ? 'primary' : 'default'} onClick={() => setFilter('ALL')} />
         <Chip label="Próximo do limite" color={filter === 'NEAR_LIMIT' ? 'warning' : 'default'} onClick={() => setFilter('NEAR_LIMIT')} />

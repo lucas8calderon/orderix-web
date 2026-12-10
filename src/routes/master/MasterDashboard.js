@@ -43,6 +43,7 @@ import { AppShell } from '../../commons/components/AppShell';
 import weperLogo from '../../assets/images/weper-logo.png';
 import weperMark from '../../assets/images/weper-mark-w.png';
 import { logout } from '../../services/authService';
+import { getRetainedPlan } from '../../config/pricingTiers';
 import {
   PATHS,
   PLANS,
@@ -66,6 +67,18 @@ import MasterGeoapifyUsage from './components/MasterGeoapifyUsage';
 import { CrmBoard } from './crm/CrmBoard';
 import { useDialogResponsiveProps } from '../../commons/hooks/useResponsive';
 import { getCurrentUser } from '../../services/session';
+
+function contractedPlanOption(code) {
+  if (!code || PLANS[code]) return null;
+  if (code === 'PLAN_TEST') {
+    return { id: code, label: 'Plano teste', volumeLabel: 'Homologação R$ 5,00' };
+  }
+  const retained = getRetainedPlan(code);
+  if (retained) {
+    return { id: retained.code, label: retained.name, volumeLabel: retained.label };
+  }
+  return { id: code, label: formatPlanSummary(code), volumeLabel: 'Plano já contratado' };
+}
 
 const emptyForm = {
   name: '',
@@ -131,6 +144,7 @@ function StoreFormDialog({ open, onClose, initialValues, onSubmit, saving }) {
   };
 
   const isEdit = Boolean(initialValues?.id);
+  const currentContract = contractedPlanOption(form.plan);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" {...dialogProps}>
@@ -188,6 +202,11 @@ function StoreFormDialog({ open, onClose, initialValues, onSubmit, saving }) {
             <FormControl fullWidth>
               <InputLabel id="plan-label">Faixa</InputLabel>
               <Select labelId="plan-label" label="Faixa" value={form.plan} onChange={handleChange('plan')}>
+                {currentContract ? (
+                  <MenuItem value={currentContract.id}>
+                    {currentContract.label} — {currentContract.volumeLabel} — já contratado
+                  </MenuItem>
+                ) : null}
                 {Object.values(PLANS).map((plan) => (
                   <MenuItem key={plan.id} value={plan.id}>
                     {plan.label} — {plan.volumeLabel} — {formatCurrency(plan.price)}

@@ -19,13 +19,13 @@ import {
 } from '../../../config/pricingTiers';
 import '../styles/NewPlansSection.css';
 
-const SIMULATOR_MAX = 20000;
+const SIMULATOR_MAX = 40000;
 const SIMULATOR_TICKS = [
   { value: 0, label: 'R$ 0' },
-  { value: 5000, label: 'R$ 5k' },
-  { value: 10000, label: 'R$ 10k' },
-  { value: 15000, label: 'R$ 15k' },
-  { value: 20000, label: 'R$ 20k+' },
+  { value: 10000, label: 'R$ 10 mil' },
+  { value: 20000, label: 'R$ 20 mil' },
+  { value: 30000, label: 'R$ 30 mil' },
+  { value: 40000, label: 'R$ 40 mil+' },
 ];
 
 function formatVolumeCompact(value) {
@@ -39,10 +39,7 @@ function formatVolumeCompact(value) {
 }
 
 function getTierHeadline(tier) {
-  if (tier.isMaxTier) {
-    return `Acima de ${formatVolumeCompact(PRICING_TIERS[PRICING_TIERS.length - 2].maxRevenue)}`;
-  }
-  return `Até ${formatVolumeCompact(tier.maxRevenue)}`;
+  return tier.label;
 }
 
 function PricingSimulator() {

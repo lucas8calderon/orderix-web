@@ -9,19 +9,16 @@
 
 A oferta vigente fica no catálogo do backend (`GET /api/public/billing/plans`). Este arquivo só descreve a tabela. O checkout envia o código do plano; o valor cobrado é o do backend.
 
-### Faixas vigentes (versão comercial 2)
+### Faixas vigentes (versão comercial 3)
 
-| Plano | Faturamento mensal | Mensalidade |
-|---|---|---:|
-| Inicial | Até R$ 2.000,00 | R$ 39,90 |
-| Essencial | R$ 2.000,01 até R$ 5.000,00 | R$ 69,90 |
-| Crescimento | R$ 5.000,01 até R$ 10.000,00 | R$ 89,90 |
-| Profissional | R$ 10.000,01 até R$ 20.000,00 | R$ 99,90 |
-| Avançado | R$ 20.000,01 até R$ 50.000,00 | R$ 149,90 |
-| Premium | R$ 50.000,01 até R$ 100.000,00 | R$ 199,90 |
-| Enterprise | Acima de R$ 100.000,00 | R$ 249,90 |
+| Plano | Público | Volume mensal processado | Mensalidade |
+|---|---|---|---:|
+| Inicial | Pequenos estabelecimentos | Até R$ 3 mil | R$ 39,90 |
+| Essencial | Negócios em crescimento | De R$ 3 mil a R$ 10 mil | R$ 69,90 |
+| Profissional | Estabelecimentos consolidados | De R$ 10 mil a R$ 30 mil | R$ 99,90 |
+| Premium | Operações de alto volume | Acima de R$ 30 mil | R$ 199,90 |
 
-Todas as faixas incluem as mesmas funcionalidades. Enterprise não tem teto de faturamento.
+Todos os planos continuam com todas as funcionalidades, suporte 24h e nenhuma comissão por pedido. Crescimento, Avançado e Enterprise não entram na escolha nova.
 
 ## Funcionalidades
 
@@ -121,7 +118,7 @@ Exemplo:
 import { calculateMonthlyPrice } from './config/pricingTiers';
 
 const volume = 3500; // R$ 3.500
-const mensalidade = calculateMonthlyPrice(volume); // R$ 89,90
+const mensalidade = calculateMonthlyPrice(volume); // R$ 69,90
 ```
 
 ## Observações Importantes

@@ -135,7 +135,7 @@ export default function SubscriptionCaptureModal({ plan, open, onClose, onReady,
         </div>
         <div className="lead-modal__field lead-modal__select">
           <label htmlFor="lead-plan">Qual é o faturamento mensal do seu estabelecimento?</label>
-          <p className="lead-modal__subtitle">Todos os planos incluem as funcionalidades da Weper. O valor da mensalidade acompanha o porte do seu negócio.</p>
+          <p className="lead-modal__subtitle">Todos os planos continuam oferecendo todas as funcionalidades, suporte 24h e nenhuma comissão por pedido.</p>
           <div className="lead-modal__control">
             <select
               id="lead-plan"
@@ -147,7 +147,7 @@ export default function SubscriptionCaptureModal({ plan, open, onClose, onReady,
               }}
             >
               {PRICING_TIERS.map((item) => (
-                <option key={item.code} value={item.code}>{item.label}</option>
+                <option key={item.code} value={item.code}>{item.name} · {item.label}</option>
               ))}
             </select>
             <ChevronDown size={18} aria-hidden="true" />

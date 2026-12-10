@@ -3,6 +3,7 @@ import {
   Box,
   Chip,
   Grid,
+  LinearProgress,
   Paper,
   Stack,
   Table,
@@ -37,9 +38,38 @@ import {
 } from '../../../services/accessControl';
 import { PageHeader } from '../../../commons/components/PageHeader';
 import { EmptyState } from '../../../commons/components/EmptyState';
+import { MasterClientBilling } from './MasterClientBilling';
 
 const PRIMARY = '#2563EB';
 const PRIMARY_SOFT = 'rgba(37, 99, 235, 0.10)';
+const GOAL_REACHED = '#10B981';
+export const MRR_GOAL = 4500;
+
+export function mrrGoalProgress(mrr, goal = MRR_GOAL) {
+  const current = Number(mrr) || 0;
+  const target = Number(goal) || 0;
+  const percent = target > 0 ? Math.max(0, (current / target) * 100) : 0;
+  return {
+    current,
+    goal: target,
+    percent,
+    bar: Math.min(100, percent),
+    remaining: Math.max(0, target - current),
+    reached: target > 0 && current >= target,
+  };
+}
+
+export function formatGoalPercent(percent) {
+  const value = Number(percent) || 0;
+  const digits = value > 0 && value < 10 ? 1 : 0;
+  return `${value.toLocaleString('pt-BR', { maximumFractionDigits: digits })}%`;
+}
+
+function testStoresNote(count) {
+  if (!count) return '';
+  if (count === 1) return ' Sem a loja de teste.';
+  return ` Sem as ${count} lojas de teste.`;
+}
 
 const STATUS_CHART_COLORS = {
   ACTIVE: '#10B981',
@@ -64,7 +94,7 @@ function statusColor(status) {
   }
 }
 
-function MetricCard({ title, value, icon, accent, iconColor, hint }) {
+function MetricCard({ title, value, icon, accent, iconColor, hint, progress }) {
   return (
     <Paper
       elevation={0}
@@ -83,7 +113,7 @@ function MetricCard({ title, value, icon, accent, iconColor, hint }) {
       }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-        <Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, mb: 1 }}>
             {title}
           </Typography>
@@ -120,7 +150,82 @@ function MetricCard({ title, value, icon, accent, iconColor, hint }) {
           {icon}
         </Box>
       </Stack>
+      {progress && (
+        <LinearProgress
+          variant="determinate"
+          value={progress.bar}
+          aria-label={`${formatGoalPercent(progress.percent)} da meta de faturamento`}
+          sx={{
+            mt: 1.75,
+            height: 8,
+            borderRadius: 99,
+            bgcolor: PRIMARY_SOFT,
+            '& .MuiLinearProgress-bar': {
+              borderRadius: 99,
+              bgcolor: progress.reached ? GOAL_REACHED : PRIMARY,
+            },
+          }}
+        />
+      )}
     </Paper>
+  );
+}
+
+function MrrGoalProgress({ mrr, testStores }) {
+  const progress = mrrGoalProgress(mrr);
+  const percentLabel = formatGoalPercent(progress.percent);
+  const color = progress.reached ? GOAL_REACHED : PRIMARY;
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, py: { xs: 1, sm: 2 } }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        justifyContent="space-between"
+        alignItems={{ sm: 'flex-end' }}
+        spacing={1.5}
+        sx={{ mb: 2.5 }}
+      >
+        <Box>
+          <Typography
+            variant="h3"
+            sx={{ fontWeight: 800, letterSpacing: '-0.03em', color, lineHeight: 1 }}
+          >
+            {percentLabel}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+            da meta de {formatCurrency(progress.goal)}
+          </Typography>
+        </Box>
+        <Box sx={{ textAlign: { sm: 'right' } }}>
+          <Typography variant="h5" sx={{ fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+            {formatCurrency(progress.current)}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            faturamento atual
+          </Typography>
+        </Box>
+      </Stack>
+      <LinearProgress
+        variant="determinate"
+        value={progress.bar}
+        aria-label={`${percentLabel} da meta de faturamento mensal`}
+        sx={{
+          height: 14,
+          borderRadius: 99,
+          bgcolor: PRIMARY_SOFT,
+          '& .MuiLinearProgress-bar': {
+            borderRadius: 99,
+            bgcolor: color,
+          },
+        }}
+      />
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+        {progress.reached
+          ? 'Meta alcançada.'
+          : `Faltam ${formatCurrency(progress.remaining)} para a meta.`}
+        {testStoresNote(testStores)}
+      </Typography>
+    </Box>
   );
 }
 
@@ -166,6 +271,7 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
   const mrr = summary?.monthlyRecurringRevenue ?? 0;
   const activeRate = totalStores > 0 ? Math.round((activeStores / totalStores) * 100) : 0;
   const testStores = stores.filter((store) => store.billingTest).length;
+  const goal = mrrGoalProgress(mrr);
 
 
   const statusDistribution = React.useMemo(() => {
@@ -238,7 +344,8 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
           <MetricCard
             title="Faturamento MRR"
             value={formatCurrency(mrr)}
-            hint={testStores > 0 ? `Sem as ${testStores} lojas de teste` : 'Soma das assinaturas ativas'}
+            hint={`${formatGoalPercent(goal.percent)} da meta de ${formatCurrency(MRR_GOAL)}${testStores > 0 ? ` · ${testStores === 1 ? 'sem a loja de teste' : `sem as ${testStores} lojas de teste`}` : ''}`}
+            progress={goal}
             icon={<AttachMoneyIcon />}
             accent="rgba(10, 104, 71, 0.14)"
           />
@@ -247,8 +354,8 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} md={8}>
-<ChartCard title="Histórico da receita" subtitle="Receita recorrente das assinaturas">
-            <EmptyState title="Histórico ainda indisponível" description="O valor atual aparece nos indicadores acima. A evolução mensal será exibida quando houver histórico de receita disponível." />
+          <ChartCard title="Meta de MRR" subtitle={`Objetivo de ${formatCurrency(MRR_GOAL)} por mês`}>
+            <MrrGoalProgress mrr={mrr} testStores={testStores} />
           </ChartCard>
         </Grid>
 
@@ -305,6 +412,10 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
           </ChartCard>
         </Grid>
       </Grid>
+
+      <Box sx={{ mb: 3 }}>
+        <MasterClientBilling stores={stores} />
+      </Box>
 
       <Paper
         elevation={0}

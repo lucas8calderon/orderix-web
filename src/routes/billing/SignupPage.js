@@ -784,7 +784,7 @@ export default function SignupPage() {
                         O faturamento mensal é a referência para escolher a faixa. Ele não bloqueia pedidos se o movimento crescer.
                       </p>
                       <p className="ct-hint-text">
-                        Todos os planos incluem as funcionalidades da Weper. O valor da mensalidade acompanha o porte do seu negócio.
+                        Todos os planos continuam oferecendo todas as funcionalidades, suporte 24h e nenhuma comissão por pedido.
                       </p>
                       <select
                         id="plan"
@@ -799,7 +799,7 @@ export default function SignupPage() {
                         </option>
                         {signupPlans.map((tier) => (
                           <option key={tier.code} value={tier.code}>
-                            {tier.label} — {formatPrice(tier.monthlyPrice)}/mês
+                            {tier.name} · {tier.label} — {formatPrice(tier.monthlyPrice)}/mês
                           </option>
                         ))}
                       </select>
