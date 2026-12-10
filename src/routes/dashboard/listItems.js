@@ -6,6 +6,7 @@ import SoupKitchenOutlinedIcon from '@mui/icons-material/SoupKitchenOutlined';
 import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
 import RoomServiceOutlinedIcon from '@mui/icons-material/RoomServiceOutlined';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import PowerOutlinedIcon from '@mui/icons-material/PowerOutlined';
 import WhatsAppIcon from '@mui/icons-material/WhatsApp';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
@@ -90,6 +91,14 @@ export const dashboardItems = [
     badge: 'Novo',
     path: PATHS.APP_WHATSAPP,
     icon: <WhatsAppIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Integrações',
+    slug: 'integracoes',
+    badge: 'Novo',
+    path: PATHS.APP_INTEGRACOES,
+    icon: <PowerOutlinedIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
   },
   {
