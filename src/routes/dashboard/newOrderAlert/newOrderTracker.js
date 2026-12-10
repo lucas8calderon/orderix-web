@@ -1,4 +1,5 @@
-const ORDER_CREATED = 'ORDER_CREATED';
+const ALERT_TYPES = new Set(['ORDER_CREATED', 'EXTERNAL_ORDER_RECEIVED']);
+const ALERT_ENTITIES = new Set(['ORDER', 'EXTERNAL_ORDER']);
 
 function readCursor(value) {
   const number = Number(value);
@@ -6,8 +7,8 @@ function readCursor(value) {
 }
 
 function createdOrderId(event) {
-  if (!event || event.type !== ORDER_CREATED) return null;
-  if (event.entityType && event.entityType !== 'ORDER') return null;
+  if (!event || !ALERT_TYPES.has(event.type)) return null;
+  if (event.entityType && !ALERT_ENTITIES.has(event.entityType)) return null;
   if (event.entityId == null || event.entityId === '') return null;
   return String(event.entityId);
 }
@@ -20,6 +21,7 @@ export function createNewOrderTracker() {
   let primed = false;
   let cursor = 0;
   let newestId = null;
+  let newestExternal = false;
   const known = new Set();
   const unseen = new Set();
 
@@ -61,6 +63,7 @@ export function createNewOrderTracker() {
         known.add(id);
         unseen.add(id);
         newestId = id;
+        newestExternal = event.type === 'EXTERNAL_ORDER_RECEIVED';
         added += 1;
       });
       if (parsed != null && parsed >= cursor) cursor = parsed;
@@ -69,9 +72,11 @@ export function createNewOrderTracker() {
 
     acknowledge() {
       const acknowledgedId = newestId;
+      const externalOrder = newestExternal;
       unseen.clear();
       newestId = null;
-      return { ...view(false), acknowledgedId };
+      newestExternal = false;
+      return { ...view(false), acknowledgedId, externalOrder };
     },
 
     snapshot() {

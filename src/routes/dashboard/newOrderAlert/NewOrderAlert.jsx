@@ -10,11 +10,12 @@ export function NewOrderAlert() {
   const location = useLocation();
 
   const handleOpen = () => {
-    const newestOrderId = alert.acknowledge();
+    const acknowledged = alert.acknowledge();
     openNewOrderDestination({
       pathname: location.pathname,
       user: getCurrentUser(),
-      newestOrderId,
+      newestOrderId: acknowledged?.id ?? null,
+      externalOrder: acknowledged?.externalOrder === true,
       navigate,
     });
   };

@@ -52,7 +52,7 @@ import { Kitchen } from './Kitchen';
 describe('Kitchen channel filters', () => {
   it('expõe todos os canais de venda nos filtros', () => {
     const ids = SALES_CHANNEL_FILTERS.map((item) => item.id);
-    expect(ids).toEqual(['todos', 'garcom', 'delivery', 'mesa', 'comanda', 'balcao', 'pedido_cliente']);
+    expect(ids).toEqual(['todos', 'garcom', 'delivery', 'mesa', 'comanda', 'balcao', 'pedido_cliente', 'ifood', 'food99', 'keeta']);
   });
 
   it('mapeia pedido por cliente com código e identificação', () => {

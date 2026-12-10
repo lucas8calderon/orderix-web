@@ -36,6 +36,17 @@ const PERIODS = [
   { id: 'MONTH', label: 'Este mês' },
 ];
 
+const CHANNEL_LABELS = {
+  WEPER: 'Weper',
+  IFOOD: 'iFood',
+  FOOD99: '99Food',
+  KEETA: 'Keeta',
+};
+
+function channelLabel(origin) {
+  return CHANNEL_LABELS[origin] || origin || 'Origem';
+}
+
 const PRODUCT_SORTS = [
   { id: 'qty', label: 'Mais vendidos' },
   { id: 'revenue', label: 'Maior faturamento' },
@@ -226,6 +237,15 @@ export function DashboardGerencial({ onNavigate }) {
         />
       </Box>
 
+      {(overview.channels || []).length > 0 ? (
+        <Box className="overview-period-chips" aria-label="Pedidos por origem" sx={{ mt: 2 }}>
+          {overview.channels.map((channel) => (
+            <span key={channel.origin} className="overview-chip">
+              {channelLabel(channel.origin)} · {channel.quantity ?? 0} · {formatCurrency(channel.total)}
+            </span>
+          ))}
+        </Box>
+      ) : null}
 
       {alerts.length > 0 && (
         <Card className="overview-alerts" elevation={0}>
