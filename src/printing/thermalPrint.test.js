@@ -910,6 +910,8 @@ test('cupom iFood traz o código e só marca PEDIDO SIMULADO quando o pedido é 
   expect(simulated).toContain('PEDIDO IFOOD');
   expect(simulated).toContain('#4821');
   expect(simulated).toContain('PEDIDO SIMULADO');
+  expect(simulated).toContain('SEM VALOR COMERCIAL');
+  expect(real).not.toContain('SEM VALOR COMERCIAL');
   expect(simulated).toContain('2x Smash Burger');
   expect(simulated).toContain('Adicional de bacon');
   expect(simulated).toContain('Pago online');

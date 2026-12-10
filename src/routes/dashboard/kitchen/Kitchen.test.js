@@ -55,6 +55,33 @@ describe('Kitchen channel filters', () => {
     expect(ids).toEqual(['todos', 'garcom', 'delivery', 'mesa', 'comanda', 'balcao', 'pedido_cliente', 'ifood', 'food99', 'keeta']);
   });
 
+  it('pedido do iFood vira card de marketplace com o código do iFood e a marca de simulado', () => {
+    const mapped = mapKitchenOrder({
+      id: 77,
+      orderSource: 'IFOOD',
+      origin: 'IFOOD',
+      displayCode: '4821',
+      externalDisplayCode: '4821',
+      simulated: true,
+      externalDeliveredBy: 'IFOOD',
+      kitchenStatus: 'NEW',
+      createdAt: '2026-12-10T12:00:00',
+      products: [{ name: 'Smash Burger', quantity: 2, extras: [{ name: 'Bacon', quantity: 1 }] }],
+    });
+    expect(mapped.orderType).toBe('ifood');
+    expect(mapped.marketplace).toBe(true);
+    expect(mapped.simulated).toBe(true);
+    expect(mapped.deliveredBy).toBe('IFOOD');
+    expect(mapped.orderNumber).toBe('#4821');
+    expect(mapped.items[0].label).toBe('2x Smash Burger');
+  });
+
+  it('pedido Weper não é marketplace nem simulado', () => {
+    const mapped = mapKitchenOrder({ id: 78, orderSource: 'COUNTER', kitchenStatus: 'NEW', products: [] });
+    expect(mapped.marketplace).toBe(false);
+    expect(mapped.simulated).toBe(false);
+  });
+
   it('mapeia pedido por cliente com código e identificação', () => {
     const mapped = mapKitchenOrder({
       id: 42,

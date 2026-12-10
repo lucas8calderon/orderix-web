@@ -24,7 +24,7 @@ function connection(overrides) {
     provider: 'IFOOD',
     merchantId: 'fake-1',
     merchantName: 'Loja teste',
-    connectionStatus: 'CONNECTED',
+    connectionStatus: 'SIMULATED',
     receivingEnabled: true,
     lastSyncAt: null,
     ordersReceived: 2,
@@ -42,7 +42,7 @@ describe('IfoodIntegrationPanel', () => {
   async function open(data) {
     getIfoodConnection.mockResolvedValue(data);
     const view = render(<IfoodIntegrationPanel />);
-    await screen.findByText('Conectado');
+    await screen.findByText(/^(Ambiente simulado|Conectado ao sandbox|Falha de conexão)$/);
     return view;
   }
 
@@ -63,6 +63,31 @@ describe('IfoodIntegrationPanel', () => {
 
     await open(connection({ enabled: false, mode: 'MOCK' }));
     expect(screen.queryByRole('button', { name: 'Abrir simulador de testes' })).not.toBeInTheDocument();
+  });
+
+  it('loja ligada ao sandbox do iFood não mostra simulador e pede o merchant da loja de teste', async () => {
+    await open(connection({
+      mode: 'SANDBOX',
+      environment: 'SANDBOX',
+      sandboxAvailable: true,
+      connectionStatus: 'SANDBOX_CONNECTED',
+    }));
+    expect(screen.getByText('Conectado ao sandbox')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir simulador de testes' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Merchant ID da loja de teste')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salvar loja de teste' })).toBeInTheDocument();
+  });
+
+  it('mostra o último erro de conexão', async () => {
+    await open(connection({
+      mode: 'SANDBOX',
+      environment: 'SANDBOX',
+      sandboxAvailable: true,
+      connectionStatus: 'CONNECTION_FAILED',
+      lastError: 'Credenciais do iFood recusadas.',
+    }));
+    expect(screen.getByText('Falha de conexão')).toBeInTheDocument();
+    expect(screen.getByText(/Credenciais do iFood recusadas/)).toBeInTheDocument();
   });
 
   it('abre o simulador com texto de pedido fictício', async () => {

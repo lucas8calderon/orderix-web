@@ -6,6 +6,7 @@ import {
   Chip,
   CircularProgress,
   FormControlLabel,
+  MenuItem,
   Switch,
   TextField,
   Typography,
@@ -15,6 +16,7 @@ import { isPlatformAdmin, isStoreAdmin } from '../../../services/accessControl';
 import {
   connectErrorMessage,
   connectionStatusLabel,
+  environmentLabel,
   getIfoodConnection,
   showIfoodSimulator,
   testIfoodConnection,
@@ -41,6 +43,7 @@ export function IfoodIntegrationPanel() {
   const [loadError, setLoadError] = useState('');
   const [merchantId, setMerchantId] = useState('');
   const [merchantName, setMerchantName] = useState('');
+  const [environment, setEnvironment] = useState('MOCK');
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
@@ -49,6 +52,7 @@ export function IfoodIntegrationPanel() {
     setConnection(data || null);
     setMerchantId(data?.merchantId || '');
     setMerchantName(data?.merchantName || '');
+    setEnvironment(data?.environment || 'MOCK');
   };
 
   const reload = async () => {
@@ -84,8 +88,13 @@ export function IfoodIntegrationPanel() {
     };
   }, []);
 
-  const simulatorVisible = showIfoodSimulator(connection) && canOpenStoreSimulator(getCurrentUser());
+  const sandboxStore = connection?.environment === 'SANDBOX';
+  const simulatorVisible = showIfoodSimulator(connection) && !sandboxStore && canOpenStoreSimulator(getCurrentUser());
   const mockMode = connection?.mode === 'MOCK';
+  // O processo em SANDBOX aceita o merchant da loja de teste do Portal do Parceiro.
+  const editable = mockMode || connection?.mode === 'SANDBOX';
+  const sandboxChoice = connection?.sandboxAvailable === true;
+  const realMerchant = environment === 'SANDBOX';
 
   const run = async (task, fallback) => {
     setBusy(true);
@@ -113,9 +122,15 @@ export function IfoodIntegrationPanel() {
       merchantId: merchantId.trim(),
       merchantName: merchantName.trim(),
       receivingEnabled: connection?.receivingEnabled === true,
+      environment: sandboxChoice ? environment : undefined,
     });
     await reload();
-    setFeedback({ severity: 'success', text: 'Identificação fictícia salva.' });
+    setFeedback({
+      severity: 'success',
+      text: realMerchant
+        ? 'Loja de teste do iFood vinculada. Gere um pedido de teste no Portal do Parceiro; ele aparece aqui em até 30 segundos.'
+        : 'Identificação fictícia salva.',
+    });
   }, 'Não foi possível salvar a identificação.');
 
   const testConnection = () => run(async () => {
@@ -159,7 +174,11 @@ export function IfoodIntegrationPanel() {
           <Info label="Pedidos recebidos" value={connection.ordersReceived ?? 0} />
           <Info label="Falhas" value={connection.failureCount ?? 0} />
           <Info label="Recebimento" value={connection.receivingEnabled ? 'Ativo' : 'Inativo'} />
+          {connection.environment ? <Info label="Ambiente" value={environmentLabel(connection.environment)} /> : null}
         </Box>
+      ) : null}
+      {!loading && connection?.lastError ? (
+        <Alert severity="warning" sx={{ mb: 2 }}>Último erro: {connection.lastError}</Alert>
       ) : null}
       {!loading && connection?.enabled === true ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -173,16 +192,33 @@ export function IfoodIntegrationPanel() {
             )}
             label="Receber pedidos"
           />
-          {mockMode ? (
+          {editable ? (
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+              {sandboxChoice ? (
+                <TextField
+                  select
+                  label="Origem dos pedidos"
+                  value={environment}
+                  onChange={(event) => setEnvironment(event.target.value)}
+                  sx={{ gridColumn: { sm: '1 / -1' } }}
+                  helperText={realMerchant
+                    ? 'Pedidos gerados na loja de teste do Portal do Parceiro iFood. Ficam fora do faturamento.'
+                    : 'Pedidos fictícios gerados pelo simulador da Weper.'}
+                >
+                  <MenuItem value="MOCK">{environmentLabel('MOCK')}</MenuItem>
+                  <MenuItem value="SANDBOX">{environmentLabel('SANDBOX')}</MenuItem>
+                </TextField>
+              ) : null}
               <TextField
-                label="Merchant ID fictício"
+                label={realMerchant ? 'Merchant ID da loja de teste' : 'Merchant ID fictício'}
                 value={merchantId}
                 onChange={(event) => setMerchantId(event.target.value)}
-                helperText="Identificação de teste. Vale só neste ambiente de desenvolvimento."
+                helperText={realMerchant
+                  ? 'Copie do Portal do Parceiro iFood (loja de teste).'
+                  : 'Identificação de teste. Vale só neste ambiente de desenvolvimento.'}
               />
               <TextField
-                label="Nome fictício no iFood"
+                label={realMerchant ? 'Nome da loja no iFood' : 'Nome fictício no iFood'}
                 value={merchantName}
                 onChange={(event) => setMerchantName(event.target.value)}
               />
@@ -192,9 +228,9 @@ export function IfoodIntegrationPanel() {
             <Button variant="outlined" onClick={testConnection} disabled={busy} sx={{ textTransform: 'none' }}>
               Testar conexão
             </Button>
-            {mockMode ? (
+            {editable ? (
               <Button variant="contained" onClick={saveMerchant} disabled={busy} sx={{ textTransform: 'none' }}>
-                Salvar identificação fictícia
+                {realMerchant ? 'Salvar loja de teste' : 'Salvar identificação fictícia'}
               </Button>
             ) : null}
             {simulatorVisible ? (

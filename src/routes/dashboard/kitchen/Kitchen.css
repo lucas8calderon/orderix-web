@@ -336,6 +336,13 @@
   margin-left: auto;
 }
 
+.kds-tag--simulated {
+  background: transparent;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
+  margin-left: 4px;
+}
+
 .kds-card__customer {
   display: flex;
   align-items: center;

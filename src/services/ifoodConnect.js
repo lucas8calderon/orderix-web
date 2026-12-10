@@ -94,11 +94,24 @@ export function syncFeedback(response) {
   return { outcome, severity: 'warning', label: 'Ação não confirmada' };
 }
 
+const CONNECTION_STATUS_LABELS = {
+  NOT_CONFIGURED: 'Não configurado',
+  DISABLED: 'Desativado',
+  SIMULATED: 'Ambiente simulado',
+  AWAITING_AUTHORIZATION: 'Aguardando autorização',
+  SANDBOX_CONNECTED: 'Conectado ao sandbox',
+  CONNECTION_FAILED: 'Falha de conexão',
+  AWAITING_HOMOLOGATION: 'Aguardando homologação',
+  // Valor antigo do modo simulado, antes da V115.
+  CONNECTED: 'Ambiente simulado',
+};
+
 export function connectionStatusLabel(status) {
-  if (status === 'CONNECTED') return 'Conectado';
-  if (status === 'DISABLED') return 'Desativado';
-  if (status === 'NOT_CONFIGURED') return 'Não configurado';
-  return status ? String(status) : 'Não configurado';
+  return CONNECTION_STATUS_LABELS[status] || (status ? String(status) : 'Não configurado');
+}
+
+export function environmentLabel(environment) {
+  return environment === 'SANDBOX' ? 'Loja de teste do iFood (sandbox)' : 'Simulador da Weper';
 }
 
 export function paymentSituationLabel(order) {
@@ -215,6 +228,7 @@ export async function updateIfoodMerchant(body) {
     merchantId: body?.merchantId ?? '',
     merchantName: body?.merchantName ?? '',
     receivingEnabled: body?.receivingEnabled === true,
+    ...(body?.environment ? { environment: body.environment } : {}),
   });
   return response.data;
 }

@@ -194,7 +194,7 @@ function ifoodOrderBlock(order) {
   return `<section>
     <h2>${title}</h2>
     ${code ? `<p>#${escape(code)}</p>` : ''}
-    ${order?.simulated === true ? '<p>PEDIDO SIMULADO</p>' : ''}
+    ${order?.simulated === true ? '<p><strong>PEDIDO SIMULADO — SEM VALOR COMERCIAL</strong></p>' : ''}
     ${lines.map((item) => {
       const name = text(item.name) || 'Item';
       const price = item.totalPrice != null && item.totalPrice !== '' ? `<span>${escape(money(item.totalPrice))}</span>` : '';

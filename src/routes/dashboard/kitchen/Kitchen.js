@@ -31,6 +31,21 @@ import {
 } from './kitchenService';
 import { clearKitchenFocusId, FOCUS_NEW_ORDER_EVENT, peekKitchenFocusId } from '../newOrderAlert/openNewOrderDestination';
 import { canFinalizeCashOnDelivery, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import {
+    connectErrorMessage,
+    ifoodActionForKitchenStatus,
+    postIfoodOrderAction,
+    syncFeedback,
+} from '../../../services/ifoodConnect';
+import { postFood99OrderAction } from '../../../services/food99Connect';
+import { postKeetaOrderAction } from '../../../services/keetaConnect';
+
+const MARKETPLACE_NAMES = { ifood: 'iFood', food99: '99Food', keeta: 'Keeta' };
+const MARKETPLACE_ACTIONS = {
+    ifood: postIfoodOrderAction,
+    food99: postFood99OrderAction,
+    keeta: postKeetaOrderAction,
+};
 import { useOrderClock } from './hooks/useOrderClock';
 import { playSlaDeadlineBeep } from '../newOrderAlert/orderAlertSound';
 import {
@@ -349,8 +364,50 @@ export function Kitchen({ initialFilter }) {
         )));
     }, []);
 
+    /**
+     * Pedido de marketplace avança pela API do Connect (preparo, pronto, despacho). A confirmação
+     * fica no atendimento; a entrega da plataforma não é despachada pela loja.
+     */
+    const persistMarketplace = useCallback((order, uiStatus, previousStatus) => {
+        const name = MARKETPLACE_NAMES[order.orderType] || 'marketplace';
+        const action = ifoodActionForKitchenStatus(uiStatus);
+        const revert = (message, severity = 'info') => {
+            if (previousStatus) setOrderStatus(order.id, previousStatus);
+            showToastMessage(message, severity);
+            loadOrders();
+        };
+        if (!action) {
+            revert(`Pedidos ${name} avançam por preparo, pronto e despacho. A confirmação fica no atendimento.`);
+            return;
+        }
+        if (action === 'dispatch' && order.deliveredBy && order.deliveredBy !== 'MERCHANT') {
+            revert(`Aguardando a coleta. A entrega do ${name} não é despachada pela loja.`);
+            return;
+        }
+        const post = MARKETPLACE_ACTIONS[order.orderType] || postIfoodOrderAction;
+        const key = String(order.id);
+        inFlightStatus.current.set(key, uiStatus);
+        post(order.id, action)
+            .then((response) => {
+                const feedback = syncFeedback(response);
+                showToastMessage(response?.message || feedback.label, feedback.severity);
+            })
+            .catch((error) => {
+                if (previousStatus) setOrderStatus(order.id, previousStatus);
+                showToastMessage(connectErrorMessage(error, `Não foi possível atualizar o pedido ${name}.`), 'error');
+            })
+            .finally(() => {
+                inFlightStatus.current.delete(key);
+                loadOrders();
+            });
+    }, [loadOrders, setOrderStatus, showToastMessage]);
+
     const persistStatus = useCallback((orderId, uiStatus, previousStatus) => {
         const current = ordersRef.current.find((order) => order.id === orderId);
+        if (current?.marketplace && uiStatus !== 'finalizado') {
+            persistMarketplace(current, uiStatus, previousStatus);
+            return;
+        }
         if (uiStatus === 'finalizado' && !canFinalizeCashOnDelivery(current)) {
             if (current?.orderStatus !== 'CLOSED') {
                 showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
@@ -383,7 +440,7 @@ export function Kitchen({ initialFilter }) {
                 );
                 loadOrders();
             });
-    }, [loadOrders, setOrderStatus, showToastMessage]);
+    }, [loadOrders, persistMarketplace, setOrderStatus, showToastMessage]);
 
     const handleStatusChange = useCallback((orderId) => {
         const current = ordersRef.current.find((order) => order.id === orderId);
