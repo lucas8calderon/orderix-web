@@ -21,6 +21,7 @@ import {
   showIfoodSimulator,
   testIfoodConnection,
   updateIfoodMerchant,
+  updateIfoodAutoConfirm,
   updateIfoodReceiving,
 } from '../../../services/ifoodConnect';
 import { IfoodMark, IfoodTestNotice } from './ifoodUi';
@@ -117,6 +118,15 @@ export function IfoodIntegrationPanel() {
     });
   }, 'Não foi possível alterar o recebimento.');
 
+  const changeAutoConfirm = (autoConfirm) => run(async () => {
+    await updateIfoodAutoConfirm(autoConfirm);
+    await reload();
+    setFeedback({
+      severity: 'success',
+      text: autoConfirm ? 'Aceite automático ativado.' : 'Aceite automático desativado.',
+    });
+  }, 'Não foi possível alterar o aceite automático.');
+
   const saveMerchant = () => run(async () => {
     await updateIfoodMerchant({
       merchantId: merchantId.trim(),
@@ -192,6 +202,25 @@ export function IfoodIntegrationPanel() {
             )}
             label="Receber pedidos"
           />
+          {connection.merchantId && connection.environment && connection.environment !== 'MOCK' ? (
+            <Box>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={connection.autoConfirm === true}
+                    onChange={(event) => changeAutoConfirm(event.target.checked)}
+                    disabled={busy || connection.receivingEnabled !== true}
+                  />
+                )}
+                label="Aceitar pedidos automaticamente"
+              />
+              <Typography variant="body2" color="text.secondary">
+                O pedido é confirmado no iFood assim que chega e vai direto para a cozinha e para a impressão
+                automática do Weper Desktop. Desligue o aceite automático no Gestor de Pedidos do iFood para o
+                pedido não ser aceito e impresso duas vezes.
+              </Typography>
+            </Box>
+          ) : null}
           {editable ? (
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
               {sandboxChoice ? (

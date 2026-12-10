@@ -238,6 +238,12 @@ export async function updateIfoodReceiving(enabled) {
   return response.data;
 }
 
+/** Aceite automático: o pedido novo é confirmado no iFood assim que chega. */
+export async function updateIfoodAutoConfirm(autoConfirm) {
+  const response = await axios.put('/api/connect/ifood/receiving', { autoConfirm: autoConfirm === true });
+  return response.data;
+}
+
 export async function testIfoodConnection() {
   const response = await axios.post('/api/connect/ifood/test-connection');
   return response.data;
