@@ -1,6 +1,12 @@
 let context = null;
 let unlocked = false;
 let blocked = false;
+// Só a Weper Desktop desliga (Configurações → Weper Desktop → Alertas sonoros). Na web fica sempre ligado.
+let enabled = true;
+
+export function setOrderAlertSoundEnabled(value) {
+  enabled = value !== false;
+}
 
 function audioContextClass() {
   if (typeof window === 'undefined') return null;
@@ -77,7 +83,7 @@ export function playSlaDeadlineBeep() {
 
 /** Alarme de pedido novo. Sem gesto prévio, ou se o navegador recusar, devolve false e segue a tela. */
 export function playNewOrderBeep() {
-  if (blocked || !unlocked || !context) return false;
+  if (!enabled || blocked || !unlocked || !context) return false;
   try {
     let at = context.currentTime || 0;
     for (let i = 0; i < ALERT_REPEATS; i += 1) {

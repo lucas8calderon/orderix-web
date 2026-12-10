@@ -6,6 +6,7 @@ import { orderNumberLabel } from '../services/salesChannel';
 import { productLineTotal, resolveMandatorySelections } from '../routes/dashboard/atendimento/utils/accountTotals';
 import { apiErrorMessage, ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 import { ensureDeliveryRunLink, isSafeDeliveryRunUrl, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
+import { desktopSilentPrint, getDesktop, isDesktop } from '../desktop/desktopBridge';
 
 export const PRINT_VERSION = 'usb-browser-80mm-v1';
 
@@ -50,6 +51,8 @@ export function thermalPageWidth(paper) {
 export function thermalEnabled(user = getCurrentUser(), scope = process.env.REACT_APP_THERMAL_PRINT_SCOPE || '') {
   const id = user?.storeId;
   if (id == null || id === '') return false;
+  // Na Weper Desktop a impressão é nativa: vale para toda loja, sem depender da lista do build web.
+  if (isDesktop()) return true;
   const normalized = String(scope ?? '').trim();
   if (!normalized) return false;
   if (normalized.toLowerCase() === 'all') return true;
@@ -575,6 +578,7 @@ export function openThermalPrint(account, options = {}) {
   }
   const paper = resolveThermalPaper(options.paper);
   const html = receiptHtml(account, { ...options, paper });
+  if (desktopSilentPrint()) return sendToDesktopPrinter(account, html, paper, options);
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('title', 'Comanda');
@@ -615,6 +619,32 @@ export function openThermalPrint(account, options = {}) {
   }
   frame.dataset.printed = '1';
   return { version: PRINT_VERSION, time: new Date().toISOString(), state: 'print_requested' };
+}
+
+/** Setor da Weper Desktop para a impressão manual: define a impressora e o número de vias. */
+export function desktopSectorFor(account, options = {}) {
+  if (options.sector) return options.sector;
+  if (isDeliveryReceiptAccount(account)) return isKitchenCopy(options) ? 'cozinha' : 'delivery';
+  return 'caixa';
+}
+
+/**
+ * Weper Desktop: a mesma comanda (mesmo HTML) vai para a fila nativa, que imprime sem o diálogo
+ * do Windows na impressora do setor. O retorno chega depois em `job`.
+ */
+function sendToDesktopPrinter(account, html, paper, options) {
+  const order = account?.orders?.[0];
+  const test = Boolean(options.test);
+  const job = Promise.resolve(getDesktop().print.enqueue({
+    kind: test ? 'test' : 'manual',
+    storeId: getCurrentUser()?.storeId,
+    orderId: test ? null : order?.id ?? null,
+    sector: desktopSectorFor(account, options),
+    html,
+    paper,
+    label: test ? 'Teste' : orderNumberLabel(order),
+  }));
+  return { version: PRINT_VERSION, time: new Date().toISOString(), state: 'desktop_queued', job };
 }
 
 export function diagnosticReport({ result, notes, attempt, paper } = {}) {

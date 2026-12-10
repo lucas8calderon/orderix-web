@@ -44,11 +44,13 @@ const WaiterLandingPage = lazy(() => import('./routes/home/features/WaiterLandin
 const KitchenLandingPage = lazy(() => import('./routes/home/features/KitchenLandingPage'));
 const InventoryLandingPage = lazy(() => import('./routes/home/features/InventoryLandingPage'));
 const SelfServiceLandingPage = lazy(() => import('./routes/home/features/SelfServiceLandingPage'));
+const DesktopDownloadPage = lazy(() => import('./routes/home/features/DesktopDownloadPage'));
 const FEATURE_LANDING_ROUTES = [
   [PATHS.WAITER_LANDING, WaiterLandingPage],
   [PATHS.KITCHEN_LANDING, KitchenLandingPage],
   [PATHS.INVENTORY_LANDING, InventoryLandingPage],
   [PATHS.SELF_SERVICE_LANDING, SelfServiceLandingPage],
+  [PATHS.DESKTOP_DOWNLOAD, DesktopDownloadPage],
 ];
 const PartnerLoginPage = lazy(() => import('./routes/partners/PartnerLoginPage'));
 const PartnerRecoveryPage = lazy(() => import('./routes/partners/PartnerRecoveryPage'));

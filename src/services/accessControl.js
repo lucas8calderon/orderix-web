@@ -141,6 +141,8 @@ export const PATHS = {
   KITCHEN_LANDING: '/cozinha-kds',
   INVENTORY_LANDING: '/controle-de-estoque',
   SELF_SERVICE_LANDING: '/autoatendimento',
+  /** Página pública de download da Weper Desktop (Windows). */
+  DESKTOP_DOWNLOAD: '/download',
   PARTNERS: '/parceiros',
   PARTNERS_LOGIN: '/parceiros/login',
   PARTNERS_DASHBOARD: '/parceiros/dashboard',
@@ -280,6 +282,7 @@ export const PUBLIC_PATHS = [
   PATHS.KITCHEN_LANDING,
   PATHS.INVENTORY_LANDING,
   PATHS.SELF_SERVICE_LANDING,
+  PATHS.DESKTOP_DOWNLOAD,
   PATHS.PARTNERS,
   PATHS.PARTNERS_LOGIN,
   PATHS.PARTNERS_RECOVERY,

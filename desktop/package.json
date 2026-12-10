@@ -1,0 +1,28 @@
+{
+  "name": "weper-desktop",
+  "productName": "Weper Desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Weper Desktop: o painel da Weper para Windows, com impressão automática.",
+  "author": "Weper <contato@weper.com.br>",
+  "homepage": "https://www.weper.com.br",
+  "main": "src/main/index.js",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "start": "electron .",
+    "build": "node scripts/build-renderer.js",
+    "dist": "node scripts/build-renderer.js && electron-builder --config electron-builder.config.js --win nsis --x64 --publish never",
+    "pack": "electron-builder --config electron-builder.config.js --win dir --x64 --publish never",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.0.12"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}
