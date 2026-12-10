@@ -26,6 +26,7 @@ import {
 } from '../../../services/ifoodConnect';
 import { IfoodMark, IfoodTestNotice } from './ifoodUi';
 import { IfoodSimulator } from './IfoodSimulator';
+import { IfoodStoreAuthorization } from './IfoodStoreAuthorization';
 
 function canOpenStoreSimulator(user) {
   return isStoreAdmin(user) || isPlatformAdmin(user);
@@ -189,6 +190,11 @@ export function IfoodIntegrationPanel() {
       ) : null}
       {!loading && connection?.lastError ? (
         <Alert severity="warning" sx={{ mb: 2 }}>Último erro: {connection.lastError}</Alert>
+      ) : null}
+      {!loading && connection?.storeAuthorizationAvailable ? (
+        <Box sx={{ mb: 2 }}>
+          <IfoodStoreAuthorization connection={connection} onChange={applyConnection} />
+        </Box>
       ) : null}
       {!loading && connection?.enabled === true ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

@@ -245,6 +245,25 @@ export async function updateIfoodAutoConfirm(autoConfirm) {
   return response.data;
 }
 
+/** Passo 1 da autorização por loja: código de vínculo para digitar no Portal do Parceiro. */
+export async function startIfoodAuthorization() {
+  const response = await axios.post('/api/connect/ifood/authorization/start');
+  return response.data;
+}
+
+/** Passo 2: código de autorização que o Portal mostrou. Devolve a conexão atualizada. */
+export async function completeIfoodAuthorization(authorizationCode) {
+  const response = await axios.post('/api/connect/ifood/authorization/complete', {
+    authorizationCode: String(authorizationCode || '').trim(),
+  });
+  return response.data;
+}
+
+export async function removeIfoodAuthorization() {
+  const response = await axios.delete('/api/connect/ifood/authorization');
+  return response.data;
+}
+
 export async function testIfoodConnection() {
   const response = await axios.post('/api/connect/ifood/test-connection');
   return response.data;
