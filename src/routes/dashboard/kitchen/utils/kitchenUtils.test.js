@@ -5,7 +5,7 @@ import {
   kitchenElapsedTone,
 } from './kitchenTime';
 import { kitchenAttention, remainingItemsLabel, summarizeKitchenItems } from './kitchenCardSummary';
-import { resolveKitchenFulfillment } from './kitchenFulfillment';
+import { kitchenChannelTag, resolveKitchenFulfillment } from './kitchenFulfillment';
 import { isWithinKitchenPeriod, kitchenPeriodStart } from './kitchenPeriod';
 import { reconcileKitchenOrders } from './kitchenReconcile';
 import { kitchenClockListenerCount, useKitchenNow } from '../hooks/useKitchenNow';
@@ -139,5 +139,14 @@ describe('useKitchenNow', () => {
       spy.mockRestore();
       jest.useRealTimers();
     }
+  });
+});
+
+describe('kitchenChannelTag', () => {
+  test('marketplaces aparecem com o próprio nome, não como Balcão', () => {
+    expect(kitchenChannelTag('ifood')).toBe('iFood');
+    expect(kitchenChannelTag('food99')).toBe('99Food');
+    expect(kitchenChannelTag('keeta')).toBe('Keeta');
+    expect(kitchenChannelTag('desconhecido')).toBe('Balcão');
   });
 });
