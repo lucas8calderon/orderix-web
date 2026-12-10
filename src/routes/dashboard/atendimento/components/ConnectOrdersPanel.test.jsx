@@ -1,11 +1,17 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ConnectOrdersPanel } from './ConnectOrdersPanel';
-import { getIfoodConnection, listConnectOrders, postIfoodOrderAction } from '../../../../services/ifoodConnect';
+import {
+  getIfoodCancellationReasons,
+  getIfoodConnection,
+  listConnectOrders,
+  postIfoodOrderAction,
+} from '../../../../services/ifoodConnect';
 
 jest.mock('../../../../services/ifoodConnect', () => {
   const actual = jest.requireActual('../../../../services/ifoodConnect');
   return {
     ...actual,
+    getIfoodCancellationReasons: jest.fn(),
     getIfoodConnection: jest.fn(),
     listConnectOrders: jest.fn(),
     postIfoodOrderAction: jest.fn(),
@@ -57,6 +63,41 @@ describe('ConnectOrdersPanel', () => {
       return [ifoodOrder, weperOrder];
     });
     postIfoodOrderAction.mockReset();
+  });
+
+  it('cancelamento iFood usa os motivos da API e mostra bandeira e código de coleta', async () => {
+    const order = {
+      ...ifoodOrder,
+      availableActions: ['confirm', 'cancel'],
+      cardBrand: 'VISA',
+      pickupCode: '1234',
+    };
+    listConnectOrders.mockResolvedValue([order]);
+    getIfoodCancellationReasons.mockResolvedValue([{ code: '503', description: 'ITEM INDISPONÍVEL' }]);
+    postIfoodOrderAction.mockResolvedValue({ externalSyncStatus: 'PENDING', message: 'Cancelamento solicitado ao iFood.' });
+
+    render(<ConnectOrdersPanel />);
+    expect(await screen.findByText('Bandeira: Visa')).toBeInTheDocument();
+    expect(screen.getByText('Código de coleta: 1234')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Cancelar/ }));
+    expect(getIfoodCancellationReasons).toHaveBeenCalledWith('10');
+    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Motivo' }));
+    fireEvent.click(await screen.findByRole('option', { name: '503 · ITEM INDISPONÍVEL' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }));
+    });
+    expect(postIfoodOrderAction).toHaveBeenCalledWith('10', 'cancel', { reason: '503', reasonText: '' });
+  });
+
+  it('sem motivo na API o cancelamento fica bloqueado', async () => {
+    listConnectOrders.mockResolvedValue([{ ...ifoodOrder, availableActions: ['cancel'] }]);
+    getIfoodCancellationReasons.mockResolvedValue([]);
+
+    render(<ConnectOrdersPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: /Cancelar/ }));
+    expect(await screen.findByText(/não permite cancelar este pedido agora/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Confirmar cancelamento' })).toBeDisabled();
   });
 
   it('filtra pela origem, mostra o selo simulado e o confirmar só no pedido que permite', async () => {

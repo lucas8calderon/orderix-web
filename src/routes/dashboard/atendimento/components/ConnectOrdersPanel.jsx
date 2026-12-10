@@ -9,6 +9,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  MenuItem,
   TextField,
   Typography,
 } from '@mui/material';
@@ -20,6 +21,7 @@ import {
   IFOOD_ACTION_LABELS,
   connectErrorMessage,
   deliveryModeLabel,
+  getIfoodCancellationReasons,
   getIfoodConnection,
   isIfoodOrder,
   listConnectOrders,
@@ -41,6 +43,7 @@ import { subscribeConnectOrdersReload } from '../../newOrderAlert/storeOrderSync
 import { Food99Mark } from '../../connect/food99Ui';
 import { IfoodMark, IfoodTestNotice } from '../../connect/ifoodUi';
 import { KeetaMark } from '../../connect/keetaUi';
+import { marketplaceDetailLines } from '../../../../services/marketplaceOrderDetails';
 
 const ORIGINS = [
   { id: 'ALL', label: 'Todos' },
@@ -188,6 +191,15 @@ function ConnectOrderCard({ order, feedback, busy, onAction, onCancel }) {
           {deliveryModeLabel(order) ? (
             <Typography variant="body2" color="text.secondary">{deliveryModeLabel(order)}</Typography>
           ) : null}
+          {marketplaceDetailLines(order).map((detail) => (
+            <Typography
+              key={detail.key}
+              variant="body2"
+              sx={detail.key === 'pickupCode' ? { fontWeight: 700 } : undefined}
+            >
+              {detail.label}: {detail.value}
+            </Typography>
+          ))}
           {keeta && awaitingKeetaPickup(order) ? (
             <Typography variant="body2" sx={{ fontWeight: 700 }}>Aguardando coleta</Typography>
           ) : null}
@@ -240,6 +252,8 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
   const [feedbackById, setFeedbackById] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
+  // iFood: { loading, list, error }. Nulo nos outros canais (motivo em texto livre).
+  const [ifoodReasons, setIfoodReasons] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelReasonText, setCancelReasonText] = useState('');
 
@@ -403,19 +417,64 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
             setCancelTarget(target);
             setCancelReason('');
             setCancelReasonText('');
+            if (!isIfoodOrder(target) || isFood99Order(target) || isKeetaOrder(target)) {
+              setIfoodReasons(null);
+              return;
+            }
+            setIfoodReasons({ loading: true, list: [], error: '' });
+            getIfoodCancellationReasons(target.id)
+              .then((list) => setIfoodReasons({ loading: false, list, error: '' }))
+              .catch((error) => setIfoodReasons({
+                loading: false,
+                list: [],
+                error: connectErrorMessage(error, 'Não foi possível buscar os motivos no iFood.'),
+              }));
           }}
         />
       ))}
       <Dialog open={Boolean(cancelTarget)} onClose={() => { if (busyId == null) setCancelTarget(null); }} fullWidth maxWidth="xs">
         <DialogTitle>Cancelar pedido</DialogTitle>
         <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
-          <TextField
-            autoFocus
-            label="Motivo"
-            value={cancelReason}
-            onChange={(event) => setCancelReason(event.target.value)}
-            fullWidth
-          />
+          {ifoodReasons?.loading ? (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <CircularProgress size={18} />
+              <Typography variant="body2">Buscando os motivos aceitos pelo iFood...</Typography>
+            </Box>
+          ) : null}
+          {ifoodReasons?.error ? <Alert severity="error">{ifoodReasons.error}</Alert> : null}
+          {ifoodReasons && !ifoodReasons.loading && !ifoodReasons.error && ifoodReasons.list.length === 0 ? (
+            <Alert severity="info">O iFood não permite cancelar este pedido agora pela integração.</Alert>
+          ) : null}
+          {ifoodReasons && ifoodReasons.list.length > 0 ? (
+            <TextField
+              select
+              autoFocus
+              label="Motivo"
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+              fullWidth
+            >
+              {ifoodReasons.list.map((reason) => (
+                <MenuItem key={reason.code} value={reason.code}>
+                  {reason.description ? `${reason.code} · ${reason.description}` : reason.code}
+                </MenuItem>
+              ))}
+            </TextField>
+          ) : null}
+          {ifoodReasons ? null : (
+            <TextField
+              autoFocus
+              label="Motivo"
+              value={cancelReason}
+              onChange={(event) => setCancelReason(event.target.value)}
+              fullWidth
+            />
+          )}
+          {ifoodReasons ? (
+            <Typography variant="caption" color="text.secondary">
+              Cancelar muitos pedidos pode gerar penalidade no iFood. O pedido só sai da fila quando o iFood confirmar.
+            </Typography>
+          ) : null}
           <TextField
             label="Detalhe"
             value={cancelReasonText}

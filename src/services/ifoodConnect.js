@@ -272,6 +272,14 @@ export async function postIfoodOrderAction(orderId, action, body) {
   return response.data;
 }
 
+/** Motivos que o iFood aceita para este pedido agora: [{ code, description }]. Lista vazia = não cancela. */
+export async function getIfoodCancellationReasons(orderId) {
+  const response = await axios.get(
+    `/api/connect/ifood/orders/${encodeURIComponent(orderId)}/cancellation-reasons`,
+  );
+  return Array.isArray(response.data) ? response.data.filter((reason) => reason && reason.code) : [];
+}
+
 export async function createSimulatedIfoodOrder({ admin = false, storeId, payload }) {
   if (admin) {
     if (storeId == null || storeId === '') {

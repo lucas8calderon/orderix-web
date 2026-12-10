@@ -961,6 +961,32 @@ test('cupom iFood traz o código e só marca PEDIDO SIMULADO quando o pedido é 
   expect(real).not.toContain('PEDIDO SIMULADO');
 });
 
+test('cupom iFood traz bandeira, cupom e código de coleta, sem CPF quando o entregador é do iFood', () => {
+  const order = {
+    origin: 'IFOOD',
+    externalDisplayCode: '4821',
+    items: [{ name: 'Combo fictício', quantity: 1, totalPrice: 40 }],
+    total: 40,
+    deliveryMode: 'PLATFORM',
+    cardBrand: 'VISA',
+    pickupCode: '1234',
+    benefits: 'Desconto de R$ 5,00 no pedido, pago por iFood (R$ 5,00)',
+    customerDocument: '00000000000',
+    deliveryAddress: 'Rua Fictícia, 10',
+  };
+  const html = receiptHtml({ orders: [order] });
+  expect(html).toContain('Bandeira: Visa');
+  expect(html).toContain('Código de coleta: 1234');
+  expect(html).toContain('pago por iFood');
+  expect(html).not.toContain('000.000.000-00');
+  expect(html).not.toContain('Rua Fictícia');
+
+  const own = receiptHtml({ orders: [{ ...order, deliveryMode: 'MERCHANT', changeFor: 50 }] });
+  expect(own).toContain('CPF/CNPJ na nota: 000.000.000-00');
+  expect(own).toContain('Endereço: Rua Fictícia, 10');
+  expect(own).toContain('Troco para: R$ 50,00 (devolver R$ 10,00)');
+});
+
 test('cupom 99Food usa o título próprio e marca simulado só quando a API diz', () => {
   const base = {
     origin: 'FOOD99',

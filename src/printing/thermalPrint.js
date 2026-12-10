@@ -6,6 +6,7 @@ import { orderNumberLabel } from '../services/salesChannel';
 import { isFood99Order } from '../services/food99Connect';
 import { isIfoodOrder } from '../services/ifoodConnect';
 import { isKeetaOrder } from '../services/keetaConnect';
+import { marketplaceDetailLines } from '../services/marketplaceOrderDetails';
 import { productLineTotal, resolveMandatorySelections } from '../routes/dashboard/atendimento/utils/accountTotals';
 import { apiErrorMessage, ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 import { ensureDeliveryRunLink, isSafeDeliveryRunUrl, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
@@ -210,6 +211,11 @@ function ifoodOrderBlock(order) {
     ${text(order?.notes) ? `<p><strong>Observação do pedido:</strong> ${escape(order.notes)}</p>` : ''}
     ${payment ? `<p>Pagamento: ${escape(payment)}</p>` : ''}
     ${delivery ? `<p>Entrega: ${escape(delivery)}</p>` : ''}
+    ${marketplaceDetailLines(order, { forCourierPaper: true }).map((detail) => (
+      detail.key === 'pickupCode'
+        ? `<p><strong>${escape(detail.label)}: ${escape(detail.value)}</strong></p>`
+        : `<p>${escape(detail.label)}: ${escape(detail.value)}</p>`
+    )).join('')}
     <div class="line"><strong>TOTAL</strong><span>${escape(money(total))}</span></div>
     </section>`;
 }
