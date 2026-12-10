@@ -27,7 +27,7 @@ const setup = () => render(<MemoryRouter><Home /></MemoryRouter>);
 
 test('selected price and contact context follow the central pricing configuration', () => {
   setup();
-  const tier = PRICING_TIERS[4];
+  const tier = PRICING_TIERS[PRICING_TIERS.length - 1];
   fireEvent.change(screen.getByLabelText('Qual é o faturamento mensal do seu estabelecimento?'), { target: { value: tier.id } });
   expect(document.querySelector('.wp-price-value')).toHaveTextContent(formatPrice(tier.monthlyPrice).replace(/\s/g, ' '));
   fireEvent.click(screen.getByRole('button', { name: 'Assinar esta faixa' }));
@@ -40,7 +40,7 @@ test('selected price and contact context follow the central pricing configuratio
   const planSelect = within(dialog).getByLabelText('Qual é o faturamento mensal do seu estabelecimento?');
   expect(planSelect).toHaveValue(tier.code);
   fireEvent.change(planSelect, { target: { value: PRICING_TIERS[0].code } });
-  expect(dialog).toHaveTextContent('Até R$ 2.000');
+  expect(dialog).toHaveTextContent('Até R$ 3 mil');
   expect(dialog).toHaveTextContent('Inicial');
   expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
   expect(openWhatsApp).not.toHaveBeenCalled();
@@ -120,13 +120,20 @@ test('sales channels tab and footer link to the delivery page', () => {
 
 test('public pricing table shows the amount without the internal plan code', () => {
   setup();
-  fireEvent.click(screen.getByText(/Ver os sete planos/i));
-  const table = screen.getByRole('table', { name: 'Mensalidade por volume processado' });
-  expect(table).toHaveTextContent('Até R$ 2.000');
+  fireEvent.click(screen.getByText(/Ver os quatro planos/i));
+  const details = screen.getByText(/Ver os quatro planos/i).closest('details');
+  const table = within(details).getByRole('table', { name: 'Mensalidade por volume processado' });
+  expect(table).toHaveTextContent('Inicial');
+  expect(table).toHaveTextContent('Pequenos estabelecimentos');
+  expect(table).toHaveTextContent('Até R$ 3 mil');
   expect(table).toHaveTextContent('R$ 39,90');
-  expect(table).toHaveTextContent('Acima de R$ 100.000');
-  expect(table).toHaveTextContent('R$ 249,90');
-  expect(table).toHaveTextContent('R$ 149,90');
+  expect(table).toHaveTextContent('Acima de R$ 30 mil');
+  expect(table).toHaveTextContent('R$ 199,90');
+  expect(details).toHaveTextContent('suporte 24h');
+  expect(details).toHaveTextContent('nenhuma comissão por pedido');
+  expect(table).not.toHaveTextContent('R$ 249,90');
+  expect(table).not.toHaveTextContent('R$ 149,90');
+  expect(table).not.toHaveTextContent('Crescimento');
   expect(table).not.toHaveTextContent('Plano I');
   expect(table).not.toHaveTextContent('Plano V');
 });
@@ -165,7 +172,7 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
   axios.post.mockResolvedValue({
     data: {
       leadToken: '06c21c5b-1544-4b93-a78c-9da9cd81e7c3',
-      planCode: 'PLAN_05',
+      planCode: 'PLAN_06',
       created: true,
     },
   });
@@ -177,18 +184,18 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
       </Routes>
     </MemoryRouter>,
   );
-  fireEvent.change(screen.getByLabelText('Qual é o faturamento mensal do seu estabelecimento?'), { target: { value: 'tier-5' } });
+  fireEvent.change(screen.getByLabelText('Qual é o faturamento mensal do seu estabelecimento?'), { target: { value: 'tier-4' } });
   fireEvent.click(screen.getByRole('button', { name: 'Assinar esta faixa' }));
   const dialog = screen.getByRole('dialog', { name: 'Você está a um passo de começar!' });
   fireEvent.change(within(dialog).getByLabelText('Nome completo'), { target: { value: 'Lucas Calderon' } });
   fireEvent.change(within(dialog).getByLabelText('WhatsApp'), { target: { value: '11977844172' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar' }));
   const location = await screen.findByTestId('location');
-  expect(location).toHaveTextContent('/contratar?plan=PLAN_05&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
+  expect(location).toHaveTextContent('/contratar?plan=PLAN_06&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
   expect(window.sessionStorage.getItem('weper.partnerRef')).toBe('E3FUVE');
   await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
     '/api/public/billing/leads',
-    expect.objectContaining({ planCode: 'PLAN_05', name: 'Lucas Calderon' }),
+    expect.objectContaining({ planCode: 'PLAN_06', name: 'Lucas Calderon' }),
     expect.any(Object),
   ));
   window.sessionStorage.clear();

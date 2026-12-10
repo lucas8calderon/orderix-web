@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DeliveryOrders } from './DeliveryOrders';
 import { confirmManualPix, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
+  deliveryOrderTotal,
   deliveryPaymentLabel,
   isDeliveryRouteEligible,
   isOpenDeliveryOrder,
@@ -91,6 +92,63 @@ function renderList(props = {}) {
 describe('delivery no atendimento', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('desconto de primeira compra sai dos produtos e não da taxa de entrega', () => {
+    const order = {
+      id: 10,
+      status: 'ACTIVE',
+      customerName: 'Jeniffer',
+      promoLabel: 'Primeira compra',
+      promoDiscountAmount: 4.8,
+      deliveryFee: 3,
+      totalAmount: 46.17,
+      products: [
+        { id: 1, name: 'DOG 02 QUEIJO', quantity: 2, value: 15.99 },
+        { id: 2, name: 'DOG 02 QUEIJO', quantity: 1, value: 15.99 },
+      ],
+    };
+    expect(deliveryOrderTotal(order)).toBeCloseTo(46.17, 2);
+    expect(deliveryOrderTotal({ ...order, promoDiscountAmount: 0 })).toBeCloseTo(50.97, 2);
+
+    const freeDelivery = {
+      products: [{ id: 1, name: 'Dog', quantity: 1, value: 20 }],
+      deliveryFee: 0,
+      promoDeliveryDiscount: 5,
+      totalAmount: 20,
+    };
+    expect(deliveryOrderTotal(freeDelivery)).toBe(20);
+
+    const storedOnly = { totalAmount: 46.17, deliveryFee: 3, promoDiscountAmount: 4.8 };
+    expect(deliveryOrderTotal(storedOnly)).toBeCloseTo(46.17, 2);
+  });
+
+  it('lista o valor a receber já com o desconto de primeira compra', async () => {
+    listDeliveryOrders.mockResolvedValue({
+      data: [{
+        id: 10,
+        status: 'ACTIVE',
+        customerName: 'Jeniffer',
+        displayCode: '10',
+        orderSource: 'DELIVERY',
+        deliveryFulfillment: 'DELIVERY',
+        kitchenStatus: 'NEW',
+        onlinePayment: false,
+        promoLabel: 'Primeira compra',
+        promoDiscountAmount: 4.8,
+        deliveryFee: 3,
+        totalAmount: 46.17,
+        products: [
+          { id: 1, name: 'DOG 02 QUEIJO', quantity: 2, value: 15.99 },
+          { id: 2, name: 'DOG 02 QUEIJO', quantity: 1, value: 15.99 },
+        ],
+      }],
+    });
+    render(<DeliveryOrders onOpenAccount={jest.fn()} />);
+    const card = await screen.findByRole('button', { name: /Receber pagamento do pedido 10/ });
+    expect(card).toHaveTextContent('R$ 46,17');
+    expect(card).toHaveTextContent('Desconto primeira compra − R$ 4,80');
+    expect(card).not.toHaveTextContent('R$ 50,97');
   });
 
   it('não trata pago, fechado ou cancelado como cobrança pendente', () => {

@@ -1,4 +1,4 @@
-import { getPricingTiers } from '../config/pricingTiers';
+import { getPricingTiers, getRetainedPlan } from '../config/pricingTiers';
 
 export const ROLES = {
   MASTER: 'MASTER',
@@ -46,8 +46,9 @@ export const SUBSCRIPTION_STATUS_LABELS = {
 };
 
 /**
- * Oferta comercial PLAN_01 a PLAN_07. O código coincide com SubscriptionPlan.
- * O preço exibido acompanha pricingTiers, que a tela atualiza com o catálogo público.
+ * Oferta comercial pública: Inicial, Essencial, Profissional e Premium.
+ * O código coincide com SubscriptionPlan. Quem já está em outro código
+ * continua com o rótulo antigo, fora desta lista de escolha.
  */
 export function getCommercialPlanMap() {
   return Object.fromEntries(
@@ -79,8 +80,14 @@ export function formatPlanSummary(planId) {
     return 'Plano teste · Homologação R$ 5,00';
   }
   const plan = getPlan(planId);
-  if (!plan) return planId || '—';
-  return plan.volumeLabel ? `${plan.label} · ${plan.volumeLabel}` : plan.label;
+  if (plan) {
+    return plan.volumeLabel ? `${plan.label} · ${plan.volumeLabel}` : plan.label;
+  }
+  const retained = getRetainedPlan(planId);
+  if (retained) {
+    return retained.label ? `${retained.name} · ${retained.label}` : retained.name;
+  }
+  return planId || '—';
 }
 
 /** Rotas canônicas da aplicação. storeId do backend = restaurantId conceitual. */

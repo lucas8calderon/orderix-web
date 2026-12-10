@@ -1,18 +1,29 @@
 /**
- * Oferta comercial da Weper. Os números abaixo repetem a migração V94 para a
+ * Oferta comercial da Weper. Os números abaixo repetem a migração V113 para a
  * primeira pintura e para os testes. Em runtime, loadCommercialPlans() substitui
  * esta lista pela resposta de GET /api/public/billing/plans. O checkout envia só
  * o código; o backend define o valor.
+ * RETAINED_PLANS não entra na vitrine: é o rótulo de quem já contratou outra faixa.
  */
 
+const PUBLIC_VOLUME = {
+  PLAN_01: 'Até R$ 3 mil',
+  PLAN_02: 'De R$ 3 mil a R$ 10 mil',
+  PLAN_04: 'De R$ 10 mil a R$ 30 mil',
+  PLAN_06: 'Acima de R$ 30 mil',
+};
+
 const FALLBACK_TIERS = [
-  tier('PLAN_01', 1, 'Inicial', 0, 2000, 39.9, 'Até R$ 2.000,00 de faturamento mensal'),
-  tier('PLAN_02', 2, 'Essencial', 2000.01, 5000, 69.9, 'De R$ 2.000,01 até R$ 5.000,00 de faturamento mensal'),
-  tier('PLAN_03', 3, 'Crescimento', 5000.01, 10000, 89.9, 'De R$ 5.000,01 até R$ 10.000,00 de faturamento mensal'),
-  tier('PLAN_04', 4, 'Profissional', 10000.01, 20000, 99.9, 'De R$ 10.000,01 até R$ 20.000,00 de faturamento mensal'),
-  tier('PLAN_05', 5, 'Avançado', 20000.01, 50000, 149.9, 'De R$ 20.000,01 até R$ 50.000,00 de faturamento mensal'),
-  tier('PLAN_06', 6, 'Premium', 50000.01, 100000, 199.9, 'De R$ 50.000,01 até R$ 100.000,00 de faturamento mensal'),
-  tier('PLAN_07', 7, 'Enterprise', 100000.01, null, 249.9, 'Acima de R$ 100.000,00 de faturamento mensal'),
+  tier('PLAN_01', 1, 'Inicial', 0, 3000, 39.9, 'Pequenos estabelecimentos'),
+  tier('PLAN_02', 2, 'Essencial', 3000.01, 10000, 69.9, 'Negócios em crescimento'),
+  tier('PLAN_04', 3, 'Profissional', 10000.01, 30000, 99.9, 'Estabelecimentos consolidados'),
+  tier('PLAN_06', 4, 'Premium', 30000.01, null, 199.9, 'Operações de alto volume'),
+];
+
+export const RETAINED_PLANS = [
+  retained('PLAN_03', 'Crescimento', 'De R$ 5.000,01 até R$ 10.000', 89.9),
+  retained('PLAN_05', 'Avançado', 'De R$ 20.000,01 até R$ 50.000', 149.9),
+  retained('PLAN_07', 'Enterprise', 'Acima de R$ 100.000', 249.9),
 ];
 
 export const PRICING_TIERS = FALLBACK_TIERS.map((item) => ({ ...item }));
@@ -56,6 +67,10 @@ export function getPlanTier(code) {
   if (!code) return null;
   if (code === TEST_PLAN.code) return TEST_PLAN;
   return PRICING_TIERS.find((item) => item.code === code) || null;
+}
+
+export function getRetainedPlan(code) {
+  return RETAINED_PLANS.find((plan) => plan.code === code) || null;
 }
 
 export function getSignupPlanOptions({ includeTest = false } = {}) {
@@ -135,6 +150,10 @@ function formatRevenue(value) {
   });
 }
 
+function retained(code, name, label, monthlyPrice) {
+  return { code, name, label, monthlyPrice };
+}
+
 function tier(code, number, name, minRevenue, maxRevenue, monthlyPrice, description) {
   return {
     id: `tier-${number}`,
@@ -144,7 +163,7 @@ function tier(code, number, name, minRevenue, maxRevenue, monthlyPrice, descript
     minRevenue,
     maxRevenue: maxRevenue == null ? Infinity : maxRevenue,
     monthlyPrice,
-    label: bandLabel(minRevenue, maxRevenue),
+    label: PUBLIC_VOLUME[code] || bandLabel(minRevenue, maxRevenue),
     description,
     isMaxTier: maxRevenue == null,
   };

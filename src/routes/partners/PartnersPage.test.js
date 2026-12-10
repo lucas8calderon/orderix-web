@@ -70,7 +70,7 @@ describe('landing do programa de parceiros', () => {
     setup();
     const initial = simulatePartnerEarnings({ monthlyPrice: 99.9, stores: 10, ratePercent: 10, months: 12 });
     const result = () => screen.getByRole('group', { name: 'Resultado da simulação' });
-    expect(screen.getByRole('radio', { name: /99,90/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /(^|[^0-9])99,90/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: '10%' })).toBeChecked();
     expect(screen.getByRole('radio', { name: '12 meses' })).toBeChecked();
     expect(result()).toHaveTextContent(moneyText(initial.monthlyCommission));

@@ -3,7 +3,7 @@ import { Alert, Box, Button, Card, CardContent, Typography } from '@mui/material
 import axios from 'axios';
 import '../../../../services/apiConfig';
 import { getCurrentUser } from '../../../../services/authService';
-import { PRICING_TIERS, formatPrice } from '../../../../config/pricingTiers';
+import { PRICING_TIERS, formatPrice, getRetainedPlan } from '../../../../config/pricingTiers';
 
 const STORE_ADMIN_ROLES = new Set(['ADMIN', 'STORE_ADMIN']);
 
@@ -21,7 +21,12 @@ const METHOD_LABEL = {
 };
 
 function planLabel(code) {
-  return PRICING_TIERS.find((tier) => tier.code === code)?.label || code || '—';
+  const tier = PRICING_TIERS.find((item) => item.code === code);
+  if (tier) return `${tier.name} · ${tier.label}`;
+  const retained = getRetainedPlan(code);
+  if (retained) return `${retained.name} · ${retained.label}`;
+  if (code === 'PLAN_TEST') return 'Plano teste · Homologação R$ 5,00';
+  return code || '—';
 }
 
 function formatDay(value) {

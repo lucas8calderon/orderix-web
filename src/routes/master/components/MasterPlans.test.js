@@ -6,7 +6,7 @@ beforeEach(() => {
   axios.get.mockResolvedValue({ data: [] });
 });
 
-test('mostra os sete planos comerciais e agrupa os estabelecimentos pelo código', () => {
+test('mostra os quatro planos da oferta e o plano já contratado fora dela', () => {
   render(
     <MasterPlans
       stores={[
@@ -19,14 +19,14 @@ test('mostra os sete planos comerciais e agrupa os estabelecimentos pelo código
 
   expect(screen.getByText('Inicial')).toBeInTheDocument();
   expect(screen.getByText('Essencial')).toBeInTheDocument();
-  expect(screen.getByText('Crescimento')).toBeInTheDocument();
   expect(screen.getByText('Profissional')).toBeInTheDocument();
-  expect(screen.getByText('Avançado')).toBeInTheDocument();
   expect(screen.getByText('Premium')).toBeInTheDocument();
-  expect(screen.getByText('Enterprise')).toBeInTheDocument();
-  expect(screen.getByText('Até R$ 2.000')).toBeInTheDocument();
-  expect(screen.getByText('Acima de R$ 100.000')).toBeInTheDocument();
+  expect(screen.getByText('Até R$ 3 mil')).toBeInTheDocument();
+  expect(screen.getByText('Acima de R$ 30 mil')).toBeInTheDocument();
+  expect(screen.getByText('Planos já contratados')).toBeInTheDocument();
+  expect(screen.getByText('Avançado')).toBeInTheDocument();
+  expect(screen.queryByText('Crescimento')).not.toBeInTheDocument();
+  expect(screen.queryByText('Enterprise')).not.toBeInTheDocument();
   expect(screen.queryByText('Básico')).not.toBeInTheDocument();
-  expect(screen.queryByText('Planos anteriores')).not.toBeInTheDocument();
   expect(axios.get).toHaveBeenCalledWith('/api/admin/billing/plan-usage');
 });

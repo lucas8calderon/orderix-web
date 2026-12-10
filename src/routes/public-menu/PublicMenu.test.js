@@ -168,12 +168,14 @@ describe('PublicMenu — Minha seleção', () => {
             id: 3,
             name: 'Sucos',
             parentId: 1,
+            sortOrder: 1,
             products: [{ id: 30, name: 'Laranja', value: 8, isAvailable: true }],
           },
           {
             id: 2,
             name: 'Refrigerantes',
             parentId: 1,
+            sortOrder: 0,
             products: [{ id: 21, name: 'Coca-Cola', value: 7.9, isAvailable: true }],
           },
           {

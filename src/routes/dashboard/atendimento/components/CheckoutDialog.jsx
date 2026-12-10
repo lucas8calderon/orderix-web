@@ -45,7 +45,7 @@ import {
 import { listDeliveryOrders } from '../service/deliveryOrderService';
 import { counterPaymentLabel } from '../pos/counterOrders';
 import { orderNumberLabel } from '../../../../services/salesChannel';
-import { deliveryChargeParts } from '../utils/deliveryOrderView';
+import { deliveryChargeParts, promoDiscountLabel } from '../utils/deliveryOrderView';
 import {
   closeComandaAccount,
   closeCounterOrder,
@@ -345,18 +345,30 @@ export function CheckoutDialog({ open, target, refreshKey = 0, onClose, onPaid, 
     if (target?.kind !== 'delivery') return null;
     return (account?.orders || []).reduce((acc, order) => {
       const parts = deliveryChargeParts(order);
-      return { items: acc.items + parts.items, fee: acc.fee + parts.fee };
-    }, { items: 0, fee: 0 });
+      let promoLabel = acc.promoLabel;
+      if (parts.promo > 0) {
+        const next = promoDiscountLabel(order);
+        promoLabel = promoLabel && promoLabel !== next ? 'Desconto promocional' : next;
+      }
+      return {
+        items: acc.items + parts.items,
+        fee: acc.fee + parts.fee,
+        promo: acc.promo + parts.promo,
+        promoLabel,
+      };
+    }, { items: 0, fee: 0, promo: 0, promoLabel: '' });
   }, [account, target]);
   const subtotal = useMemo(
     () => (deliveryParts ? deliveryParts.items : accountSubtotal(account)),
     [account, deliveryParts],
   );
   const deliveryFee = deliveryParts ? deliveryParts.fee : 0;
+  const promoDiscount = deliveryParts ? deliveryParts.promo : 0;
+  const promoLabel = deliveryParts?.promoLabel || 'Desconto promocional';
   const discountValue = Math.max(0, Number(discount) || 0);
   const serviceFeePercentLabel = Math.round(serviceFeeRate * 100);
   const serviceTax = applyServiceTax ? subtotal * serviceFeeRate : 0;
-  const total = Math.max(0, subtotal + serviceTax - discountValue + deliveryFee);
+  const total = Math.max(0, subtotal + serviceTax - discountValue - promoDiscount + deliveryFee);
   const itemCount = useMemo(() => countAccountItems(account), [account]);
   // A forma de pagamento é sempre registrada, inclusive em "Somente lançar", para o caixa e o dashboard.
   const canClose = !loading && !empty && itemCount > 0 && Boolean(paymentMethod);
@@ -610,6 +622,12 @@ export function CheckoutDialog({ open, target, refreshKey = 0, onClose, onPaid, 
                   <Typography sx={{ color: 'var(--color-text-secondary)' }}>Subtotal</Typography>
                   <Typography>{formatCurrency(subtotal)}</Typography>
                 </Box>
+                {promoDiscount > 0 ? (
+                  <Box display="flex" justifyContent="space-between">
+                    <Typography sx={{ color: 'var(--color-text-secondary)' }}>{promoLabel}</Typography>
+                    <Typography>− {formatCurrency(promoDiscount)}</Typography>
+                  </Box>
+                ) : null}
                 {deliveryFee > 0 ? (
                   <Box display="flex" justifyContent="space-between">
                     <Typography sx={{ color: 'var(--color-text-secondary)' }}>Taxa de entrega</Typography>

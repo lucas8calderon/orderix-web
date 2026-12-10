@@ -138,11 +138,11 @@ test('mobile uses the price sentinel and desktop can watch the whole section', (
 
 test('selecting a plan uses the live catalog and does not block navigation', () => {
   acceptAll();
-  const tier = PRICING_TIERS.find((item) => item.code === 'PLAN_03');
+  const tier = PRICING_TIERS.find((item) => item.code === 'PLAN_04');
   const section = document.createElement('section');
   section.id = 'plans';
   const anchor = document.createElement('a');
-  anchor.href = '/contratar?plan=PLAN_03';
+  anchor.href = '/contratar?plan=PLAN_04';
   const label = document.createElement('span');
   label.textContent = 'Assinar esta faixa';
   anchor.appendChild(label);
@@ -152,7 +152,7 @@ test('selecting a plan uses the live catalog and does not block navigation', () 
   handleCommercialClick({ target: label, preventDefault });
   expect(preventDefault).not.toHaveBeenCalled();
   expect(last('plan_selected')).toEqual(expect.objectContaining({
-    plan_id: 'PLAN_03',
+    plan_id: 'PLAN_04',
     plan_name: tier.label,
     plan_price: tier.monthlyPrice,
     currency: 'BRL',

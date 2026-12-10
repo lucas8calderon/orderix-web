@@ -126,20 +126,42 @@ export function deliveryFeeAmount(order) {
   return Number.isFinite(fee) && fee > 0 ? fee : 0;
 }
 
+/** Desconto de campanha sobre os produtos. A taxa de entrega não entra nessa base. */
+export function promoProductDiscount(order) {
+  const amount = Number(order?.promoDiscountAmount);
+  return Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
+export function promoDiscountLabel(order) {
+  const raw = String(order?.promoLabel || '').trim();
+  if (!raw) return 'Desconto promocional';
+  return `Desconto ${raw.charAt(0).toLocaleLowerCase('pt-BR')}${raw.slice(1)}`;
+}
+
+/**
+ * items = produtos, ainda sem o desconto de campanha.
+ * fee = taxa já líquida (entrega grátis é gravada assim no pedido).
+ * promo = desconto a abater dos produtos quando o subtotal veio dos itens.
+ */
 export function deliveryChargeParts(order) {
   const fee = deliveryFeeAmount(order);
   const products = order?.products || [];
   if (products.length) {
-    return { items: accountSubtotal({ orders: [order] }), fee };
+    return {
+      items: accountSubtotal({ orders: [order] }),
+      fee,
+      promo: promoProductDiscount(order),
+    };
   }
   const stored = Number(order?.totalAmount);
   const total = Number.isFinite(stored) ? stored : 0;
-  return { items: Math.max(0, total - fee), fee: total > 0 ? fee : 0 };
+  // Sem itens, o total gravado já desconta a campanha e soma a taxa líquida.
+  return { items: Math.max(0, total - fee), fee: total > 0 ? fee : 0, promo: 0 };
 }
 
 export function deliveryOrderTotal(order) {
   const parts = deliveryChargeParts(order);
-  return parts.items + parts.fee;
+  return Math.max(0, parts.items - parts.promo + parts.fee);
 }
 
 export function summarizeOrderItems(order, limit = 3) {

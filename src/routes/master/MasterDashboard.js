@@ -12,6 +12,7 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
   Grid,
   InputLabel,
   MenuItem,
@@ -19,6 +20,7 @@ import {
   Select,
   Snackbar,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -43,6 +45,7 @@ import { AppShell } from '../../commons/components/AppShell';
 import weperLogo from '../../assets/images/weper-logo.png';
 import weperMark from '../../assets/images/weper-mark-w.png';
 import { logout } from '../../services/authService';
+import { getRetainedPlan } from '../../config/pricingTiers';
 import {
   PATHS,
   PLANS,
@@ -67,6 +70,18 @@ import { CrmBoard } from './crm/CrmBoard';
 import { useDialogResponsiveProps } from '../../commons/hooks/useResponsive';
 import { getCurrentUser } from '../../services/session';
 
+function contractedPlanOption(code) {
+  if (!code || PLANS[code]) return null;
+  if (code === 'PLAN_TEST') {
+    return { id: code, label: 'Plano teste', volumeLabel: 'Homologação R$ 5,00' };
+  }
+  const retained = getRetainedPlan(code);
+  if (retained) {
+    return { id: retained.code, label: retained.name, volumeLabel: retained.label };
+  }
+  return { id: code, label: formatPlanSummary(code), volumeLabel: 'Plano já contratado' };
+}
+
 const emptyForm = {
   name: '',
   responsibleName: '',
@@ -77,6 +92,7 @@ const emptyForm = {
   plan: 'PLAN_01',
   price: PLANS.PLAN_01.price,
   subscriptionStatus: 'ACTIVE',
+  billingTest: false,
   startDate: '',
   expiresAt: '',
 };
@@ -98,6 +114,7 @@ function StoreFormDialog({ open, onClose, initialValues, onSubmit, saving }) {
         plan: initialValues.plan || 'PLAN_01',
         price: initialValues.price ?? PLANS[initialValues.plan || 'PLAN_01']?.price ?? PLANS.PLAN_01.price,
         subscriptionStatus: initialValues.subscriptionStatus || 'ACTIVE',
+        billingTest: Boolean(initialValues.billingTest),
         startDate: toDateInputValue(initialValues.startDate),
         expiresAt: toDateInputValue(initialValues.expiresAt),
       });
@@ -129,6 +146,7 @@ function StoreFormDialog({ open, onClose, initialValues, onSubmit, saving }) {
   };
 
   const isEdit = Boolean(initialValues?.id);
+  const currentContract = contractedPlanOption(form.plan);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" {...dialogProps}>
@@ -186,6 +204,11 @@ function StoreFormDialog({ open, onClose, initialValues, onSubmit, saving }) {
             <FormControl fullWidth>
               <InputLabel id="plan-label">Faixa</InputLabel>
               <Select labelId="plan-label" label="Faixa" value={form.plan} onChange={handleChange('plan')}>
+                {currentContract ? (
+                  <MenuItem value={currentContract.id}>
+                    {currentContract.label} — {currentContract.volumeLabel} — já contratado
+                  </MenuItem>
+                ) : null}
                 {Object.values(PLANS).map((plan) => (
                   <MenuItem key={plan.id} value={plan.id}>
                     {plan.label} — {plan.volumeLabel} — {formatCurrency(plan.price)}
@@ -223,6 +246,20 @@ function StoreFormDialog({ open, onClose, initialValues, onSubmit, saving }) {
                 ))}
               </Select>
             </FormControl>
+          </Grid>
+          <Grid item xs={12}>
+            <FormControlLabel
+              control={(
+                <Switch
+                  checked={Boolean(form.billingTest)}
+                  onChange={(event) => setForm((prev) => ({ ...prev, billingTest: event.target.checked }))}
+                />
+              )}
+              label="Loja de teste"
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: -0.5 }}>
+              Continua operando, mas não entra no faturamento da plataforma.
+            </Typography>
           </Grid>
           <Grid item xs={12} sm={3}>
             <TextField
@@ -342,6 +379,7 @@ export default function MasterDashboard() {
         plan: form.plan,
         price: Number(form.price),
         subscriptionStatus: form.subscriptionStatus,
+        billingTest: Boolean(form.billingTest),
         startDate: form.startDate || undefined,
         expiresAt: form.expiresAt || undefined,
       };
@@ -506,15 +544,20 @@ export default function MasterDashboard() {
                       <TableCell>{formatPlanSummary(store.plan)}</TableCell>
                       <TableCell>{formatCurrency(store.price)}</TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          label={
-                            SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus]
-                            || store.subscriptionStatus
-                            || '—'
-                          }
-                          color={statusColor(store.subscriptionStatus)}
-                        />
+                        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                          <Chip
+                            size="small"
+                            label={
+                              SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus]
+                              || store.subscriptionStatus
+                              || '—'
+                            }
+                            color={statusColor(store.subscriptionStatus)}
+                          />
+                          {store.billingTest ? (
+                            <Chip size="small" label="Teste" variant="outlined" />
+                          ) : null}
+                        </Stack>
                       </TableCell>
                       <TableCell>{formatDate(store.expiresAt)}</TableCell>
                       <TableCell align="right">
@@ -552,15 +595,20 @@ export default function MasterDashboard() {
                         <Typography fontWeight={700} sx={{ wordBreak: 'break-word' }}>
                           {store.name}
                         </Typography>
-                        <Chip
-                          size="small"
-                          label={
-                            SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus]
-                            || store.subscriptionStatus
-                            || '—'
-                          }
-                          color={statusColor(store.subscriptionStatus)}
-                        />
+                        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                          <Chip
+                            size="small"
+                            label={
+                              SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus]
+                              || store.subscriptionStatus
+                              || '—'
+                            }
+                            color={statusColor(store.subscriptionStatus)}
+                          />
+                          {store.billingTest ? (
+                            <Chip size="small" label="Teste" variant="outlined" />
+                          ) : null}
+                        </Stack>
                       </Stack>
                       <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>
                         {store.responsibleName || store.adminName || '—'}

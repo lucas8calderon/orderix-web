@@ -37,9 +37,14 @@ import {
 } from '../../../services/accessControl';
 import { PageHeader } from '../../../commons/components/PageHeader';
 import { EmptyState } from '../../../commons/components/EmptyState';
+import { MasterClientBilling } from './MasterClientBilling';
+import { MasterGoalGame } from './MasterGoalGame';
+import { MRR_GOAL, formatGoalPercent, mrrGoalProgress } from './goalGame';
 
 const PRIMARY = '#2563EB';
 const PRIMARY_SOFT = 'rgba(37, 99, 235, 0.10)';
+
+export { MRR_GOAL, formatGoalPercent, mrrGoalProgress };
 
 const STATUS_CHART_COLORS = {
   ACTIVE: '#10B981',
@@ -83,7 +88,7 @@ function MetricCard({ title, value, icon, accent, iconColor, hint }) {
       }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
-        <Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500, mb: 1 }}>
             {title}
           </Typography>
@@ -165,7 +170,7 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
   const blockedOrOverdue = summary?.blockedOrOverdueStores ?? 0;
   const mrr = summary?.monthlyRecurringRevenue ?? 0;
   const activeRate = totalStores > 0 ? Math.round((activeStores / totalStores) * 100) : 0;
-
+  const goal = mrrGoalProgress(mrr);
 
   const statusDistribution = React.useMemo(() => {
     const counts = {
@@ -205,6 +210,10 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
     <Box>
       <PageHeader title="Visão geral da plataforma" description="Acompanhe estabelecimentos, assinaturas e receita recorrente atual." />
 
+      <Box sx={{ mb: 3 }}>
+        <MasterGoalGame mrr={mrr} stores={stores} />
+      </Box>
+
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
           <MetricCard
@@ -237,20 +246,136 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
           <MetricCard
             title="Faturamento MRR"
             value={formatCurrency(mrr)}
-            hint="Soma das assinaturas ativas"
+            hint={`${formatGoalPercent(goal.percent)} da meta de ${formatCurrency(MRR_GOAL)} · só clientes reais`}
             icon={<AttachMoneyIcon />}
             accent="rgba(10, 104, 71, 0.14)"
           />
         </Grid>
       </Grid>
 
-      <Grid container spacing={2} sx={{ mb: 3 }}>
-        <Grid item xs={12} md={8}>
-<ChartCard title="Histórico da receita" subtitle="Receita recorrente das assinaturas">
-            <EmptyState title="Histórico ainda indisponível" description="O valor atual aparece nos indicadores acima. A evolução mensal será exibida quando houver histórico de receita disponível." />
-          </ChartCard>
-        </Grid>
+      <Box sx={{ mb: 3 }}>
+        <MasterClientBilling stores={stores} />
+      </Box>
 
+      <Grid container spacing={2}>
+        <Grid item xs={12} md={8}>
+          <Paper
+            elevation={0}
+            sx={{
+              borderRadius: 2.5,
+              border: '1px solid',
+              borderColor: 'divider',
+              bgcolor: 'background.paper',
+              overflow: 'hidden',
+            }}
+          >
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              justifyContent="space-between"
+              alignItems={{ sm: 'center' }}
+              spacing={1}
+              sx={{ px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider' }}
+            >
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  Estabelecimentos recentes
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Últimos estabelecimentos cadastrados na plataforma
+                </Typography>
+              </Box>
+              <Button
+                endIcon={<ArrowForwardIcon />}
+                onClick={onViewAllStores}
+                sx={{ textTransform: 'none', color: PRIMARY, fontWeight: 600, alignSelf: { xs: 'flex-start', sm: 'center' } }}
+              >
+                Ver todos
+              </Button>
+            </Stack>
+
+            <Box sx={{ display: { xs: 'none', sm: 'block' }, overflowX: 'auto' }}>
+              <Table size="small" sx={{ minWidth: 560 }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{ fontWeight: 600 }}>Estabelecimento</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>Plano</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>Valor</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>Vencimento</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {recentStores.map((store) => (
+                    <TableRow key={store.id} hover>
+                      <TableCell>
+                        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            {store.name}
+                          </Typography>
+                          {store.billingTest ? (
+                            <Chip size="small" label="Teste" variant="outlined" />
+                          ) : null}
+                        </Stack>
+                      </TableCell>
+                      <TableCell>{formatPlanSummary(store.plan)}</TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus] || store.subscriptionStatus || '—'}
+                          color={statusColor(store.subscriptionStatus)}
+                        />
+                      </TableCell>
+                      <TableCell>{formatCurrency(store.price)}</TableCell>
+                      <TableCell>{formatDate(store.expiresAt)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {recentStores.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                        Nenhum estabelecimento cadastrado ainda.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </Box>
+            <Stack spacing={1.5} sx={{ display: { xs: 'flex', sm: 'none' }, p: 1.5 }}>
+              {recentStores.length === 0 && (
+                <Typography align="center" sx={{ py: 3 }} color="text.secondary">
+                  Nenhum estabelecimento cadastrado ainda.
+                </Typography>
+              )}
+              {recentStores.map((store) => (
+                <Box
+                  key={store.id}
+                  sx={{ p: 1.5, borderRadius: 2, bgcolor: '#f8faf9' }}
+                >
+                  <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
+                    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                      <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
+                        {store.name}
+                      </Typography>
+                      {store.billingTest ? (
+                        <Chip size="small" label="Teste" variant="outlined" />
+                      ) : null}
+                    </Stack>
+                    <Chip
+                      size="small"
+                      label={SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus] || store.subscriptionStatus || '—'}
+                      color={statusColor(store.subscriptionStatus)}
+                    />
+                  </Stack>
+                  <Typography variant="body2" sx={{ mt: 0.5 }}>
+                    {formatPlanSummary(store.plan)} · {formatCurrency(store.price)}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    Vencimento: {formatDate(store.expiresAt)}
+                  </Typography>
+                </Box>
+              ))}
+            </Stack>
+          </Paper>
+        </Grid>
         <Grid item xs={12} md={4}>
           <ChartCard
             title="Status dos estabelecimentos"
@@ -304,113 +429,6 @@ export function MasterOverview({ summary, stores, onViewAllStores }) {
           </ChartCard>
         </Grid>
       </Grid>
-
-      <Paper
-        elevation={0}
-        sx={{
-          borderRadius: 2.5,
-          border: '1px solid',
-          borderColor: 'divider',
-          bgcolor: 'background.paper',
-          overflow: 'hidden',
-        }}
-      >
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          justifyContent="space-between"
-          alignItems={{ sm: 'center' }}
-          spacing={1}
-          sx={{ px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider' }}
-        >
-          <Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-              Estabelecimentos recentes
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Últimos estabelecimentos cadastrados na plataforma
-            </Typography>
-          </Box>
-          <Button
-            endIcon={<ArrowForwardIcon />}
-            onClick={onViewAllStores}
-            sx={{ textTransform: 'none', color: PRIMARY, fontWeight: 600, alignSelf: { xs: 'flex-start', sm: 'center' } }}
-          >
-            Ver todos
-          </Button>
-        </Stack>
-
-        <Box sx={{ display: { xs: 'none', sm: 'block' }, overflowX: 'auto' }}>
-          <Table size="small" sx={{ minWidth: 560 }}>
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 600 }}>Estabelecimento</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>Plano</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>Valor</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>Vencimento</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {recentStores.map((store) => (
-                <TableRow key={store.id} hover>
-                  <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      {store.name}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>{formatPlanSummary(store.plan)}</TableCell>
-                  <TableCell>
-                    <Chip
-                      size="small"
-                      label={SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus] || store.subscriptionStatus || '—'}
-                      color={statusColor(store.subscriptionStatus)}
-                    />
-                  </TableCell>
-                  <TableCell>{formatCurrency(store.price)}</TableCell>
-                  <TableCell>{formatDate(store.expiresAt)}</TableCell>
-                </TableRow>
-              ))}
-              {recentStores.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
-                    Nenhum estabelecimento cadastrado ainda.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Box>
-        <Stack spacing={1.5} sx={{ display: { xs: 'flex', sm: 'none' }, p: 1.5 }}>
-          {recentStores.length === 0 && (
-            <Typography align="center" sx={{ py: 3 }} color="text.secondary">
-              Nenhum estabelecimento cadastrado ainda.
-            </Typography>
-          )}
-          {recentStores.map((store) => (
-            <Box
-              key={store.id}
-              sx={{ p: 1.5, borderRadius: 2, bgcolor: '#f8faf9' }}
-            >
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}>
-                <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
-                  {store.name}
-                </Typography>
-                <Chip
-                  size="small"
-                  label={SUBSCRIPTION_STATUS_LABELS[store.subscriptionStatus] || store.subscriptionStatus || '—'}
-                  color={statusColor(store.subscriptionStatus)}
-                />
-              </Stack>
-              <Typography variant="body2" sx={{ mt: 0.5 }}>
-                {formatPlanSummary(store.plan)} · {formatCurrency(store.price)}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                Vencimento: {formatDate(store.expiresAt)}
-              </Typography>
-            </Box>
-          ))}
-        </Stack>
-      </Paper>
     </Box>
   );
 }
