@@ -1,6 +1,7 @@
 export const CONNECT_ORDERS_RELOAD_EVENT = 'weper:connect-orders-reload';
 
-const RELOAD_TYPES = new Set(['ORDER_CREATED', 'EXTERNAL_ORDER_RECEIVED']);
+// EXTERNAL_ORDER_DISPUTE: negociação do iFood aberta ou resolvida; o painel precisa mostrar na hora.
+const RELOAD_TYPES = new Set(['ORDER_CREATED', 'EXTERNAL_ORDER_RECEIVED', 'EXTERNAL_ORDER_DISPUTE']);
 
 export function syncEventsNeedReload(events) {
   return Array.isArray(events) && events.some((event) => RELOAD_TYPES.has(event?.type));

@@ -39,7 +39,8 @@ import {
   isKeetaOrder,
   postKeetaOrderAction,
 } from '../../../../services/keetaConnect';
-import { subscribeConnectOrdersReload } from '../../newOrderAlert/storeOrderSync';
+import { publishConnectOrdersReload, subscribeConnectOrdersReload } from '../../newOrderAlert/storeOrderSync';
+import { IfoodDisputeBox } from '../../connect/IfoodDisputeBox';
 import { Food99Mark } from '../../connect/food99Ui';
 import { IfoodMark, IfoodTestNotice } from '../../connect/ifoodUi';
 import { KeetaMark } from '../../connect/keetaUi';
@@ -181,6 +182,10 @@ function ConnectOrderCard({ order, feedback, busy, onAction, onCancel }) {
 
       {textValue(order.notes) ? (
         <Typography variant="body2" sx={{ mt: 1.5 }}>Obs. do pedido: {order.notes}</Typography>
+      ) : null}
+
+      {ifood && order.dispute ? (
+        <IfoodDisputeBox dispute={order.dispute} onAnswered={publishConnectOrdersReload} />
       ) : null}
 
       <Box sx={{ mt: 2, display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap', alignItems: 'flex-end' }}>

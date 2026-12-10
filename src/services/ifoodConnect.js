@@ -19,6 +19,7 @@ export const IFOOD_SIMULATOR_SCENARIOS = [
   { id: 'API_UNAVAILABLE', label: 'API indisponível' },
   { id: 'MULTIPLE', label: 'Múltiplos eventos' },
   { id: 'ALREADY_CANCELLED', label: 'Pedido já cancelado' },
+  { id: 'DISPUTE', label: 'Cliente pede cancelamento (negociação)' },
 ];
 
 const ACTION_PATH = {
@@ -267,6 +268,19 @@ export async function postIfoodOrderAction(orderId, action, body) {
   const response = await axios.post(
     `/api/connect/ifood/orders/${encodeURIComponent(orderId)}/${path}`,
     payload,
+    idempotencyConfig(),
+  );
+  return response.data;
+}
+
+/**
+ * Resposta da loja à negociação do iFood. answer: ACCEPT, REJECT ou ALTERNATIVE
+ * (alternativeType REFUND/BENEFIT com amount, ou ADDITIONAL_TIME com additionalMinutes e reason).
+ */
+export async function answerIfoodDispute(disputeId, body) {
+  const response = await axios.post(
+    `/api/connect/ifood/disputes/${encodeURIComponent(disputeId)}/answer`,
+    body,
     idempotencyConfig(),
   );
   return response.data;
