@@ -1,4 +1,5 @@
 import { PATHS } from '../../../services/accessControl';
+import { isDesktop } from '../../../desktop/desktopBridge';
 
 /** Grupos do hub. Formulários continuam nas rotas já existentes. */
 export const SETTINGS_GROUPS = [
@@ -65,6 +66,7 @@ const GROUP_BY_SECTION = {
   empresa: 'empresa',
   integracoes: 'vendas',
   aparencia: 'empresa',
+  desktop: 'operacao',
 };
 
 export function sectionGroup(sectionId) {
@@ -107,8 +109,11 @@ export function searchSettings(query) {
 
 const SECTION_IDS = new Set(SETTINGS_SECTIONS.map((s) => s.id));
 
+/** Só existe dentro da Weper Desktop (Electron). No navegador a rota cai na Visão Geral. */
+export const DESKTOP_SETTINGS_SECTION = { id: 'desktop', label: 'Weper Desktop', shortLabel: 'Desktop' };
+
 export function isValidSettingsSection(id) {
-  return SECTION_IDS.has(id);
+  return SECTION_IDS.has(id) || (id === DESKTOP_SETTINGS_SECTION.id && isDesktop());
 }
 
 export function settingsSectionPath(sectionId = DEFAULT_SETTINGS_SECTION) {

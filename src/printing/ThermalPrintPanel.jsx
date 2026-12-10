@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import { Alert, Box, Button, MenuItem, TextField, Typography } from '@mui/material';
+import { Link as RouterLink } from 'react-router-dom';
+import { isDesktop } from '../desktop/desktopBridge';
 import { getDeliverySettings, readDeliveryEstimateRange } from '../services/deliveryService';
 import {
   diagnosticReport,
@@ -49,8 +51,23 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
   if (!thermalEnabled()) return null;
   const finishPrint = (target, extra = {}) => {
     try {
-      setAttempt(openThermalPrint(target, { test: !account, placeLabel: account ? placeLabel : '', paper, ...extra }));
+      const printed = openThermalPrint(target, { test: !account, placeLabel: account ? placeLabel : '', paper, ...extra });
+      setAttempt(printed);
       setTone('info');
+      if (printed?.state === 'desktop_queued') {
+        setMessage('Comanda enviada para a impressora pela Weper Desktop. Confira o papel; o histórico fica em Configurações → Weper Desktop.');
+        printed.job.then((result) => {
+          if (result && result.accepted === false) {
+            setTone('error');
+            setMessage('A Weper Desktop não aceitou a impressão. Tente de novo.');
+          }
+        }).catch((error) => {
+          setAttempt({ state: 'error', time: new Date().toISOString() });
+          setTone('error');
+          setMessage(error?.message || 'Não foi possível enviar para a impressora.');
+        });
+        return;
+      }
       setMessage('A janela de impressão foi aberta. Isso não confirma que o papel saiu. Se você cancelar essa janela, nada é impresso: escolha "Cancelei a impressão".');
     } catch (error) {
       setAttempt({ state: 'error', time: new Date().toISOString() });
@@ -129,6 +146,15 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
         </Alert>
       )}
       {tone === 'error' && message && <Alert severity="error" role="alert">{message}</Alert>}
+    </Box>;
+  }
+  if (isDesktop()) {
+    return <Box sx={{ my: 2, p: 2, maxWidth: 880, border: '1px solid', borderColor: 'divider', borderRadius: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+      <Box>
+        <Typography component="h2" variant="h6">Impressão na Weper Desktop</Typography>
+        <Typography variant="body2">Impressoras por setor, bobina, vias e impressão automática ficam na seção Weper Desktop.</Typography>
+      </Box>
+      <Button component={RouterLink} to="/app/configuracoes/desktop" variant="contained" startIcon={<PrintOutlinedIcon />} sx={{ textTransform: 'none' }}>Configurar impressão</Button>
     </Box>;
   }
   return <Box sx={{ my: 2, p: 2, maxWidth: 880, border: '1px solid', borderColor: 'divider', borderRadius: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>

@@ -28,7 +28,12 @@
     "start": "react-scripts start",
     "build": "node scripts/assert-api-url.js && react-scripts build && node scripts/copy-spa-fallback.js",
     "test": "react-scripts test",
-    "eject": "react-scripts eject"
+    "eject": "react-scripts eject",
+    "desktop:install": "npm --prefix desktop install",
+    "desktop:dev": "npm --prefix desktop run dev",
+    "desktop:build": "npm --prefix desktop run build",
+    "desktop:dist": "npm --prefix desktop run dist",
+    "desktop:test": "npm --prefix desktop test"
   },
   "eslintConfig": {
     "extends": [

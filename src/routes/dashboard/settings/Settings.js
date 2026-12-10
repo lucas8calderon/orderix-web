@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ThermalPrintPanel } from '../../../printing/ThermalPrintPanel';
 import {
   Alert,
@@ -40,10 +40,13 @@ import { SettingsSectionCard } from './components/SettingsSectionCard';
 import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsCard';
 import { OrderAutomationSection } from './components/OrderAutomationSection';
 import './Settings.css';
+import { isDesktop } from '../../../desktop/desktopBridge';
 import { SettingsFinder } from './components/SettingsFinder';
 import { Food99IntegrationPanel } from '../connect/Food99IntegrationPanel';
 import { IfoodIntegrationPanel } from '../connect/IfoodIntegrationPanel';
 import { KeetaIntegrationPanel } from '../connect/KeetaIntegrationPanel';
+
+const DesktopSettingsSection = lazy(() => import('../../../desktop/DesktopSettingsSection'));
 
 // Seções com um único botão Salvar: a barra de alterações pendentes pode salvar por ele.
 const SECTION_SAVE_TARGET = {
@@ -301,8 +304,26 @@ export function Settings() {
             variant="fee"
           />
           <KitchenDisplaySettingsCard onToast={showToast} />
+          {isDesktop() ? (
+            <SettingsSectionCard
+              title="Weper Desktop"
+              description="Impressoras por setor, impressão automática, bandeja e atualizações deste computador."
+              actionLabel="Abrir"
+              actionVariant="link"
+              onAction={() => goToSection('desktop')}
+              compact
+              className="settings-card--nav"
+            />
+          ) : null}
         </div>
       );
+      break;
+    case 'desktop':
+      sectionContent = isDesktop() ? (
+        <Suspense fallback={null}>
+          <DesktopSettingsSection onToast={showToast} />
+        </Suspense>
+      ) : null;
       break;
     case 'cozinha':
       sectionContent = <KitchenDisplaySettingsCard onToast={showToast} />;

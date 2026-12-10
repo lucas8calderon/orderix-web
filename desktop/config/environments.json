@@ -1,0 +1,18 @@
+{
+  "development": {
+    "label": "Desenvolvimento",
+    "rendererUrl": "http://localhost:3000",
+    "apiBaseUrl": "http://localhost:8081",
+    "updates": null
+  },
+  "homolog": {
+    "label": "Homologação",
+    "apiBaseUrl": "https://weper-staging-api.onrender.com",
+    "updates": { "provider": "generic", "url": null, "channel": "beta", "allowUnsigned": true }
+  },
+  "production": {
+    "label": "Produção",
+    "apiBaseUrl": "https://api.weper.com.br",
+    "updates": { "provider": "generic", "url": null, "channel": "latest", "allowUnsigned": false }
+  }
+}

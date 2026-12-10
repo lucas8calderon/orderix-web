@@ -1,0 +1,4 @@
+node_modules/
+dist/
+renderer/
+config/app-config.json

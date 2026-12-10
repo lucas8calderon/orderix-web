@@ -1,0 +1,5 @@
+/* /download — só o que a página precisa além do Rebrand. */
+.wp-feature-page .wp-button--primary:disabled { background: #93b4f5; box-shadow: none; cursor: not-allowed; }
+.wp-download-meta { flex-basis: 100%; font-size: 13px; color: #5b6b82; margin-top: 4px; }
+.wp-download-updates { display: flex; align-items: center; gap: 16px; max-width: 760px; }
+.wp-download-updates p { margin: 0; font-size: 15px; }

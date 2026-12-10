@@ -19,6 +19,7 @@ import { canAccessRoute, getPostLoginPath, getRoleLabel, getVisibleDashboardItem
 import { AppShell } from '../../commons/components/AppShell';
 import { GraceBillingNotice } from './GraceBillingNotice';
 import { NewOrderAlert } from './newOrderAlert/NewOrderAlert';
+import { DesktopRuntime } from '../../desktop/DesktopRuntime';
 import WelcomeOnboarding from './onboarding/WelcomeOnboarding';
 import SetupChecklist from './onboarding/SetupChecklist';
 import HelpMenu from './onboarding/HelpMenu';
@@ -139,6 +140,7 @@ export default function Dashboard() {
       ) : null}
       {screens[selectedItem.slug]}
       <NewOrderAlert />
+      <DesktopRuntime />
       {onboarding.eligible ? (
         <WelcomeOnboarding
           open={onboarding.welcomeOpen}

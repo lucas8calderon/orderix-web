@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'">
+  <title>Weper Desktop</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #FFFFFF; font-family: Inter, "Segoe UI", sans-serif; color: #0F172A; -webkit-user-select: none; user-select: none; -webkit-app-region: drag; }
+    body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; border: 1px solid #E2E8F0; box-sizing: border-box; }
+    img { width: 168px; height: auto; animation: rise 500ms ease-out both; }
+    p { margin: 0; font-size: 13px; color: #475569; letter-spacing: 0.2px; animation: rise 500ms 120ms ease-out both; }
+    .bar { width: 160px; height: 4px; border-radius: 4px; background: #DBEAFE; overflow: hidden; }
+    .bar::after { content: ""; display: block; width: 40%; height: 100%; border-radius: 4px; background: #2563EB; animation: slide 1.1s ease-in-out infinite; }
+    @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { img, p, .bar::after { animation: none; } }
+  </style>
+</head>
+<body>
+  <img src="weper-logo.png" alt="Weper">
+  <div class="bar" role="progressbar" aria-label="Carregando"></div>
+  <p>Do pedido ao resultado</p>
+</body>
+</html>
