@@ -39,8 +39,59 @@ export function orderTypeLabel(orderType) {
   return salesChannelLabel(orderType);
 }
 
+export function kitchenOrderNeedsConnectItems(order) {
+  const origin = String(order?.origin || '').toUpperCase();
+  const source = String(order?.orderSource || '').toUpperCase();
+  const marketplace = origin === 'IFOOD' || origin === 'FOOD99' || origin === 'KEETA'
+    || source === 'IFOOD' || source === 'FOOD99' || source === 'KEETA';
+  if (!marketplace) return false;
+  const products = Array.isArray(order?.products) ? order.products : [];
+  const items = Array.isArray(order?.items) ? order.items : [];
+  return products.length === 0 && items.length === 0;
+}
+
+/** A cozinha devolve OrderDTO sem itens de catálogo. O snapshot mora em GET /api/connect/orders. */
+export function overlayConnectSnapshot(order, snapshot) {
+  if (!order || !snapshot) return order;
+  const products = Array.isArray(snapshot.products) && snapshot.products.length
+    ? snapshot.products
+    : order.products;
+  const items = Array.isArray(snapshot.items) && snapshot.items.length
+    ? snapshot.items
+    : order.items;
+  return {
+    ...order,
+    origin: snapshot.origin || order.origin,
+    externalDisplayCode: snapshot.externalDisplayCode || order.externalDisplayCode,
+    simulated: snapshot.simulated === true || order.simulated === true,
+    scheduled: snapshot.scheduled === true || order.scheduled === true,
+    products,
+    items,
+    observation: order.observation || snapshot.notes || '',
+    customerName: order.customerName || snapshot.customerName,
+    paymentSituation: order.paymentSituation || snapshot.paymentSituation,
+    paymentLabel: order.paymentLabel || snapshot.paymentLabel,
+    deliveryMode: order.deliveryMode || snapshot.deliveryMode,
+    deliveryLabel: order.deliveryLabel || snapshot.deliveryLabel,
+  };
+}
+
+function kitchenSourceLines(order) {
+  if (Array.isArray(order?.products) && order.products.length) return order.products;
+  if (Array.isArray(order?.items)) {
+    return order.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      observation: item.observation,
+      optionsText: item.optionsText,
+      extras: [],
+    }));
+  }
+  return [];
+}
+
 export function mapKitchenOrder(order) {
-  const products = order.products || [];
+  const products = kitchenSourceLines(order);
   const items = products.map((product) => {
     const quantity = Number(product.quantity) > 0 ? Number(product.quantity) : 1;
     const extras = (product.extras || [])
@@ -52,11 +103,13 @@ export function mapKitchenOrder(order) {
     const selections = resolveMandatorySelections(product).map(
       (selection) => `${selection.groupName}: ${selection.itemName}`
     );
+    const optionsText = String(product.optionsText || '').trim();
     return {
       label: `${quantity}x ${product.name}`,
       observation: (product.observation || '').trim(),
       extras,
       selections,
+      complements: optionsText ? [optionsText] : [],
     };
   });
   const orderType = resolveSalesChannel(order);
@@ -78,14 +131,21 @@ export function mapKitchenOrder(order) {
   const baseNotes = [(order.observation || '').trim(), identification ? `ID: ${identification}` : '', deliveryNotes]
     .filter(Boolean)
     .join('\n');
-  const displayCode = formatOrderDisplayCode(order);
+  const channel = resolveSalesChannel(order);
+  const externalCode = String(order.externalDisplayCode || '').trim();
+  const displayCode = (channel === 'ifood' || channel === 'food99' || channel === 'keeta') && externalCode
+    ? externalCode
+    : formatOrderDisplayCode(order);
+  const receivedAt = order.receivedAt || order.createdAt;
   return {
     id: order.id,
     orderNumber: displayCode ? `#${displayCode}` : `#${order.id}`,
     customerName: order.customerName || 'Cliente',
     items,
     status: resolveUiStatus(order),
-    createdAt: order.createdAt ? new Date(order.createdAt) : new Date(),
+    createdAt: receivedAt ? new Date(receivedAt) : new Date(),
+    simulated: order.simulated === true,
+    scheduled: order.scheduled === true,
     tableNumber: kitchenLocationLabel(order),
     locationLabel: kitchenLocationLabel(order),
     waiter: order.waiterName || '—',

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentUser } from '../../../services/session';
 import { playNewOrderBeep, unlockOrderAlertSound } from './orderAlertSound';
 import { fetchStoreSyncSince, fetchStoreSyncStatus, NEW_ORDER_POLL_MS } from './storeSyncClient';
+import { publishConnectOrdersReload, syncEventsNeedReload } from './storeOrderSync';
 import { createNewOrderTracker } from './newOrderTracker';
 
 export function useNewOrderAlert() {
@@ -52,10 +53,14 @@ export function useNewOrderAlert() {
         await prime();
         return;
       }
+      const primed = tracker.snapshot().primed;
       const page = await fetchStoreSyncSince(tracker.snapshot().cursor, etagRef.current);
       if (stopped || !page || page.status === 304 || !page.data) return;
       etagRef.current = page.etag;
       publish(tracker.applyEvents(page.data));
+      if (primed && syncEventsNeedReload(page.data.events)) {
+        publishConnectOrdersReload();
+      }
     };
 
     let queue = Promise.resolve();
@@ -81,7 +86,10 @@ export function useNewOrderAlert() {
     const result = trackerRef.current?.acknowledge();
     setCount(0);
     setToastOpen(false);
-    return result?.acknowledgedId ?? null;
+    return {
+      id: result?.acknowledgedId ?? null,
+      externalOrder: result?.externalOrder === true,
+    };
   }, []);
 
   const dismissToast = useCallback(() => setToastOpen(false), []);

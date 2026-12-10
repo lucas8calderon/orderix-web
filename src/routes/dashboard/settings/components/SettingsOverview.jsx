@@ -323,7 +323,7 @@ export function SettingsOverview({ settings, onNavigate, onSettingChange, saving
             <QuickCard
               icon={IntegrationIcon}
               title="Integrações"
-              text="InfinitePay no salão e, se a loja escolher, no delivery. Mercado Pago, PagBank e Asaas continuam disponíveis."
+              text="iFood, 99Food e Keeta em ambiente de testes. Pagamentos da loja continuam em Vendas e Pagamentos."
               onClick={() => onNavigate('integracoes')}
             />
           </div>

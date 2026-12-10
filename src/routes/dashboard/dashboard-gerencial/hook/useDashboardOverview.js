@@ -32,6 +32,7 @@ export const emptyOverview = {
   paymentMethods: [],
   team: [],
   criticalStock: [],
+  channels: [],
 };
 
 export function useDashboardOverview(period = 'DAYS_7') {

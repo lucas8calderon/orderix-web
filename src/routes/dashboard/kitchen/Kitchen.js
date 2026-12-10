@@ -43,8 +43,18 @@ import { styled } from '@mui/material/styles';
 import { DragDropContext, Droppable, Draggable } from 'react-beautiful-dnd';
 import './Kitchen.css';
 import { cancelKitchenOrder, getKitchenOrders, updateKitchenOrderStatus } from './kitchenService';
+import { postFood99OrderAction } from '../../../services/food99Connect';
+import { postKeetaOrderAction } from '../../../services/keetaConnect';
+import { connectErrorMessage, ifoodActionForKitchenStatus, listConnectOrders, postIfoodOrderAction, syncFeedback } from '../../../services/ifoodConnect';
+import { subscribeConnectOrdersReload } from '../newOrderAlert/storeOrderSync';
 import { clearKitchenFocusId, FOCUS_NEW_ORDER_EVENT, peekKitchenFocusId } from '../newOrderAlert/openNewOrderDestination';
-import { mapKitchenOrder, orderTypeLabel, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import {
+    kitchenOrderNeedsConnectItems,
+    mapKitchenOrder,
+    orderTypeLabel,
+    overlayConnectSnapshot,
+    sortKitchenOrdersNewestFirst,
+} from './kitchenOrderMap';
 import { ThermalPrintPanel } from '../../../printing/ThermalPrintPanel';
 import { useDialogResponsiveProps } from '../../../commons/hooks/useResponsive';
 import {
@@ -115,6 +125,17 @@ function KitchenItemLines({ items, notes, compact = false }) {
                             sx={{ pl: 2 }}
                         >
                             {selection}
+                        </Typography>
+                    ))}
+                    {(item.complements || []).map((complement) => (
+                        <Typography
+                            key={complement}
+                            variant="caption"
+                            color="text.secondary"
+                            display="block"
+                            sx={{ pl: 2 }}
+                        >
+                            {complement}
                         </Typography>
                     ))}
                     {item.extras.map((extra) => (
@@ -223,10 +244,14 @@ const OrderCard = ({ order, onStatusChange, index, onCardClick, getTimeAgo, focu
                         sx={{ cursor: 'pointer' }}
                     >
                         <CardContent>
-                            <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={1}>
+                            <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={1} gap={1}>
                                 <Typography variant="h6" fontWeight="bold" sx={{ color: 'var(--color-primary)' }}>
                                     {order.orderNumber}
                                 </Typography>
+                                <Box display="flex" gap={0.5} flexWrap="wrap" justifyContent="flex-end">
+                                    {order.simulated ? <Chip label="Simulado" size="small" variant="outlined" /> : null}
+                                    {order.scheduled ? <Chip label="Agendado" size="small" variant="outlined" /> : null}
+                                </Box>
                             </Box>
 
                             <Box display="flex" alignItems="center" mb={1}>
@@ -239,8 +264,9 @@ const OrderCard = ({ order, onStatusChange, index, onCardClick, getTimeAgo, focu
                                     size="small"
                                     sx={{
                                         ml: 1,
-                                        backgroundColor: 'var(--color-primary)',
-                                        color: 'white',
+                                        backgroundColor: order.orderType === 'keeta' ? '#F5C518' : 'var(--color-primary)',
+                                        color: order.orderType === 'keeta' ? '#1A1A1A' : 'white',
+                                        fontWeight: order.orderType === 'keeta' ? 700 : 400,
                                         fontSize: '0.7rem',
                                         height: '20px'
                                     }}
@@ -439,9 +465,24 @@ export function Kitchen({ initialFilter }) {
             return;
         }
         setCancelling(true);
-        cancelKitchenOrder(cancelTarget.id, reason)
-            .then(() => {
-                showToastMessage(`Pedido ${cancelTarget.orderNumber} cancelado.`);
+        const marketplaceCancel = cancelTarget.orderType === 'ifood' || cancelTarget.orderType === 'food99' || cancelTarget.orderType === 'keeta';
+        const postAction = cancelTarget.orderType === 'keeta'
+            ? postKeetaOrderAction
+            : cancelTarget.orderType === 'food99'
+                ? postFood99OrderAction
+                : postIfoodOrderAction;
+        const request = marketplaceCancel
+            ? postAction(cancelTarget.id, 'cancel', { reason, reasonText: reason })
+            : cancelKitchenOrder(cancelTarget.id, reason);
+        request
+            .then((response) => {
+                if (marketplaceCancel) {
+                    const feedback = syncFeedback(response);
+                    const text = response?.message ? `${feedback.label}. ${response.message}` : feedback.label;
+                    showToastMessage(text, feedback.severity);
+                } else {
+                    showToastMessage(`Pedido ${cancelTarget.orderNumber} cancelado.`);
+                }
                 setCancelTarget(null);
                 setCancelReason('');
                 handleCloseModal();
@@ -461,8 +502,26 @@ export function Kitchen({ initialFilter }) {
 
     const loadOrders = () => {
         return getKitchenOrders()
-            .then((response) => {
-                const data = Array.isArray(response.data) ? response.data : [];
+            .then(async (response) => {
+                let data = Array.isArray(response.data) ? response.data : [];
+                if (data.some(kitchenOrderNeedsConnectItems)) {
+                    try {
+                        const [ifoodSnapshots, food99Snapshots, keetaSnapshots] = await Promise.all([
+                            listConnectOrders('IFOOD').catch(() => []),
+                            listConnectOrders('FOOD99').catch(() => []),
+                            listConnectOrders('KEETA').catch(() => []),
+                        ]);
+                        const snapshots = [...ifoodSnapshots, ...food99Snapshots, ...keetaSnapshots];
+                        const byId = new Map((Array.isArray(snapshots) ? snapshots : []).map((order) => [String(order.id), order]));
+                        data = data.map((order) => (
+                            kitchenOrderNeedsConnectItems(order)
+                                ? overlayConnectSnapshot(order, byId.get(String(order.id)))
+                                : order
+                        ));
+                    } catch {
+                        // O card continua com orderSource. O snapshot só completa itens e o código externo.
+                    }
+                }
                 setOrders(data.map(mapKitchenOrder));
                 setLoadError(false);
                 return true;
@@ -478,8 +537,43 @@ export function Kitchen({ initialFilter }) {
     useEffect(() => {
         loadOrders();
         const timer = setInterval(loadOrders, 12000);
-        return () => clearInterval(timer);
+        const unsubscribe = subscribeConnectOrdersReload(() => loadOrders());
+        return () => {
+            clearInterval(timer);
+            unsubscribe();
+        };
     }, []);
+
+    const persistIfoodKitchen = (order, uiStatus) => {
+        const action = ifoodActionForKitchenStatus(uiStatus);
+        if (!action) {
+            const name = order.orderType === 'keeta' ? 'Keeta' : order.orderType === 'food99' ? '99Food' : 'iFood';
+            showToastMessage(`A cozinha ${name} avança por preparo, pronto e despacho. A confirmação fica na aba Pedidos.`);
+            loadOrders();
+            return;
+        }
+        if (action === 'dispatch' && order.deliveryMode === 'PLATFORM') {
+            showToastMessage('Aguardando coleta. A entrega da plataforma não é despachada pela loja.');
+            loadOrders();
+            return;
+        }
+        const postAction = order.orderType === 'keeta'
+            ? postKeetaOrderAction
+            : order.orderType === 'food99'
+                ? postFood99OrderAction
+                : postIfoodOrderAction;
+        const name = order.orderType === 'keeta' ? 'Keeta' : order.orderType === 'food99' ? '99Food' : 'iFood';
+        postAction(order.id, action)
+            .then((response) => {
+                const feedback = syncFeedback(response);
+                const text = response?.message ? `${feedback.label}. ${response.message}` : feedback.label;
+                showToastMessage(text, feedback.severity);
+            })
+            .catch((error) => {
+                showToastMessage(connectErrorMessage(error, `Não foi possível atualizar o pedido ${name}.`), 'error');
+            })
+            .finally(() => loadOrders());
+    };
 
     const persistStatus = (orderId, uiStatus) => {
         if (uiStatus === 'finalizado') {
@@ -493,6 +587,10 @@ export function Kitchen({ initialFilter }) {
         const kitchenStatus = UI_TO_KITCHEN[uiStatus];
         if (!kitchenStatus) return;
         const current = orders.find((order) => order.id === orderId);
+        if (current?.orderType === 'ifood' || current?.orderType === 'food99' || current?.orderType === 'keeta') {
+            persistIfoodKitchen(current, uiStatus);
+            return;
+        }
         if (current?.orderStatus === 'CLOSED') {
             loadOrders();
             return;
@@ -514,6 +612,10 @@ export function Kitchen({ initialFilter }) {
             ? statusFlow[currentIndex + 1]
             : current.status;
         if (nextStatus === current.status) return;
+        if (current.orderType === 'ifood' || current.orderType === 'food99' || current.orderType === 'keeta') {
+            persistIfoodKitchen(current, nextStatus);
+            return;
+        }
         setOrders((prev) => prev.map((order) => (
             order.id === orderId ? { ...order, status: nextStatus } : order
         )));
@@ -536,6 +638,10 @@ export function Kitchen({ initialFilter }) {
         }
         if (order.orderStatus === 'CLOSED' && newStatus !== 'finalizado') {
             showToastMessage('Pedido já pago não pode voltar para a cozinha.');
+            return;
+        }
+        if (order.orderType === 'ifood' || order.orderType === 'food99' || order.orderType === 'keeta') {
+            persistIfoodKitchen(order, newStatus);
             return;
         }
         showToastMessage(`Pedido ${order.orderNumber} movido para ${STATUS_LABELS[newStatus] || newStatus}`);
@@ -787,15 +893,18 @@ export function Kitchen({ initialFilter }) {
                                     <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
                                         Tipo
                                     </Typography>
+                                    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                                     <Chip
                                         label={orderTypeLabel(selectedOrder.orderType)}
                                         size="small"
                                         sx={{
-                                            backgroundColor: 'var(--color-primary)',
-                                            color: 'white',
+                                            backgroundColor: selectedOrder.orderType === 'keeta' ? '#F5C518' : 'var(--color-primary)',
+                                            color: selectedOrder.orderType === 'keeta' ? '#1A1A1A' : 'white',
                                             fontWeight: 'bold'
                                         }}
                                     />
+                                    {selectedOrder.simulated ? <Chip label="Simulado" size="small" variant="outlined" /> : null}
+                                    </Box>
                                 </Grid>
                                 <Grid item xs={12} sm={6}>
                                     <Typography variant="subtitle1" fontWeight="bold" gutterBottom>

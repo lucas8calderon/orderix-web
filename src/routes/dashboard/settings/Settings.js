@@ -40,13 +40,15 @@ import { SubscriptionPixInvoices } from './components/SubscriptionPixInvoices';
 import { SettingsSectionCard } from './components/SettingsSectionCard';
 import './Settings.css';
 import { SettingsFinder } from './components/SettingsFinder';
+import { Food99IntegrationPanel } from '../connect/Food99IntegrationPanel';
+import { IfoodIntegrationPanel } from '../connect/IfoodIntegrationPanel';
+import { KeetaIntegrationPanel } from '../connect/KeetaIntegrationPanel';
 
 // Seções com um único botão Salvar: a barra de alterações pendentes pode salvar por ele.
 const SECTION_SAVE_TARGET = {
   horarios: 'hours',
   vendas: 'paymentMethods',
   pagamentos: 'paymentMethods',
-  integracoes: 'paymentMethods',
   taxas: 'serviceFee',
   'cardapio-digital': 'publicMenu',
 };
@@ -292,8 +294,16 @@ export function Settings() {
       break;
     case 'vendas':
     case 'pagamentos':
-    case 'integracoes':
       sectionContent = paymentsSection;
+      break;
+    case 'integracoes':
+      sectionContent = (
+        <div className="settings-section-stack">
+          <IfoodIntegrationPanel />
+          <Food99IntegrationPanel />
+          <KeetaIntegrationPanel />
+        </div>
+      );
       break;
     case 'canais':
     case 'delivery':

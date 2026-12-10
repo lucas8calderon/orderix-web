@@ -1,5 +1,6 @@
 import { PATHS, ROLES } from '../../../services/accessControl';
 import {
+  clearKitchenFocusId,
   openNewOrderDestination,
   peekKitchenFocusId,
   takeOpenOrdersRequest,
@@ -31,8 +32,24 @@ describe('destino do botão de pedido novo', () => {
     });
     expect(result).toBe('open-orders');
     expect(navigate).toHaveBeenCalledWith(PATHS.APP_ATENDIMENTO);
-    expect(takeOpenOrdersRequest()).toBe(true);
-    expect(takeOpenOrdersRequest()).toBe(false);
+    expect(takeOpenOrdersRequest()).toBe('counter');
+    expect(takeOpenOrdersRequest()).toBe(null);
+  });
+
+  it('pedido iFood abre a aba Pedidos e não o balcão', () => {
+    clearKitchenFocusId();
+    const navigate = jest.fn();
+    const result = openNewOrderDestination({
+      pathname: PATHS.APP_COZINHA,
+      user: storeUser(ROLES.STORE_ADMIN),
+      newestOrderId: 15,
+      externalOrder: true,
+      navigate,
+    });
+    expect(result).toBe('connect-orders');
+    expect(navigate).toHaveBeenCalledWith(PATHS.APP_ATENDIMENTO);
+    expect(takeOpenOrdersRequest()).toBe('orders');
+    expect(peekKitchenFocusId()).not.toBe('15');
   });
 
   it('papel só da cozinha vai para o KDS quando ainda não está lá', () => {

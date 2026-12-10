@@ -5,6 +5,9 @@ export const SALES_CHANNELS = [
   { id: 'comanda', label: 'Comandas' },
   { id: 'balcao', label: 'Balcão' },
   { id: 'pedido_cliente', label: 'Pedido por Cliente' },
+  { id: 'ifood', label: 'iFood' },
+  { id: 'food99', label: '99Food' },
+  { id: 'keeta', label: 'Keeta' },
 ];
 
 export const SALES_CHANNEL_FILTERS = [
@@ -26,6 +29,18 @@ export function salesChannelLabel(channel) {
 export function resolveSalesChannel(order) {
   if (!order) {
     return 'balcao';
+  }
+  if (String(order.origin || '').toUpperCase() === 'IFOOD'
+    || String(order.orderSource || '').toUpperCase() === 'IFOOD') {
+    return 'ifood';
+  }
+  if (String(order.origin || '').toUpperCase() === 'FOOD99'
+    || String(order.orderSource || '').toUpperCase() === 'FOOD99') {
+    return 'food99';
+  }
+  if (String(order.origin || '').toUpperCase() === 'KEETA'
+    || String(order.orderSource || '').toUpperCase() === 'KEETA') {
+    return 'keeta';
   }
   if (isSalesChannel(order.salesChannel)) {
     return order.salesChannel;
@@ -94,6 +109,21 @@ export function kitchenLocationLabel(order) {
   }
   if (channel === 'balcao') {
     return order?.id != null ? `Pedido ${orderNumberLabel(order)}` : 'Balcão';
+  }
+  if (channel === 'ifood') {
+    if (order?.deliveryLabel) return String(order.deliveryLabel);
+    const code = String(order?.externalDisplayCode || '').trim();
+    return code ? `iFood #${code}` : 'iFood';
+  }
+  if (channel === 'food99') {
+    if (order?.deliveryLabel) return String(order.deliveryLabel);
+    const code = String(order?.externalDisplayCode || '').trim();
+    return code ? `99Food #${code}` : '99Food';
+  }
+  if (channel === 'keeta') {
+    if (order?.deliveryLabel) return String(order.deliveryLabel);
+    const code = String(order?.externalDisplayCode || '').trim();
+    return code ? `Keeta #${code}` : 'Keeta';
   }
   const number = order?.tableNumber;
   return number != null && number !== '' ? `Mesa ${number}` : 'Mesa';
