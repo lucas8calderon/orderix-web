@@ -1,7 +1,7 @@
 {
   "name": "weper-desktop",
   "productName": "Weper Desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Weper Desktop: o painel da Weper para Windows, com impressão automática.",
   "author": "Weper <contato@weper.com.br>",
