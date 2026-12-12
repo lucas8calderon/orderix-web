@@ -73,11 +73,12 @@ export default function MasterPlatformServiceFee() {
     setNotice('');
     try {
       const saved = await updatePlatformServiceFeeGlobal({
+        // Mantém o valor atual do banco; a cobrança é controlada só por loja.
         globallyEnabled: Boolean(settings.globallyEnabled),
         defaultFeeAmount: settings.defaultFeeAmount,
       });
       setSettings((current) => ({ ...current, ...saved }));
-      setNotice('Configuração global salva.');
+      setNotice('Valor padrão salvo.');
       await load();
     } catch (failure) {
       setError(messageOf(failure, 'Não foi possível salvar.'));
@@ -128,27 +129,12 @@ export default function MasterPlatformServiceFee() {
             <Alert severity="warning" sx={{ mb: 2 }}>
               Sem a variável de ambiente ligada no Render, a taxa não aparece no checkout mesmo com loja ativa.
             </Alert>
-          ) : null}
-          {!settings.globallyEnabled ? (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              A taxa só aparece no delivery se <strong>Habilitar globalmente</strong> estiver ligado e salvo.
-              Ativar só a loja não basta.
+          ) : (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              A cobrança é só por estabelecimento. Ative a loja desejada abaixo — as demais continuam sem taxa.
             </Alert>
-          ) : null}
+          )}
           <Stack spacing={2} sx={{ mb: 2 }}>
-            <FormControlLabel
-              control={(
-                <Switch
-                  checked={Boolean(settings.globallyEnabled)}
-                  onChange={(event) => setSettings((current) => ({
-                    ...current,
-                    globallyEnabled: event.target.checked,
-                  }))}
-                  disabled={!settings.envEnabled || busy}
-                />
-              )}
-              label="Habilitar globalmente (master)"
-            />
             <TextField
               label="Valor padrão (R$)"
               type="number"
@@ -161,14 +147,18 @@ export default function MasterPlatformServiceFee() {
               disabled={busy}
               sx={{ maxWidth: 220 }}
             />
-            <Button variant="contained" disabled={busy || !settings.envEnabled} onClick={saveGlobal}>
-              Salvar global
+            <Button
+              variant="contained"
+              disabled={busy || !settings.envEnabled}
+              onClick={saveGlobal}
+            >
+              Salvar valor padrão
             </Button>
           </Stack>
 
           <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Por estabelecimento</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Todos começam desativados. Só ative lojas com OAuth Mercado Pago válido.
+            Todos começam desativados. Ative só as lojas com OAuth Mercado Pago válido que devem cobrar a taxa.
           </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
             <TextField
