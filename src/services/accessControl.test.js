@@ -142,6 +142,7 @@ describe('canAccessRoute', () => {
     expect(canAccessRoute(operator, PATHS.ADMIN_ASSINATURAS)).toBe(false);
     expect(canAccessRoute(operator, PATHS.ADMIN_ESTABELECIMENTOS)).toBe(false);
     expect(canAccessRoute(operator, PATHS.ADMIN_PARTNERS)).toBe(false);
+    expect(canAccessRoute(operator, PATHS.ADMIN_INTEGRACOES)).toBe(false);
     expect(canAccessRoute(operator, PATHS.APP_DASHBOARD)).toBe(false);
     expect(hasPermission(operator, 'crm.operate')).toBe(true);
     expect(hasPermission(operator, 'crm.manage')).toBe(false);
@@ -156,6 +157,9 @@ describe('canAccessRoute', () => {
     expect(canAccessRoute(master, PATHS.ADMIN_ASSINATURAS)).toBe(true);
     expect(canAccessRoute(master, PATHS.ADMIN_CRM)).toBe(true);
     expect(canAccessRoute(master, PATHS.ADMIN_CONTRATACOES)).toBe(true);
+    expect(canAccessRoute(master, PATHS.ADMIN_INTEGRACOES)).toBe(true);
+    expect(canAccessRoute(user({ role: ROLES.SUPER_ADMIN, storeId: null }), PATHS.ADMIN_INTEGRACOES)).toBe(true);
+    expect(canAccessRoute(user({ role: ROLES.ADMIN }), PATHS.ADMIN_INTEGRACOES)).toBe(false);
     expect(canAccessRoute(user({ role: ROLES.ADMIN }), PATHS.ADMIN_CONTRATACOES)).toBe(false);
     expect(canAccessRoute(user({ role: ROLES.ADMIN }), PATHS.ADMIN_CRM)).toBe(false);
   });

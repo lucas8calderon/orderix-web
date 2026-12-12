@@ -1,0 +1,94 @@
+import axios from 'axios';
+
+export const FOOD99_TEST_NOTICE = 'Integração em desenvolvimento. Esta integração está disponível exclusivamente para testes. Os pedidos recebidos neste ambiente são simulados ou provenientes de uma loja oficial de testes.';
+
+const ACTION_PATH = {
+  confirm: 'confirm',
+  startPreparation: 'start-preparation',
+  ready: 'ready',
+  dispatch: 'dispatch',
+  cancel: 'cancel',
+};
+
+function newIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `food99-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export function isFood99Order(order) {
+  if (!order) return false;
+  if (String(order.origin || '').toUpperCase() === 'FOOD99') return true;
+  if (String(order.orderSource || '').toUpperCase() === 'FOOD99') return true;
+  const channel = String(order.salesChannel || order.channel || order.orderType || '').toLowerCase();
+  return channel === 'food99';
+}
+
+export function showFood99Simulator(connection) {
+  return connection?.enabled === true && connection?.mode === 'MOCK';
+}
+
+export function food99StatusLabel(connection) {
+  if (connection?.mode === 'MOCK') return 'Ambiente simulado';
+  if (connection?.connectionStatus === 'DISABLED') return 'Desativado';
+  if (connection?.connectionStatus === 'NOT_CONFIGURED') return 'Não configurado';
+  return connection?.connectionStatus ? String(connection.connectionStatus) : 'Não configurado';
+}
+
+export async function getFood99Connection() {
+  const response = await axios.get('/api/connect/food99');
+  return response.data;
+}
+
+export async function updateFood99Merchant(body) {
+  const response = await axios.put('/api/connect/food99/merchant', {
+    merchantId: body?.merchantId ?? '',
+    merchantName: body?.merchantName ?? '',
+    receivingEnabled: body?.receivingEnabled === true,
+  });
+  return response.data;
+}
+
+export async function updateFood99Receiving(enabled) {
+  const response = await axios.put('/api/connect/food99/receiving', { enabled: enabled === true });
+  return response.data;
+}
+
+export async function testFood99Connection() {
+  const response = await axios.post('/api/connect/food99/test-connection');
+  return response.data;
+}
+
+export async function postFood99OrderAction(orderId, action, body) {
+  const path = ACTION_PATH[action];
+  if (!path) {
+    throw new Error('Ação indisponível.');
+  }
+  const payload = action === 'cancel'
+    ? { reason: body?.reason || '', reasonText: body?.reasonText || '' }
+    : {};
+  const response = await axios.post(
+    `/api/connect/food99/orders/${encodeURIComponent(orderId)}/${path}`,
+    payload,
+    { headers: { 'Idempotency-Key': newIdempotencyKey() } },
+  );
+  return response.data;
+}
+
+export async function createSimulatedFood99Order({ admin = false, storeId, payload }) {
+  if (admin) {
+    if (storeId == null || storeId === '') {
+      throw new Error('Selecione o estabelecimento.');
+    }
+    const response = await axios.post('/api/admin/connect/food99/simulator/orders', {
+      ...payload,
+      storeId,
+    });
+    return response.data;
+  }
+  const body = { ...(payload || {}) };
+  delete body.storeId;
+  const response = await axios.post('/api/connect/food99/simulator/orders', body);
+  return response.data;
+}

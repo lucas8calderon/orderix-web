@@ -7,6 +7,7 @@ import { Comandas } from '../comandas/Comandas';
 import { CounterSales } from './components/CounterSales';
 import { CustomerOrders } from './components/CustomerOrders';
 import { DeliveryOrders } from './components/DeliveryOrders';
+import { ConnectOrdersPanel } from './components/ConnectOrdersPanel';
 import { CheckoutDialog } from './components/CheckoutDialog';
 import { PlaceOrderDialog } from './components/PlaceOrderDialog';
 import { CashBar } from './cash/CashBar';
@@ -56,14 +57,16 @@ export function Atendimento() {
 
   useEffect(() => {
     const openOrders = () => {
-      takeOpenOrdersRequest();
+      const tab = takeOpenOrdersRequest();
+      if (tab === 'orders') {
+        setTab('orders');
+        return;
+      }
+      if (tab !== 'counter') return;
       setTab('counter');
       setOpenOrdersToken((value) => value + 1);
     };
-    if (takeOpenOrdersRequest()) {
-      setTab('counter');
-      setOpenOrdersToken(1);
-    }
+    openOrders();
     window.addEventListener(SHOW_OPEN_ORDERS_EVENT, openOrders);
     return () => window.removeEventListener(SHOW_OPEN_ORDERS_EVENT, openOrders);
   }, []);
@@ -83,7 +86,7 @@ export function Atendimento() {
   return (
     <Box className="atendimento-container">
       <Container maxWidth="xl" className="atendimento-content">
-        <PageHeader title="Atendimento" description="Mesas, comandas, balcão, pedidos por cliente e delivery." actions={<Button
+        <PageHeader title="Atendimento" description="Mesas, comandas, balcão, pedidos por cliente, delivery e pedidos da integração." actions={<Button
             startIcon={<RefreshIcon className={isRefreshing ? 'atendimento-refresh-icon' : ''} />}
             onClick={handleRefresh}
             disabled={isRefreshing}
@@ -118,6 +121,7 @@ export function Atendimento() {
             { value: 'counter', label: tabLabel('Balcão', counts.counter) },
             { value: 'customer', label: tabLabel('Cliente', counts.customer) },
             { value: 'delivery', label: tabLabel('Delivery', counts.delivery) },
+            { value: 'orders', label: 'Pedidos' },
             { value: 'cash', label: 'Caixa' },
           ]}
         />
@@ -144,6 +148,10 @@ export function Atendimento() {
 
         <div role="tabpanel" id="service-panel-delivery" aria-labelledby="service-tab-delivery" hidden={tab !== 'delivery'} className="atendimento-section">
           <DeliveryOrders active={tab === 'delivery'} onOpenAccount={setAccountTarget} onCountChange={countSetter('delivery')} floorVersion={floorVersion} />
+        </div>
+
+        <div role="tabpanel" id="service-panel-orders" aria-labelledby="service-tab-orders" hidden={tab !== 'orders'} className="atendimento-section">
+          <ConnectOrdersPanel refreshKey={floorVersion} />
         </div>
       </Container>
 

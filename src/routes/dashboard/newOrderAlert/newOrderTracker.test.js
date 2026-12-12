@@ -60,6 +60,30 @@ describe('pedidos novos ainda não vistos', () => {
     expect(again).toMatchObject({ count: 1, playSound: false, newestId: '7' });
   });
 
+  it('toca uma vez quando o mesmo id chega como pedido externo e como pedido criado', () => {
+    const tracker = createNewOrderTracker();
+    tracker.prime(1);
+    const next = tracker.applyEvents({
+      cursor: 3,
+      events: [
+        { type: 'EXTERNAL_ORDER_RECEIVED', entityType: 'EXTERNAL_ORDER', entityId: 15 },
+        { type: 'ORDER_CREATED', entityType: 'ORDER', entityId: 15 },
+      ],
+    });
+    expect(next).toMatchObject({ count: 1, playSound: true, newestId: '15' });
+    const again = tracker.applyEvents({
+      cursor: 4,
+      events: [{ type: 'EXTERNAL_ORDER_RECEIVED', entityId: 15 }],
+    });
+    expect(again).toMatchObject({ count: 1, playSound: false, newestId: '15' });
+    expect(tracker.acknowledge()).toMatchObject({
+      count: 0,
+      playSound: false,
+      acknowledgedId: '15',
+      externalOrder: true,
+    });
+  });
+
   it('o clique zera o badge e devolve o pedido mais novo', () => {
     const tracker = createNewOrderTracker();
     tracker.prime(1);
@@ -86,5 +110,6 @@ describe('pedidos novos ainda não vistos', () => {
       events: [{ type: 'ORDER_CREATED', entityId: 10 }],
     });
     expect(fresh).toMatchObject({ count: 1, playSound: true, newestId: '10' });
+    expect(tracker.acknowledge()).toMatchObject({ acknowledgedId: '10', externalOrder: false });
   });
 });

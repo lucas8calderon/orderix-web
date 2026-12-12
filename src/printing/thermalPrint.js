@@ -3,6 +3,10 @@ import { deliveryForecastText, receiptClockParts } from './deliveryForecast';
 import { getCurrentUser } from '../services/session';
 import { formatCurrency } from '../services/accessControl';
 import { orderNumberLabel } from '../services/salesChannel';
+import { isFood99Order } from '../services/food99Connect';
+import { isIfoodOrder } from '../services/ifoodConnect';
+import { isKeetaOrder } from '../services/keetaConnect';
+import { marketplaceDetailLines } from '../services/marketplaceOrderDetails';
 import { productLineTotal, resolveMandatorySelections } from '../routes/dashboard/atendimento/utils/accountTotals';
 import { apiErrorMessage, ensureDeliveryReceiptRoute } from '../services/deliveryRouteApi';
 import { ensureDeliveryRunLink, isSafeDeliveryRunUrl, regenerateDeliveryRunLink } from '../services/deliveryRunApi';
@@ -132,6 +136,7 @@ function isKitchenCopy(options) {
 
 export function isDeliveryReceiptAccount(account) {
   const orders = account?.orders || [];
+  if (orders.some((order) => isIfoodOrder(order) || isFood99Order(order) || isKeetaOrder(order))) return false;
   return orders.length > 0 && orders.every((order) => fulfillmentMode(order) === 'DELIVERY');
 }
 
@@ -141,6 +146,85 @@ const QR_SVG_PATTERN = /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" (?:width=
 export function safeQrSvg(value) {
   const svg = String(value ?? '').trim();
   return QR_SVG_PATTERN.test(svg) ? svg : '';
+}
+
+function ifoodReceiptLines(order) {
+  if (Array.isArray(order?.items) && order.items.length) {
+    return order.items.map((item) => ({
+      name: item?.name,
+      quantity: item?.quantity,
+      observation: item?.observation,
+      optionsText: item?.optionsText,
+      totalPrice: item?.totalPrice,
+    }));
+  }
+  return (order?.products || []).map((product) => ({
+    name: product?.name,
+    quantity: product?.quantity,
+    observation: product?.observation,
+    optionsText: text(product?.optionsText) || (product?.extras || []).map((extra) => text(extra?.name)).filter(Boolean).join(', '),
+    totalPrice: product?.totalPrice ?? product?.value,
+  }));
+}
+
+function ifoodPaymentLine(order) {
+  const label = text(order?.paymentLabel);
+  if (label) return label;
+  if (order?.paymentSituation === 'PAID_ONLINE') return 'Pago online';
+  if (order?.paymentSituation === 'PAY_ON_DELIVERY') return 'Pagamento na entrega';
+  return '';
+}
+
+function ifoodDeliveryLine(order) {
+  const label = text(order?.deliveryLabel);
+  if (label) return label;
+  if (order?.deliveryMode === 'PLATFORM') return 'Entrega pela plataforma';
+  if (order?.deliveryMode === 'MERCHANT') return 'Entrega da loja';
+  if (order?.deliveryMode === 'PICKUP') return 'Retirada';
+  return '';
+}
+
+function ifoodDisplayCode(order) {
+  return text(order?.externalDisplayCode) || text(order?.displayCode) || text(orderNumberLabel(order));
+}
+
+function ifoodOrderBlock(order) {
+  const code = ifoodDisplayCode(order);
+  const lines = ifoodReceiptLines(order);
+  const payment = ifoodPaymentLine(order);
+  const delivery = ifoodDeliveryLine(order);
+  const total = order?.total != null && order.total !== '' ? order.total : order?.totalAmount;
+  const title = isKeetaOrder(order) ? 'PEDIDO KEETA' : isFood99Order(order) ? 'PEDIDO 99FOOD' : 'PEDIDO IFOOD';
+  return `<section>
+    <h2>${title}</h2>
+    ${code ? `<p>#${escape(code)}</p>` : ''}
+    ${order?.simulated === true ? '<p><strong>PEDIDO SIMULADO — SEM VALOR COMERCIAL</strong></p>' : ''}
+    ${lines.map((item) => {
+      const name = text(item.name) || 'Item';
+      const price = item.totalPrice != null && item.totalPrice !== '' ? `<span>${escape(money(item.totalPrice))}</span>` : '';
+      const complement = text(item.optionsText);
+      const observation = text(item.observation);
+      return `<article><div class="line"><strong>${escape(formatQty(item.quantity))}x ${escape(name)}</strong>${price}</div>
+        ${complement ? `<p>Complemento: ${escape(complement)}</p>` : ''}
+        ${observation ? `<p>Obs.: ${escape(observation)}</p>` : ''}</article>`;
+    }).join('')}
+    ${text(order?.notes) ? `<p><strong>Observação do pedido:</strong> ${escape(order.notes)}</p>` : ''}
+    ${payment ? `<p>Pagamento: ${escape(payment)}</p>` : ''}
+    ${delivery ? `<p>Entrega: ${escape(delivery)}</p>` : ''}
+    ${marketplaceDetailLines(order, { forCourierPaper: true }).map((detail) => (
+      detail.key === 'pickupCode'
+        ? `<p><strong>${escape(detail.label)}: ${escape(detail.value)}</strong></p>`
+        : `<p>${escape(detail.label)}: ${escape(detail.value)}</p>`
+    )).join('')}
+    <div class="line"><strong>TOTAL</strong><span>${escape(money(total))}</span></div>
+    </section>`;
+}
+
+function ifoodReceiptHtml(account) {
+  const orders = account?.orders || [];
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Comanda</title>${CLASSIC_STYLE}</head><body>
+    ${orders.map((order) => ifoodOrderBlock(order)).join('')}
+    </body></html>`;
 }
 
 function routeQrFor(order, options) {
@@ -519,6 +603,12 @@ export async function loadDeliveryReceiptOptions(account, { regenerate = false }
 export function receiptHtml(account, options = {}) {
   const { test = false, placeLabel = '' } = options;
   const orders = account?.orders || [];
+  if (orders.length > 0 && orders.every((order) => isIfoodOrder(order) || isFood99Order(order) || isKeetaOrder(order))) {
+    if (!orders.some((order) => ifoodReceiptLines(order).length > 0)) {
+      throw new Error('Não há itens carregados para imprimir.');
+    }
+    return ifoodReceiptHtml(account);
+  }
   if (!orders.length || !orders.some(o => o.products?.length)) throw new Error('Não há itens carregados para imprimir.');
   if (isDeliveryReceiptAccount(account)) return deliveryReceiptHtml(account, options);
   const paper = resolveThermalPaper(options.paper);

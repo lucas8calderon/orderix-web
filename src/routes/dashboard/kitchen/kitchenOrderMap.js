@@ -148,6 +148,12 @@ export function mapKitchenOrder(order) {
     channelTag: kitchenChannelTag(orderType),
     fulfillment: resolveKitchenFulfillment(order, orderType),
     orderType,
+    /** iFood, 99Food ou Keeta: o avanço vai para a API do marketplace, não para a rota da cozinha. */
+    marketplace: isMarketplaceChannel(orderType),
+    /** Pedido de teste ou do simulador; fica fora do faturamento. */
+    simulated: order.simulated === true,
+    /** MERCHANT quando a loja entrega; plataforma quando o entregador é do marketplace. */
+    deliveredBy: order.externalDeliveredBy || '',
     orderStatus: order.status || 'ACTIVE',
     onlinePayment: order.onlinePayment === true,
     paymentStatus: order.paymentStatus || '',
@@ -160,6 +166,10 @@ export function mapKitchenOrder(order) {
     // Pedido como veio da API, no formato da comanda térmica (o mesmo do atendimento).
     printAccount: { orders: [order] },
   };
+}
+
+export function isMarketplaceChannel(channel) {
+  return channel === 'ifood' || channel === 'food99' || channel === 'keeta';
 }
 
 function recencyMillis(order) {

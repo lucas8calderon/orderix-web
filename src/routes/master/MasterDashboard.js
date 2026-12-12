@@ -38,6 +38,8 @@ import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
 import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
+import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
+import { IfoodAdminIntegrations } from '../dashboard/connect/IfoodAdminIntegrations';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../../commons/components/AppShell';
 import weperLogo from '../../assets/images/weper-logo.png';
@@ -307,6 +309,7 @@ const ADMIN_SECTIONS = {
   contratacoes: PATHS.ADMIN_CONTRATACOES,
   parceiros: PATHS.ADMIN_PARTNERS,
   financeiro: PATHS.ADMIN_FINANCEIRO,
+  integracoes: PATHS.ADMIN_INTEGRACOES,
 };
 
 const ADMIN_TITLES = {
@@ -318,6 +321,7 @@ const ADMIN_TITLES = {
   contratacoes: 'Contratações',
   parceiros: 'Parceiros',
   financeiro: 'Financeiro',
+  integracoes: 'Integrações',
 };
 
 export default function MasterDashboard() {
@@ -429,6 +433,7 @@ export default function MasterDashboard() {
         { key: 'crm', title: 'CRM', icon: <GroupsOutlinedIcon />, to: PATHS.ADMIN_CRM, selected: section === 'crm' },
         { key: 'parceiros', title: 'Parceiros', icon: <HandshakeOutlinedIcon />, to: PATHS.ADMIN_PARTNERS, selected: section === 'parceiros' },
         { key: 'financeiro', title: 'Financeiro', icon: <AccountBalanceOutlinedIcon />, to: PATHS.ADMIN_FINANCEIRO, selected: section === 'financeiro' },
+        { key: 'integracoes', title: 'Integrações', icon: <HubOutlinedIcon />, to: PATHS.ADMIN_INTEGRACOES, selected: section === 'integracoes' },
       ],
     },
   ];
@@ -463,13 +468,13 @@ export default function MasterDashboard() {
           </Box>
         ) : (
           <>
-        {loading && section !== 'assinaturas' && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && (
+        {loading && section !== 'assinaturas' && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && section !== 'integracoes' && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
             <CircularProgress sx={{ color: 'var(--color-primary)' }} />
           </Box>
         )}
 
-        {!loading && error && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && (
+        {!loading && error && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && section !== 'integracoes' && (
           <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" onClick={refetch}>Tentar novamente</Button>}>
             Não foi possível carregar os dados administrativos.
           </Alert>
@@ -504,6 +509,10 @@ export default function MasterDashboard() {
             <MasterFinance />
             <MasterGeoapifyUsage />
           </>
+        )}
+
+        {section === 'integracoes' && (
+          <IfoodAdminIntegrations stores={stores} storesLoading={loading} storesError={error} />
         )}
 
         {!loading && !error && section === 'estabelecimentos' && (

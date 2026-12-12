@@ -9,6 +9,7 @@ import { Employees } from './employees/Employees';
 import { WaiterHome } from './WaiterHome';
 import { Settings } from './settings/Settings';
 import WhatsAppPanel from './whatsapp/WhatsAppPanel';
+import IntegrationsHub from './connect/IntegrationsHub';
 import InventoryPanel from './inventory/Inventory';
 import LoyaltyAdmin from './loyalty/LoyaltyAdmin';
 import MarketingHub from './marketing/MarketingHub';
@@ -34,7 +35,7 @@ const GROUPS = [
   { label: 'Operação', slugs: ['atendimento', 'cozinha', 'garcom'] },
   { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
   { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra', 'whatsapp'] },
-  { label: 'Sistema', slugs: ['configuracoes'] },
+  { label: 'Sistema', slugs: ['integracoes', 'configuracoes'] },
 ];
 
 export default function Dashboard() {
@@ -72,6 +73,7 @@ export default function Dashboard() {
     garcom: <WaiterHome user={user} />,
     configuracoes: <Settings />,
     whatsapp: <WhatsAppPanel />,
+    integracoes: <IntegrationsHub />,
   };
 
   if (!selectedItem) return <Navigate to={getPostLoginPath(user)} replace />;

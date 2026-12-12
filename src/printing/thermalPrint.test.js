@@ -928,3 +928,101 @@ describe('QR do entregador (Automação de pedidos)', () => {
     expect(options.qrModeByOrderId[158]).toBe('delivery-run');
   });
 });
+
+test('cupom iFood traz o código e só marca PEDIDO SIMULADO quando o pedido é simulado', () => {
+  const base = {
+    origin: 'IFOOD',
+    externalDisplayCode: '4821',
+    customerName: 'Ana',
+    items: [{
+      name: 'Smash Burger',
+      quantity: 2,
+      optionsText: 'Adicional de bacon',
+      observation: 'Sem cebola',
+      totalPrice: 59.8,
+    }],
+    paymentLabel: 'Pago online',
+    deliveryLabel: 'Entrega pela plataforma',
+    total: 74.8,
+  };
+  const simulated = receiptHtml({ orders: [{ ...base, simulated: true }] });
+  const real = receiptHtml({ orders: [{ ...base, simulated: false }] });
+  expect(simulated).toContain('PEDIDO IFOOD');
+  expect(simulated).toContain('#4821');
+  expect(simulated).toContain('PEDIDO SIMULADO');
+  expect(simulated).toContain('SEM VALOR COMERCIAL');
+  expect(real).not.toContain('SEM VALOR COMERCIAL');
+  expect(simulated).toContain('2x Smash Burger');
+  expect(simulated).toContain('Adicional de bacon');
+  expect(simulated).toContain('Pago online');
+  expect(simulated).toContain('Entrega pela plataforma');
+  expect(simulated).toContain('74,80');
+  expect(real).toContain('PEDIDO IFOOD');
+  expect(real).not.toContain('PEDIDO SIMULADO');
+});
+
+test('cupom iFood traz bandeira, cupom e código de coleta, sem CPF quando o entregador é do iFood', () => {
+  const order = {
+    origin: 'IFOOD',
+    externalDisplayCode: '4821',
+    items: [{ name: 'Combo fictício', quantity: 1, totalPrice: 40 }],
+    total: 40,
+    deliveryMode: 'PLATFORM',
+    cardBrand: 'VISA',
+    pickupCode: '1234',
+    benefits: 'Desconto de R$ 5,00 no pedido, pago por iFood (R$ 5,00)',
+    customerDocument: '00000000000',
+    deliveryAddress: 'Rua Fictícia, 10',
+  };
+  const html = receiptHtml({ orders: [order] });
+  expect(html).toContain('Bandeira: Visa');
+  expect(html).toContain('Código de coleta: 1234');
+  expect(html).toContain('pago por iFood');
+  expect(html).not.toContain('000.000.000-00');
+  expect(html).not.toContain('Rua Fictícia');
+
+  const own = receiptHtml({ orders: [{ ...order, deliveryMode: 'MERCHANT', changeFor: 50 }] });
+  expect(own).toContain('CPF/CNPJ na nota: 000.000.000-00');
+  expect(own).toContain('Endereço: Rua Fictícia, 10');
+  expect(own).toContain('Troco para: R$ 50,00 (devolver R$ 10,00)');
+});
+
+test('cupom 99Food usa o título próprio e marca simulado só quando a API diz', () => {
+  const base = {
+    origin: 'FOOD99',
+    externalDisplayCode: '9901',
+    customerName: 'Cliente fictício',
+    items: [{ name: 'Combo fictício', quantity: 1, totalPrice: 35 }],
+    total: 35,
+  };
+  const simulated = receiptHtml({ orders: [{ ...base, simulated: true }] });
+  const real = receiptHtml({ orders: [{ ...base, simulated: false }] });
+  expect(simulated).toContain('PEDIDO 99FOOD');
+  expect(simulated).toContain('PEDIDO SIMULADO');
+  expect(simulated).not.toContain('PEDIDO IFOOD');
+  expect(real).toContain('PEDIDO 99FOOD');
+  expect(real).not.toContain('PEDIDO SIMULADO');
+});
+
+test('cupom Keeta usa o título próprio, marca simulado e não imprime dado pessoal', () => {
+  const html = receiptHtml({
+    orders: [{
+      origin: 'KEETA',
+      externalDisplayCode: 'K7001',
+      simulated: true,
+      customerName: 'Cliente fictício',
+      customerPhone: '11999998888',
+      document: '12345678900',
+      items: [{ name: 'Combo fictício', quantity: 1, optionsText: 'Molho extra', totalPrice: 35 }],
+      total: 35,
+    }],
+  });
+  expect(html).toContain('PEDIDO KEETA');
+  expect(html).toContain('PEDIDO SIMULADO');
+  expect(html).toContain('#K7001');
+  expect(html).toContain('Molho extra');
+  expect(html).not.toContain('11999998888');
+  expect(html).not.toContain('12345678900');
+  expect(html).not.toContain('PEDIDO IFOOD');
+  expect(html).not.toContain('PEDIDO 99FOOD');
+});

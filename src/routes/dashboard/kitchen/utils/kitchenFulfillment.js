@@ -6,6 +6,9 @@ const CHANNEL_TAGS = {
   comanda: 'Comanda',
   balcao: 'Balcão',
   pedido_cliente: 'Pedido por cliente',
+  ifood: 'iFood',
+  food99: '99Food',
+  keeta: 'Keeta',
 };
 
 export function kitchenChannelTag(channel) {

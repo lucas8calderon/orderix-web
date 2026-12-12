@@ -34,7 +34,11 @@ function CardHeader({ order, showSla }) {
     <>
       <div className="kds-card__top">
         <span className="kds-card__number">{order.orderNumber}</span>
-        <span className="kds-tag kds-tag--channel">{order.channelTag}</span>
+        <span
+          className={`kds-tag kds-tag--channel${order.marketplace ? ` kds-tag--marketplace kds-tag--${order.orderType}` : ''}`}
+        >
+          {order.channelTag}
+        </span>
       </div>
       <div className="kds-card__customer" title={order.customerName}>
         <PersonIcon className="kds-card__customer-icon" aria-hidden />
@@ -43,6 +47,7 @@ function CardHeader({ order, showSla }) {
           {order.placeLabel ? <span className="kds-card__place"> · {order.placeLabel}</span> : null}
         </span>
         {order.promoLabel ? <span className="kds-tag kds-tag--promo">{order.promoLabel}</span> : null}
+        {order.simulated ? <span className="kds-tag kds-tag--simulated">Simulado</span> : null}
       </div>
       <div className="kds-card__meta">
         {finishedWithSla ? null : <KitchenElapsed order={order} neutral={showSla} decorridos={showSla} />}

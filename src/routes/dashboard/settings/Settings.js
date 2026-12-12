@@ -42,6 +42,7 @@ import { OrderAutomationSection } from './components/OrderAutomationSection';
 import './Settings.css';
 import { isDesktop } from '../../../desktop/desktopBridge';
 import { SettingsFinder } from './components/SettingsFinder';
+import IntegrationsHub from '../connect/IntegrationsHub';
 
 const DesktopSettingsSection = lazy(() => import('../../../desktop/DesktopSettingsSection'));
 
@@ -50,7 +51,6 @@ const SECTION_SAVE_TARGET = {
   horarios: 'hours',
   vendas: 'paymentMethods',
   pagamentos: 'paymentMethods',
-  integracoes: 'paymentMethods',
   taxas: 'serviceFee',
   'cardapio-digital': 'publicMenu',
 };
@@ -331,8 +331,14 @@ export function Settings() {
       break;
     case 'vendas':
     case 'pagamentos':
-    case 'integracoes':
       sectionContent = paymentsSection;
+      break;
+    case 'integracoes':
+      sectionContent = (
+        <div className="settings-section-stack">
+          <IntegrationsHub />
+        </div>
+      );
       break;
     case 'canais':
     case 'delivery':

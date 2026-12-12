@@ -110,6 +110,7 @@ export const PATHS = {
   APP_COLABORADORES: '/app/colaboradores',
   APP_CONFIGURACOES: '/app/configuracoes',
   APP_WHATSAPP: '/app/whatsapp',
+  APP_INTEGRACOES: '/app/integracoes',
   APP_GARCOM: '/app/garcom',
   ADMIN: '/admin',
   ADMIN_DASHBOARD: '/admin/dashboard',
@@ -122,6 +123,7 @@ export const PATHS = {
   ADMIN_CONTRATACOES: '/admin/contratacoes',
   ADMIN_PARTNERS: '/admin/parceiros',
   ADMIN_FINANCEIRO: '/admin/financeiro',
+  ADMIN_INTEGRACOES: '/admin/integracoes',
   LEGACY_DASHBOARD: '/dashboard',
   LEGACY_MASTER: '/master/dashboard',
   PUBLIC_MENU: '/cardapio',
@@ -173,6 +175,7 @@ const STORE_ADMIN_APP_ROUTES = [
   PATHS.APP_COLABORADORES,
   PATHS.APP_CONFIGURACOES,
   PATHS.APP_WHATSAPP,
+  PATHS.APP_INTEGRACOES,
 ];
 
 const PLATFORM_ADMIN_ROUTES = [
@@ -185,6 +188,7 @@ const PLATFORM_ADMIN_ROUTES = [
   PATHS.ADMIN_CONTRATACOES,
   PATHS.ADMIN_PARTNERS,
   PATHS.ADMIN_FINANCEIRO,
+  PATHS.ADMIN_INTEGRACOES,
 ];
 
 /** Área autenticada do parceiro. Login, recuperação e redefinição são públicos. */

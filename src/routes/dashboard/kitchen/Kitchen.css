@@ -314,6 +314,27 @@
   color: var(--color-primary);
 }
 
+/* Pedidos de marketplace: tag com a cor da marca, para bater o olho e saber a origem. */
+.kds-tag--marketplace {
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.kds-tag--ifood {
+  background: #EA1D2C;
+  color: #fff;
+}
+
+.kds-tag--food99 {
+  background: #111111;
+  color: #FFE14A;
+}
+
+.kds-tag--keeta {
+  background: #F5C518;
+  color: #111111;
+}
+
 .kds-tag--entrega {
   background: var(--kds-orange-bg);
   color: var(--kds-orange-text);
@@ -334,6 +355,13 @@
   background: var(--kds-green-bg);
   color: var(--kds-green-text);
   margin-left: auto;
+}
+
+.kds-tag--simulated {
+  background: transparent;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
+  margin-left: 4px;
 }
 
 .kds-card__customer {

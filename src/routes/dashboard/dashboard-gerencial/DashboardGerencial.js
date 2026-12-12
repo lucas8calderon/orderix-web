@@ -33,13 +33,24 @@ import { PageHeader } from '../../../commons/components/PageHeader';
 import { EmptyState } from '../../../commons/components/EmptyState';
 import { StatusBadge } from '../../../commons/components/StatusBadge';
 
+const CHANNEL_LABELS = {
+  WEPER: 'Weper',
+  IFOOD: 'iFood',
+  FOOD99: '99Food',
+  KEETA: 'Keeta',
+};
+
+function channelLabel(origin) {
+  return CHANNEL_LABELS[origin] || origin || 'Origem';
+}
+
 const PRODUCT_SORTS = [
   { id: 'qty', label: 'Mais vendidos' },
   { id: 'revenue', label: 'Maior faturamento' },
   { id: 'least', label: 'Menos vendidos' },
 ];
 
-const STATUS_CLASS = { NEW: 'info', IN_PREPARATION: 'warning', READY: 'success', DELIVERED: 'neutral', FINALIZED: 'neutral', CLOSED: 'neutral', CANCELED: 'danger' };
+const STATUS_CLASS = { NEW: 'info', IN_PREPARATION: 'warning', READY: 'success', DELIVERED: 'neutral', FINALIZED: 'neutral', CLOSED: 'neutral', CANCELED: 'danger', CANCELLED: 'danger' };
 
 function formatChange(changePercent) {
   const value = Number(changePercent) || 0;
@@ -220,6 +231,15 @@ export function DashboardGerencial({ onNavigate }) {
         />
       </Box>
 
+      {(overview.channels || []).length > 0 ? (
+        <Box className="overview-period-chips" aria-label="Pedidos por origem" sx={{ mt: 2 }}>
+          {overview.channels.map((channel) => (
+            <span key={channel.origin} className="overview-chip">
+              {channelLabel(channel.origin)} · {channel.quantity ?? 0} · {formatCurrency(channel.total)}
+            </span>
+          ))}
+        </Box>
+      ) : null}
 
       {alerts.length > 0 && (
         <Card className="overview-alerts" elevation={0}>

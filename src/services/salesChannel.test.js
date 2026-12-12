@@ -42,6 +42,26 @@ describe('salesChannel', () => {
     expect(kitchenLocationLabel({ ...lojaNova, orderSource: 'CUSTOMER_ORDER' })).toBe('#1');
   });
 
+  it('não classifica pedido iFood como balcão', () => {
+    expect(resolveSalesChannel({ origin: 'IFOOD', tableId: 999, waiterId: 999 })).toBe('ifood');
+    expect(resolveSalesChannel({ salesChannel: 'ifood' })).toBe('ifood');
+    expect(resolveSalesChannel({ origin: 'WEPER' })).toBe('balcao');
+    expect(salesChannelLabel('ifood')).toBe('iFood');
+    expect(isSalesChannel('ifood')).toBe(true);
+    expect(kitchenLocationLabel({ origin: 'IFOOD', externalDisplayCode: '4821' })).toBe('iFood #4821');
+    expect(resolveSalesChannel({ origin: 'FOOD99', salesChannel: 'balcao' })).toBe('food99');
+    expect(salesChannelLabel('food99')).toBe('99Food');
+    expect(kitchenLocationLabel({ origin: 'FOOD99', externalDisplayCode: '9901' })).toBe('99Food #9901');
+    expect(resolveSalesChannel({ origin: 'KEETA', salesChannel: 'balcao' })).toBe('keeta');
+    expect(kitchenLocationLabel({ origin: 'KEETA', externalDisplayCode: 'K7001' })).toBe('Keeta #K7001');
+    expect(resolveSalesChannel({
+      salesChannel: 'delivery',
+      orderSource: 'IFOOD',
+      tableId: 999,
+      waiterId: 999,
+    })).toBe('ifood');
+  });
+
   it('pedido sem número diário continua mostrando o id', () => {
     expect(orderNumberLabel({ id: 166 })).toBe('166');
     expect(orderNumberLabel({})).toBe('');
