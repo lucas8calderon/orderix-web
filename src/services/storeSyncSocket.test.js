@@ -96,4 +96,34 @@ describe('storeSyncSocket', () => {
 
     stop();
   });
+
+  it('internet voltou ou computador acordou: troca a conexão na hora e busca o que perdeu', () => {
+    const listener = jest.fn();
+    const stop = subscribeStoreSync(listener);
+    const first = FakeSocket.last;
+    first.onopen();
+    first.receive('CONNECTED\n\n\0');
+    expect(listener).not.toHaveBeenCalled();
+
+    window.dispatchEvent(new Event('online'));
+    const second = FakeSocket.last;
+    expect(second).not.toBe(first);
+    expect(first.closed).toBe(true);
+    second.receive('CONNECTED\n\n\0');
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    // Funcionando normalmente, não fica trocando de conexão.
+    jest.advanceTimersByTime(10 * 60 * 1000);
+    expect(FakeSocket.last).toBe(second);
+
+    // Dormiu 10 minutos: o relógio pula sem os timers rodarem.
+    jest.setSystemTime(Date.now() + 10 * 60 * 1000);
+    jest.advanceTimersByTime(30000);
+    expect(FakeSocket.last).not.toBe(second);
+
+    stop();
+    const last = FakeSocket.last;
+    window.dispatchEvent(new Event('online'));
+    expect(FakeSocket.last).toBe(last);
+  });
 });

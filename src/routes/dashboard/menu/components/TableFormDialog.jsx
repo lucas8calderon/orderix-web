@@ -38,10 +38,10 @@ export function TableFormDialog({
     } = useContext(TablesContext);
   const { successSavingTable } = usePostTables();
  
- const [tableNumber, setTableNumber ] = useState();
- const [tableCapacity, setTableCapacity] = useState();
- const [tableIsAvailable, setTableIsAvailable] = useState();
- const [showAlert, setShowAlert] = useState();
+ const [tableNumber, setTableNumber ] = useState("");
+ const [tableCapacity, setTableCapacity] = useState("");
+ const [tableIsAvailable, setTableIsAvailable] = useState("");
+ const [showAlert, setShowAlert] = useState(false);
  const dialogProps = useDialogResponsiveProps();
 
   const handleTableSave = () => {

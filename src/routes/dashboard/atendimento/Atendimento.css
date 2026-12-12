@@ -130,7 +130,7 @@
 /* Busca e categorias acompanham a rolagem do catálogo. */
 .counter-pos__filters {
   position: sticky;
-  top: 0;
+  top: var(--shell-header-height, 0px);
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -193,13 +193,13 @@
 
 .counter-pos__cart {
   position: sticky;
-  top: 8px;
-  max-height: calc(100vh - 148px);
-  min-height: 420px;
+  top: calc(var(--shell-header-height, 0px) + 8px);
+  max-height: calc(100vh - var(--shell-header-height, 0px) - 24px);
+  min-height: min(420px, calc(100vh - var(--shell-header-height, 0px) - 24px));
 }
 
 .counter-pos__cart > section {
-  max-height: calc(100vh - 148px);
+  max-height: inherit;
 }
 
 .counter-pos__bar {

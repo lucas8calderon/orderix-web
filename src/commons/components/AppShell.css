@@ -1,4 +1,6 @@
+/* Altura do cabeçalho fixo: quem usa position: sticky dentro da página encosta nele, não atrás dele. */
 .weper-shell {
+  --shell-header-height: 64px;
   display: flex;
   min-height: 100dvh;
   background: var(--color-bg);
@@ -148,11 +150,9 @@
 .weper-shell-group-label {
   margin: 0;
   padding: 8px 12px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
   white-space: nowrap;
   color: var(--shell-nav-label);
 }
@@ -321,7 +321,7 @@
 
 .weper-shell-toolbar {
   gap: 8px;
-  min-height: 64px !important;
+  min-height: var(--shell-header-height) !important;
   padding: 0 16px !important;
 }
 
@@ -356,7 +356,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  height: calc(100dvh - 64px);
+  height: calc(100dvh - var(--shell-header-height));
   overflow: hidden;
 }
 
@@ -410,10 +410,8 @@
   border-radius: 999px;
   background: #dcfce7;
   color: #166534;
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 1.5;
 }
 

@@ -1,23 +1,13 @@
 import * as React from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Box, CircularProgress } from '@mui/material';
 import { dashboardItems } from './listItems';
-import { DashboardGerencial } from './dashboard-gerencial/DashboardGerencial';
-import { Menu } from './menu/Menu';
-import { Atendimento } from './atendimento/Atendimento';
-import { Kitchen } from './kitchen/Kitchen';
-import { Employees } from './employees/Employees';
-import { WaiterHome } from './WaiterHome';
-import { Settings } from './settings/Settings';
-import WhatsAppPanel from './whatsapp/WhatsAppPanel';
-import IntegrationsHub from './connect/IntegrationsHub';
-import InventoryPanel from './inventory/Inventory';
-import LoyaltyAdmin from './loyalty/LoyaltyAdmin';
-import MarketingHub from './marketing/MarketingHub';
-import FirstPurchaseAdmin from './marketing/FirstPurchaseAdmin';
+import { DASHBOARD_SCREENS, preloadScreens } from './dashboardScreens';
 import FirstPurchaseSuggestion from './marketing/FirstPurchaseSuggestion';
 import { getCurrentUser, logout } from '../../services/authService';
 import { canAccessRoute, getPostLoginPath, getRoleLabel, getVisibleDashboardItems, PATHS } from '../../services/accessControl';
 import { AppShell } from '../../commons/components/AppShell';
+import { ErrorBoundary } from '../../commons/errors/ErrorBoundary';
 import { GraceBillingNotice } from './GraceBillingNotice';
 import { NewOrderAlert } from './newOrderAlert/NewOrderAlert';
 import { DesktopRuntime } from '../../desktop/DesktopRuntime';
@@ -38,6 +28,14 @@ const GROUPS = [
   { label: 'Sistema', slugs: ['integracoes', 'configuracoes'] },
 ];
 
+function ScreenLoading() {
+  return (
+    <Box role="status" aria-label="Carregando a tela" sx={{ display: 'flex', justifyContent: 'center', py: 12 }}>
+      <CircularProgress size={32} />
+    </Box>
+  );
+}
+
 export default function Dashboard() {
   const user = getCurrentUser();
   const visibleItems = getVisibleDashboardItems(user, dashboardItems)
@@ -47,6 +45,19 @@ export default function Dashboard() {
   const [navIntent, setNavIntent] = React.useState(null);
   const selectedItem = visibleItems.find((item) => item.slug === section);
   const onboarding = useOnboarding(user);
+  const storeName = user?.storeName || 'Weper';
+  const screenTitle = selectedItem?.title;
+
+  // Quem trabalha com várias abas (caixa, cozinha, cardápio) precisa saber qual é qual.
+  React.useEffect(() => {
+    if (!screenTitle) return undefined;
+    const previous = document.title;
+    document.title = `${screenTitle} | ${storeName}`;
+    return () => { document.title = previous; };
+  }, [screenTitle, storeName]);
+
+  const visibleSlugs = visibleItems.map((item) => item.slug).join(',');
+  React.useEffect(() => preloadScreens(visibleSlugs.split(',')), [visibleSlugs]);
 
   const goToScreen = (title, intent) => {
     const item = visibleItems.find((entry) => entry.title === title);
@@ -60,23 +71,14 @@ export default function Dashboard() {
     navigate(PATHS.LOGIN);
   };
 
-  const screens = {
-    dashboard: <DashboardGerencial onNavigate={goToScreen} />,
-    colaboradores: <Employees />,
-    produtos: <Menu />,
-    estoque: <InventoryPanel />,
-    fidelizacao: <LoyaltyAdmin />,
-    marketing: <MarketingHub />,
-    'primeira-compra': <FirstPurchaseAdmin />,
-    atendimento: <Atendimento />,
-    cozinha: <Kitchen initialFilter={navIntent?.kitchenFilter} />,
-    garcom: <WaiterHome user={user} />,
-    configuracoes: <Settings />,
-    whatsapp: <WhatsAppPanel />,
-    integracoes: <IntegrationsHub />,
+  const screenProps = {
+    dashboard: { onNavigate: goToScreen },
+    cozinha: { initialFilter: navIntent?.kitchenFilter },
+    garcom: { user },
   };
 
   if (!selectedItem) return <Navigate to={getPostLoginPath(user)} replace />;
+  const Screen = DASHBOARD_SCREENS[selectedItem.slug];
 
   const groupedSlugs = new Set(GROUPS.flatMap((group) => group.slugs));
   const groups = GROUPS.map((group) => ({
@@ -129,7 +131,6 @@ export default function Dashboard() {
     >
       <GraceBillingNotice />
       {selectedItem.slug === 'dashboard' && <section className="workspace-launchpad" aria-label="Acessos rápidos">
-        <div className="workspace-launchpad__intro"><span>Seu centro de controle</span><strong>Vamos cuidar do seu negócio.</strong><p>Acompanhe os resultados e vá direto para a próxima tarefa.</p></div>
         <div className="workspace-launchpad__links">{visibleItems.filter(item => ['atendimento', 'cozinha', 'produtos', 'configuracoes'].includes(item.slug)).map(item => <Link key={item.slug} to={item.path}>{item.icon}<span>{item.title}</span></Link>)}</div>
       </section>}
       {selectedItem.slug === 'dashboard' ? <FirstPurchaseSuggestion /> : null}
@@ -140,7 +141,11 @@ export default function Dashboard() {
           onAcknowledge={onboarding.acknowledgeChecklist}
         />
       ) : null}
-      {screens[selectedItem.slug]}
+      <ErrorBoundary resetKey={selectedItem.slug}>
+        <React.Suspense fallback={<ScreenLoading />}>
+          {Screen ? <Screen {...screenProps[selectedItem.slug]} /> : null}
+        </React.Suspense>
+      </ErrorBoundary>
       <NewOrderAlert />
       <DesktopRuntime />
       {onboarding.eligible ? (

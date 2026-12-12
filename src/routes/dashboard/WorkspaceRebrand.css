@@ -1,7 +1,6 @@
 /* Establishment workspace. Keeps the master panel and public pages isolated. */
-.weper-establishment { --workspace-accent: #2563eb; }
+.weper-establishment { --workspace-accent: #2563eb; --shell-header-height: 76px; }
 .weper-establishment .weper-shell-main { padding: 32px; max-width: 1680px; }
-.weper-establishment .weper-shell-toolbar { min-height: 76px !important; }
 .weper-establishment .weper-shell-context { display: flex; align-items: center; gap: 14px; }
 .weper-establishment .weper-shell-context-title { font-size: 15px !important; }
 .weper-establishment .weper-shell-context-hint { border-left: 1px solid var(--color-border); padding-left: 14px; }
@@ -15,14 +14,13 @@ html[data-theme="dark"] .weper-establishment .weper-nav-item.Mui-selected .weper
 .weper-establishment .MuiButton-containedPrimary { background: #2563eb; color: white; }
 .weper-establishment .MuiOutlinedInput-root { border-radius: 9px; }
 .weper-establishment .MuiAlert-root { border-radius: 12px; }
-.workspace-launchpad { display: grid; grid-template-columns: 1.1fr 2fr; gap: 24px; align-items: center; padding: 25px 28px; margin-bottom: 28px; background: #112749; color: #fff; border-radius: 16px; }
-.workspace-launchpad__intro span { display: block; font-size: 10px; letter-spacing: .14em; color: #abc8ff; margin-bottom: 8px; text-transform: uppercase; }
-.workspace-launchpad__intro strong { font-size: 21px; font-weight: 600; letter-spacing: -.025em; }
-.workspace-launchpad__intro p { font-size: 12px; line-height: 1.7; color: #c1d0e7; margin: 8px 0 0; }
-.workspace-launchpad__links { display: flex; flex-wrap: wrap; gap: 10px; }
-.workspace-launchpad__links a { display: flex; flex: 1 1 120px; flex-direction: column; gap: 10px; text-decoration: none; font-size: 12px; font-weight: 600; color: #fff; padding: 16px; border: 1px solid #ffffff25; border-radius: 10px; background: #ffffff08; }
-.workspace-launchpad__links a:hover { background: #ffffff18; border-color: #8bb2f7; }
-.workspace-launchpad__links svg { width: 21px; height: 21px; color: #a9c8ff; }
+/* Atalhos do dia: uma linha, para os números do período aparecerem sem rolar. */
+.workspace-launchpad { margin-bottom: 24px; }
+.workspace-launchpad__links { display: flex; flex-wrap: wrap; gap: 8px; }
+.workspace-launchpad__links a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-surface); color: var(--color-text-primary); font-size: 14px; font-weight: 500; text-decoration: none; transition: border-color 160ms ease; }
+.workspace-launchpad__links a:hover { border-color: var(--color-primary); }
+.workspace-launchpad__links a:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.workspace-launchpad__links svg { width: 20px; height: 20px; color: var(--color-primary); }
 .weper-establishment .overview-metrics { gap: 18px; }
 .weper-establishment .overview-metric-card { border: 1px solid var(--color-border); border-top: 3px solid #2563eb; border-radius: 13px !important; }
 .weper-establishment .overview-metric-content { padding: 24px !important; }
@@ -93,8 +91,8 @@ html[data-theme="dark"] .weper-establishment .weper-nav-item.Mui-selected .weper
 .inventory-product__status.is-out { color: #991b1b; background: #fee2e2; }
 .inventory-product__status.is-ok { color: #166534; background: #dcfce7; }
 .inventory-movements { border-top: 1px solid var(--color-border); margin-top: 28px; }
-@media(max-width:1100px) { .workspace-launchpad { grid-template-columns: 1fr; }.weper-establishment .settings-identity { grid-template-columns: 1fr; }.weper-establishment .settings-identity__banner { min-height: 140px; max-height: 190px; }.weper-establishment .settings-hub-split { grid-template-columns: 1fr; }.settings-finder { grid-template-columns: 1fr; } }
-@media(max-width:700px) { .weper-establishment .weper-shell-main { padding: 20px 16px; }.weper-establishment .weper-shell-toolbar { min-height: 64px !important; }.weper-establishment .weper-shell-context { display: block; }.weper-establishment .weper-shell-context-hint { border: 0; padding: 0; }.weper-establishment .weper-page-header h1,.weper-establishment .settings-title { font-size: 25px !important; }.workspace-launchpad { padding: 22px; }.workspace-launchpad__links a { flex-basis: 100px; }.weper-establishment .settings-nav__track { grid-template-columns: repeat(2,minmax(0,1fr)); }.weper-establishment .settings-hub-grid { grid-template-columns: 1fr; }.settings-finder { padding: 18px; }.settings-finder__results { grid-template-columns: 1fr; }.inventory-summary { gap: 8px; }.inventory-summary>div { padding: 14px 10px; }.inventory-summary span { font-size: 11px; }.inventory-product { align-items: flex-start; flex-direction: column; } }
+@media(max-width:1100px) { .weper-establishment .settings-identity { grid-template-columns: 1fr; }.weper-establishment .settings-identity__banner { min-height: 140px; max-height: 190px; }.weper-establishment .settings-hub-split { grid-template-columns: 1fr; }.settings-finder { grid-template-columns: 1fr; } }
+@media(max-width:700px) { .weper-establishment .weper-shell-main { padding: 20px 16px; }.weper-establishment { --shell-header-height: 64px; }.weper-establishment .weper-shell-context { display: block; }.weper-establishment .weper-shell-context-hint { border: 0; padding: 0; }.weper-establishment .weper-page-header h1,.weper-establishment .settings-title { font-size: 25px !important; }.workspace-launchpad__links a { flex: 1 1 140px; }.weper-establishment .settings-nav__track { grid-template-columns: repeat(2,minmax(0,1fr)); }.weper-establishment .settings-hub-grid { grid-template-columns: 1fr; }.settings-finder { padding: 18px; }.settings-finder__results { grid-template-columns: 1fr; }.inventory-summary { gap: 8px; }.inventory-summary>div { padding: 14px 10px; }.inventory-summary span { font-size: 11px; }.inventory-product { align-items: flex-start; flex-direction: column; } }
 @media(prefers-reduced-motion:reduce) { .weper-establishment *, .weper-establishment *::after { transition: none !important; scroll-behavior: auto !important; } }
 
 .weper-establishment .settings-nav__track { margin: 0; border: 0; }
@@ -109,7 +107,7 @@ html[data-theme="dark"] .weper-establishment .weper-nav-item.Mui-selected .weper
 .weper-establishment .weper-filter-bar { background: var(--color-surface); padding: 16px; border-radius: 12px; border: 1px solid var(--color-border); margin-bottom: 22px; }
 .weper-establishment .MuiTableContainer-root { border-radius: 12px; }
 .weper-establishment .MuiTableHead-root { background: var(--color-bg); }
-.weper-establishment .MuiTableHead-root .MuiTableCell-root { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding-block: 16px; color: var(--color-text-secondary); }
+.weper-establishment .MuiTableHead-root .MuiTableCell-root { font-size: 13px; font-weight: 600; padding-block: 14px; color: var(--color-text-primary); }
 .weper-establishment .MuiTableBody-root .MuiTableCell-root { padding-block: 17px; }
 @media(max-width:1200px) { .payment-channel-grid { grid-template-columns: 1fr; }.weper-establishment .payment-channel-timing { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }.weper-establishment .payment-channel-timing>.setting-label,.weper-establishment .payment-channel-timing>.setting-hint { grid-column: 1/-1; }.weper-establishment .payment-channel-timing>.setting-label { margin: 0; } }
 @media(max-width:700px) { .weper-establishment .payment-channel-timing { display: block; }.weper-establishment .payment-channel-timing>.setting-label { margin-bottom: 20px; }.weper-establishment .settings-card .card-header { flex-wrap: wrap; }.weper-establishment .settings-card .save-button { min-width: 100px; } }
@@ -118,9 +116,32 @@ html[data-theme="dark"] .weper-establishment .weper-nav-item.Mui-selected .weper
 
 /* Celular: categorias de Configurações em uma linha rolável, sem ocupar meia tela. */
 @media (max-width: 700px) {
-  .weper-establishment .settings-nav { position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 8px 16px; background: var(--color-bg); }
+  .weper-establishment .settings-nav { position: sticky; top: var(--shell-header-height); z-index: 5; margin: 0 -16px; padding: 8px 16px; background: var(--color-bg); }
   .weper-establishment .settings-nav__track { display: flex; grid-template-columns: none; overflow-x: auto; gap: 8px; scrollbar-width: none; }
   .weper-establishment .settings-nav__tab { flex: 0 0 auto; min-height: 40px; padding: 8px 14px; border-radius: 999px; white-space: nowrap; }
   .weper-establishment .settings-nav__label { display: none; }
   .weper-establishment .settings-nav__label-short { display: inline; }
+}
+
+/*
+ * Tela baixa (notebook 1366x768, Weper Desktop na janela mínima): o cabeçalho e o título encolhem
+ * para o trabalho aparecer sem rolar. Só espaçamento; nenhum controle some.
+ */
+@media (min-width: 701px) and (max-height: 820px) {
+  .weper-establishment { --shell-header-height: 56px; }
+  .weper-establishment .weper-shell-brand { min-height: 56px; }
+  .weper-establishment .weper-shell-main { padding: 16px 24px 24px; }
+  .weper-establishment .weper-page-header { padding-bottom: 12px; margin-bottom: 16px; }
+  .weper-establishment .weper-page-header h1, .weper-establishment .settings-title { font-size: 22px !important; }
+  .weper-establishment .weper-nav-item.MuiListItemButton-root { min-height: 40px; }
+  .weper-establishment .weper-shell-group + .weper-shell-group { margin-top: 4px; }
+  .weper-establishment .weper-shell-group-label { padding-block: 4px; }
+  .weper-establishment .weper-shell-group-divider { margin-bottom: 4px; }
+  .weper-establishment .atendimento-container { padding-top: 0; }
+  /* As abas logo abaixo já dizem o que a descrição do Atendimento repete. */
+  .weper-establishment .atendimento-content > .weper-page-header { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+  .weper-establishment .atendimento-content > .weper-page-header p { display: none; }
+  .weper-establishment .cash-bar { padding: 8px 16px; margin-bottom: 0; }
+  .weper-establishment .atendimento-modes { margin-bottom: 4px; }
+  .weper-establishment .counter-pos__filters { gap: 8px; padding: 4px 0; }
 }

@@ -6,13 +6,17 @@ export const PDV_CATEGORY_LAYOUT_KEY = 'weper.pdv.categoryLayout';
 export const CATEGORY_LAYOUT_CARDS = 'cards';
 export const CATEGORY_LAYOUT_CHIPS = 'chips';
 
-export function readPdvCategoryLayout(storage = sessionStorage) {
+/** Abaixo disto, os cards de categoria empurram os produtos para fora da tela. */
+export const SHORT_SCREEN_HEIGHT = 760;
+
+/** Sem escolha feita, tela baixa começa em Chips; a escolha do operador sempre vence. */
+export function readPdvCategoryLayout(storage = sessionStorage, screenHeight = window.innerHeight) {
+  const fallback = screenHeight < SHORT_SCREEN_HEIGHT ? CATEGORY_LAYOUT_CHIPS : CATEGORY_LAYOUT_CARDS;
   try {
-    return storage.getItem(PDV_CATEGORY_LAYOUT_KEY) === CATEGORY_LAYOUT_CHIPS
-      ? CATEGORY_LAYOUT_CHIPS
-      : CATEGORY_LAYOUT_CARDS;
+    const stored = storage.getItem(PDV_CATEGORY_LAYOUT_KEY);
+    return [CATEGORY_LAYOUT_CARDS, CATEGORY_LAYOUT_CHIPS].includes(stored) ? stored : fallback;
   } catch {
-    return CATEGORY_LAYOUT_CARDS;
+    return fallback;
   }
 }
 

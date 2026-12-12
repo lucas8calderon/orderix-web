@@ -10,6 +10,8 @@ import { getCurrentUser, getToken } from './session';
  *
  * Uma conexão por aba, aberta enquanto houver alguém escutando. Se cair, reconecta com espera
  * crescente (3 s até 30 s), e as telas voltam ao polling rápido enquanto isso (startAdaptivePoll).
+ * Quando a internet volta ou o computador acorda, abre outra na hora: a antiga pode ter morrido sem
+ * avisar, e as telas ficariam no polling lento achando que o tempo real funciona.
  */
 
 const pingListeners = new Set();
@@ -18,6 +20,13 @@ let socket = null;
 let connected = false;
 let retryMs = 3000;
 let retryTimer = null;
+let catchUp = false;
+let wakeTimer = null;
+let lastTickAt = 0;
+
+const WAKE_CHECK_MS = 30000;
+// Aba em segundo plano tem o timer espaçado para até 1 min; acima disso, o computador dormiu.
+const WAKE_GAP_MS = 150000;
 
 const frame = (command, headers = {}) => `${command}\n${Object.entries(headers)
   .map(([key, value]) => `${key}:${value}`)
@@ -51,6 +60,11 @@ function handleFrames(ws, raw, storeId) {
       ws.send(frame('SUBSCRIBE', { id: `store-${storeId}`, destination: `/topic/store/${storeId}/sync` }));
       retryMs = 3000;
       setConnected(true);
+      if (catchUp) {
+        // O que mudou durante a queda não gera ping: busca agora.
+        catchUp = false;
+        pingListeners.forEach((listener) => listener());
+      }
     } else if (command === 'MESSAGE') {
       pingListeners.forEach((listener) => listener());
     } else if (command === 'ERROR') {
@@ -84,8 +98,41 @@ function connect() {
   ws.onerror = () => ws.close();
 }
 
+function reconnectNow() {
+  if (pingListeners.size === 0) return;
+  window.clearTimeout(retryTimer);
+  retryTimer = null;
+  retryMs = 3000;
+  catchUp = true;
+  const stale = socket;
+  socket = null;
+  setConnected(false);
+  if (stale) stale.close();
+  connect();
+}
+
+function watchWake() {
+  if (wakeTimer) return;
+  lastTickAt = Date.now();
+  window.addEventListener('online', reconnectNow);
+  wakeTimer = window.setInterval(() => {
+    const now = Date.now();
+    const slept = now - lastTickAt > WAKE_GAP_MS;
+    lastTickAt = now;
+    if (slept) reconnectNow();
+  }, WAKE_CHECK_MS);
+}
+
+function stopWatchingWake() {
+  window.removeEventListener('online', reconnectNow);
+  window.clearInterval(wakeTimer);
+  wakeTimer = null;
+  catchUp = false;
+}
+
 function disconnectIfIdle() {
   if (pingListeners.size > 0) return;
+  stopWatchingWake();
   if (retryTimer) {
     window.clearTimeout(retryTimer);
     retryTimer = null;
@@ -100,6 +147,7 @@ function disconnectIfIdle() {
 export function subscribeStoreSync(listener) {
   pingListeners.add(listener);
   connect();
+  watchWake();
   return () => {
     pingListeners.delete(listener);
     disconnectIfIdle();

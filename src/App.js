@@ -21,6 +21,7 @@ import { EmployeesProvider } from './routes/dashboard/employees/provider/Employe
 import { PATHS } from './services/accessControl';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { AppThemeProvider } from './theme/ThemeContext';
+import { ErrorBoundary } from './commons/errors/ErrorBoundary';
 import { CookieConsent } from './commons/components/CookieConsent';
 import { noteArrival } from './analytics/campaignTracking';
 import { isCommercialPath } from './analytics/analyticsEvents';
@@ -129,6 +130,12 @@ function BlockedLayout() {
   );
 }
 
+/** Último recurso: um erro fora das telas do painel mostra um aviso com saída, não uma página branca. */
+function AppErrorBoundary({ children }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary fullPage resetKey={pathname}>{children}</ErrorBoundary>;
+}
+
 /** Medição institucional: Meta Pixel e analytics, só depois do consentimento de cada categoria. */
 function MarketingTracking() {
   const { pathname, search } = useLocation();
@@ -159,6 +166,7 @@ function App() {
     <AppThemeProvider>
       <Router>
         <MarketingTracking />
+        <AppErrorBoundary>
         <Routes>
           <Route path={PATHS.HOME} element={<Home />} />
           <Route path="/contratar" element={<SignupPage />} />
@@ -336,6 +344,7 @@ function App() {
 
           <Route path="*" element={<Navigate to={PATHS.HOME} replace />} />
         </Routes>
+        </AppErrorBoundary>
       </Router>
     </AppThemeProvider>
   );
