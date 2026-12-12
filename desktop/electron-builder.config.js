@@ -32,6 +32,9 @@ module.exports = {
     artifactName: 'Weper-Desktop-Setup-x64.${ext}',
     executableName: 'WeperDesktop',
     requestedExecutionLevel: 'asInvoker',
+    // Sem Modo de Desenvolvedor o winCodeSign falha nos symlinks do macOS; sem certificado
+    // também não há o que assinar. Com CSC_LINK, ligue de novo e ative o Modo de Desenvolvedor.
+    signAndEditExecutable: Boolean(process.env.CSC_LINK),
     ...(process.env.WEPER_DESKTOP_PUBLISHER ? { publisherName: [process.env.WEPER_DESKTOP_PUBLISHER] } : {}),
   },
   nsis: {
