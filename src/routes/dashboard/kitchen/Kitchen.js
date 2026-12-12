@@ -30,7 +30,7 @@ import {
     updateKitchenOrderStatus,
 } from './kitchenService';
 import { clearKitchenFocusId, FOCUS_NEW_ORDER_EVENT, peekKitchenFocusId } from '../newOrderAlert/openNewOrderDestination';
-import { canFinalizeCashOnDelivery, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import { canFinalizeDeliveryOrder, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
 import { useOrderClock } from './hooks/useOrderClock';
 import { playSlaDeadlineBeep } from '../newOrderAlert/orderAlertSound';
 import {
@@ -120,7 +120,7 @@ function nextStatusOf(order) {
     if (index >= 0 && index < STATUS_FLOW.length - 1) {
         return STATUS_FLOW[index + 1];
     }
-    if (status === 'entregue' && canFinalizeCashOnDelivery(order)) {
+    if (status === 'entregue' && canFinalizeDeliveryOrder(order)) {
         return 'finalizado';
     }
     return null;
@@ -128,7 +128,7 @@ function nextStatusOf(order) {
 
 function canAdvanceOrder(order) {
     if (!order || order.status === 'finalizado') return false;
-    if (order.status === 'entregue') return canFinalizeCashOnDelivery(order);
+    if (order.status === 'entregue') return canFinalizeDeliveryOrder(order);
     return true;
 }
 
@@ -351,7 +351,7 @@ export function Kitchen({ initialFilter }) {
 
     const persistStatus = useCallback((orderId, uiStatus, previousStatus) => {
         const current = ordersRef.current.find((order) => order.id === orderId);
-        if (uiStatus === 'finalizado' && !canFinalizeCashOnDelivery(current)) {
+        if (uiStatus === 'finalizado' && !canFinalizeDeliveryOrder(current)) {
             if (current?.orderStatus !== 'CLOSED') {
                 showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
             }
@@ -407,7 +407,7 @@ export function Kitchen({ initialFilter }) {
         const newStatus = destination.droppableId;
         const order = ordersRef.current.find((item) => item.id.toString() === draggableId);
         if (!order) return;
-        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED' && !canFinalizeCashOnDelivery(order)) {
+        if (newStatus === 'finalizado' && order.orderStatus !== 'CLOSED' && !canFinalizeDeliveryOrder(order)) {
             showToastMessage('Finalizado são pedidos já pagos. Feche a conta no atendimento.');
             return;
         }
