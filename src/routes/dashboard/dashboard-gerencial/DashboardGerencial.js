@@ -50,7 +50,7 @@ const PRODUCT_SORTS = [
   { id: 'least', label: 'Menos vendidos' },
 ];
 
-const STATUS_CLASS = { NEW: 'info', IN_PREPARATION: 'warning', READY: 'success', DELIVERED: 'neutral', FINALIZED: 'neutral', CLOSED: 'neutral', CANCELED: 'danger' };
+const STATUS_CLASS = { NEW: 'info', IN_PREPARATION: 'warning', READY: 'success', DELIVERED: 'neutral', FINALIZED: 'neutral', CLOSED: 'neutral', CANCELED: 'danger', CANCELLED: 'danger' };
 
 function formatChange(changePercent) {
   const value = Number(changePercent) || 0;

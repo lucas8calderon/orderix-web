@@ -1,3 +1,4 @@
+import { parseApiDateTime } from '../../../../services/apiDateTime';
 import { isSettledPaymentStatus } from '../../../../services/paymentConfigService';
 import { accountSubtotal } from './accountTotals';
 
@@ -108,8 +109,27 @@ export function manualPixFinancialLabel(order) {
   return 'Aguardando pagamento';
 }
 
+/** Pedido online que o provedor ainda não aprovou: não foi para a cozinha e não é venda. */
+export function isAwaitingOnlinePayment(order) {
+  return String(order?.status || '').toUpperCase() === 'HELD'
+    && order.onlinePayment === true
+    && order.manualPix !== true;
+}
+
+/** O Pix online vale 30 minutos; a folga cobre o aviso atrasado do provedor. */
+export const ONLINE_PAYMENT_WINDOW_MINUTES = 40;
+
+/** Antes desse prazo o cliente ainda pode pagar, e descartar deixaria um pagamento sem pedido. */
+export function canDiscardUnpaidOnlineOrder(order, now = Date.now()) {
+  if (!isAwaitingOnlinePayment(order)) return false;
+  const createdAt = parseApiDateTime(order.createdAt);
+  if (!createdAt) return false;
+  return now - createdAt.getTime() >= ONLINE_PAYMENT_WINDOW_MINUTES * 60 * 1000;
+}
+
 export function isPendingStoreCharge(order) {
   if (!isOpenDeliveryOrder(order)) return false;
+  if (isAwaitingOnlinePayment(order)) return false;
   if (order?.manualPix === true) return isUnconfirmedManualPix(order);
   if (String(order?.status || '').toUpperCase() === 'HELD') return true;
   return order?.onlinePayment !== true;

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DeliveryOrders } from './DeliveryOrders';
-import { confirmManualPix, finishDeliveryOrder, listDeliveryOrders } from '../service/deliveryOrderService';
+import { confirmManualPix, discardUnpaidOrder, finishDeliveryOrder, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
+  canDiscardUnpaidOnlineOrder,
   deliveryOrderTotal,
   deliveryPaymentLabel,
   isDeliveryRouteEligible,
@@ -13,6 +14,7 @@ import {
 jest.mock('../service/deliveryOrderService', () => ({
   listDeliveryOrders: jest.fn(),
   confirmManualPix: jest.fn(),
+  discardUnpaidOrder: jest.fn(),
   finishDeliveryOrder: jest.fn(),
 }));
 
@@ -247,7 +249,7 @@ describe('delivery no atendimento', () => {
     expect(isOpenDeliveryOrder(heldPickup)).toBe(true);
     expect(isOpenDeliveryOrder(heldOnline)).toBe(true);
     expect(isPendingStoreCharge(heldPickup)).toBe(true);
-    expect(isPendingStoreCharge(heldOnline)).toBe(true);
+    expect(isPendingStoreCharge(heldOnline)).toBe(false);
     expect(deliveryPaymentLabel(heldPickup)).toBe('Aguardando pagamento');
     expect(deliveryPaymentLabel(heldOnline)).toBe('Aguardando pagamento online');
 
@@ -264,13 +266,7 @@ describe('delivery no atendimento', () => {
       fulfillment: 'PICKUP',
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Receber pagamento do pedido 0032/ }));
-    expect(onOpenAccount).toHaveBeenCalledWith(expect.objectContaining({
-      kind: 'delivery',
-      id: 32,
-      number: '0032',
-      fulfillment: 'PICKUP',
-    }));
+    expect(screen.queryByRole('button', { name: /Receber pagamento do pedido 0032/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Já Fechado')).not.toBeInTheDocument();
   });
 
@@ -433,5 +429,82 @@ describe('delivery no atendimento', () => {
     listDeliveryOrders.mockRejectedValue({ response: { data: { message: 'Falha ao listar' } } });
     render(<DeliveryOrders floorVersion={0} />);
     expect(await screen.findByText('Falha ao listar')).toBeInTheDocument();
+  });
+});
+
+describe('pedido online não pago', () => {
+  const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60000).toISOString().replace('Z', '');
+  const unpaid = (overrides = {}) => ({
+    id: 316,
+    status: 'HELD',
+    customerName: 'Cliente Pix',
+    displayCode: '6',
+    orderSource: 'DELIVERY',
+    deliveryFulfillment: 'DELIVERY',
+    kitchenStatus: 'NEW',
+    onlinePayment: true,
+    createdAt: minutesAgo(60),
+    products: [{ id: 9, name: 'Dogão', quantity: 1, value: 17.9 }],
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('só deixa descartar depois do prazo do pagamento', () => {
+    expect(canDiscardUnpaidOnlineOrder(unpaid())).toBe(true);
+    expect(canDiscardUnpaidOnlineOrder(unpaid({ createdAt: minutesAgo(10) }))).toBe(false);
+    expect(canDiscardUnpaidOnlineOrder(unpaid({ createdAt: null }))).toBe(false);
+    expect(canDiscardUnpaidOnlineOrder(unpaid({ status: 'ACTIVE' }))).toBe(false);
+    expect(canDiscardUnpaidOnlineOrder(unpaid({ onlinePayment: false }))).toBe(false);
+  });
+
+  it('fica em seção própria, fora da contagem, sem Receber e finalizar', async () => {
+    listDeliveryOrders.mockResolvedValue({ data: [unpaid({ createdAt: minutesAgo(5) })] });
+    const onCountChange = jest.fn();
+    render(<DeliveryOrders onOpenAccount={jest.fn()} onCountChange={onCountChange} />);
+
+    const section = await screen.findByRole('region', { name: 'Aguardando pagamento online' });
+    expect(section).toHaveTextContent('Cliente Pix');
+    expect(section).toHaveTextContent('O cliente ainda pode pagar.');
+    expect(screen.queryByText('Receber e finalizar')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Descartar pedido/ })).not.toBeInTheDocument();
+    expect(onCountChange).toHaveBeenLastCalledWith(0);
+  });
+
+  it('descarta só depois da confirmação e tira da lista', async () => {
+    listDeliveryOrders.mockResolvedValue({ data: [unpaid()] });
+    discardUnpaidOrder.mockResolvedValue({ data: {} });
+    render(<DeliveryOrders onOpenAccount={jest.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Descartar pedido/ }));
+    expect(discardUnpaidOrder).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    await waitFor(() => expect(discardUnpaidOrder).toHaveBeenCalledWith(316));
+    await waitFor(() => expect(screen.queryByText('Cliente Pix')).not.toBeInTheDocument());
+  });
+
+  it('explica quando o usuário não tem permissão e mantém o pedido', async () => {
+    listDeliveryOrders.mockResolvedValue({ data: [unpaid()] });
+    discardUnpaidOrder.mockRejectedValue({ response: { status: 403 } });
+    render(<DeliveryOrders onOpenAccount={jest.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Descartar pedido/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Peça ao gerente da loja');
+    expect(screen.getByText('Cliente Pix')).toBeInTheDocument();
+  });
+
+  it('recebe por fora só depois de confirmar', async () => {
+    listDeliveryOrders.mockResolvedValue({ data: [unpaid()] });
+    const onOpenAccount = jest.fn();
+    render(<DeliveryOrders onOpenAccount={onOpenAccount} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Recebi por fora/ }));
+    expect(onOpenAccount).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toHaveTextContent('outro pedido igual');
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, já recebi' }));
+    expect(onOpenAccount).toHaveBeenCalledWith(expect.objectContaining({ kind: 'delivery', id: 316 }));
   });
 });
