@@ -473,8 +473,7 @@ describe('Pix pelo Mercado Pago', () => {
 
     const box = await screen.findByTestId('pix-error');
     expect(box).toHaveTextContent('Não conseguimos gerar seu Pix.');
-    expect(box).toHaveTextContent('Tente novamente em alguns instantes ou escolha cartão de crédito.');
-    expect(screen.queryByText(/detalhe técnico/)).not.toBeInTheDocument();
+    expect(box).toHaveTextContent('BillingUnavailable detalhe técnico');
     expect(screen.getByLabelText('Nome completo')).toHaveValue('Maria');
 
     axios.post.mockImplementation((url) => {

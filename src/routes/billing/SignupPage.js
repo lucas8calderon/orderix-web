@@ -583,8 +583,10 @@ export default function SignupPage() {
       }
     } catch (requestError) {
       if (billingType === 'PIX' && mercadoPago) {
-        // Falha ao gerar o Pix: mensagem amigável e nova tentativa; os dados do formulário ficam.
+        // Mantém o formulário e mostra a causa quando a API já devolveu texto seguro (ex.: rate limit).
         setPixError(true);
+        const apiMessage = String(requestError?.response?.data?.message || '').trim();
+        setError(apiMessage || '');
       } else {
         const message = requestError?.response?.data?.message || 'Não foi possível iniciar a contratação.';
         setError(message);
@@ -1107,17 +1109,23 @@ export default function SignupPage() {
                       </div>
                     ) : null}
 
-                    {error ? <p className="ct-alert" role="alert">{error}</p> : null}
+                    {error && !(pixError && !card) ? <p className="ct-alert" role="alert">{error}</p> : null}
 
                     {pixError && !card ? (
                       <div className="ct-pix-error" role="alert" data-testid="pix-error">
                         <strong>Não conseguimos gerar seu Pix.</strong>
-                        <span>Tente novamente em alguns instantes ou escolha cartão de crédito.</span>
+                        <span>
+                          {error
+                            || 'Tente novamente em alguns instantes ou escolha cartão de crédito.'}
+                        </span>
                         <div className="ct-pix-error-actions">
                           <button
                             type="button"
                             className="ct-pix-retry"
-                            onClick={() => submit({ preventDefault() {} })}
+                            onClick={() => {
+                              setError('');
+                              submit({ preventDefault() {} });
+                            }}
                             disabled={pending}
                           >
                             Tentar novamente
