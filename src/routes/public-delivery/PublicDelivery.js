@@ -618,7 +618,7 @@ export default function PublicDelivery() {
   const platformFeeAmount = platformFeeEligible
     ? Number(catalog.platformServiceFee.amount)
     : 0;
-  const platformFeeLabel = catalog?.platformServiceFee?.label || 'Taxa de serviço';
+  const platformFeeLabel = 'Taxa de serviço';
   const checkoutChargeTotal = displayTotal + platformFeeAmount;
   const fpCartLines = fpApplied ? [
     Number(fpPreview.discount) > 0 ? { label: 'Desconto primeira compra', amount: Number(fpPreview.discount) } : null,
