@@ -265,6 +265,33 @@ describe('quadro do KDS', () => {
     expect(updateKitchenOrderStatus).toHaveBeenCalledWith(257, 'FINALIZED');
   });
 
+  it('finaliza entrega paga online pelo botão e pelo arraste', async () => {
+    const paidOnline = {
+      salesChannel: 'delivery',
+      orderSource: 'DELIVERY',
+      deliveryFulfillment: 'DELIVERY',
+      paymentMethod: 'PIX',
+      onlinePayment: true,
+      paymentStatus: 'APPROVED',
+      status: 'ACTIVE',
+      kitchenStatus: 'DELIVERED',
+    };
+    await renderWith([apiOrder(8, paidOnline), apiOrder(9, paidOnline)]);
+
+    fireEvent.click(within(card(8)).getByRole('button', { name: /Mover pedido #0008 para Finalizado/ }));
+    expect(updateKitchenOrderStatus).toHaveBeenCalledWith(8, 'FINALIZED');
+
+    act(() => {
+      mockLastDragEnd({
+        draggableId: '9',
+        source: { droppableId: 'entregue', index: 0 },
+        destination: { droppableId: 'finalizado', index: 0 },
+      });
+    });
+    expect(updateKitchenOrderStatus).toHaveBeenCalledWith(9, 'FINALIZED');
+    expect(screen.queryByText(/Finalizado são pedidos já pagos/)).not.toBeInTheDocument();
+  });
+
   it('não finaliza Pix na entrega pela cozinha', async () => {
     await renderWith([apiOrder(258, {
       salesChannel: 'delivery',

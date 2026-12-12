@@ -43,7 +43,7 @@ jest.mock('react-beautiful-dnd', () => ({
 }));
 
 import { fireEvent, render, screen } from '@testing-library/react';
-import { canFinalizeCashOnDelivery, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
+import { canFinalizeDeliveryOrder, mapKitchenOrder, sortKitchenOrdersNewestFirst } from './kitchenOrderMap';
 import { SALES_CHANNEL_FILTERS } from '../../../services/salesChannel';
 import { getKitchenOrders, getKitchenSettings } from './kitchenService';
 import { openThermalPrint } from '../../../printing/thermalPrint';
@@ -111,7 +111,7 @@ describe('Kitchen channel filters', () => {
     })).toBeUndefined();
   });
 
-  it('permite finalizar dinheiro na entrega e mantém Pix e cartão online no caixa', () => {
+  it('permite finalizar entrega paga ou em dinheiro e mantém no caixa o que falta receber', () => {
     const mapped = (overrides) => mapKitchenOrder({
       id: 257,
       orderSource: 'DELIVERY',
@@ -121,10 +121,16 @@ describe('Kitchen channel filters', () => {
       products: [],
       ...overrides,
     });
-    expect(canFinalizeCashOnDelivery(mapped({ paymentMethod: 'CASH', onlinePayment: false }))).toBe(true);
-    expect(canFinalizeCashOnDelivery(mapped({ paymentMethod: 'PIX', onlinePayment: false }))).toBe(false);
-    expect(canFinalizeCashOnDelivery(mapped({ paymentMethod: 'CREDIT', onlinePayment: true }))).toBe(false);
-    expect(canFinalizeCashOnDelivery(mapped({
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'CASH', onlinePayment: false }))).toBe(true);
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'PIX', onlinePayment: false }))).toBe(false);
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'CREDIT', onlinePayment: true }))).toBe(true);
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'PIX', onlinePayment: true }))).toBe(true);
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'PIX', onlinePayment: true, status: 'HELD' }))).toBe(false);
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'PIX', onlinePayment: false, paymentStatus: 'PAID_EXTERNALLY' }))).toBe(true);
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'PIX', manualPix: true, manualPixStatus: 'PENDING_CONFIRMATION' }))).toBe(false);
+    expect(canFinalizeDeliveryOrder(mapped({ paymentMethod: 'PIX', manualPix: true, manualPixStatus: 'APPROVED' }))).toBe(true);
+    expect(canFinalizeDeliveryOrder(mapped({ orderSource: 'COUNTER', deliveryFulfillment: null, paymentStatus: 'APPROVED' }))).toBe(false);
+    expect(canFinalizeDeliveryOrder(mapped({
       paymentMethod: 'CASH',
       orderSource: 'COUNTER',
       deliveryFulfillment: null,

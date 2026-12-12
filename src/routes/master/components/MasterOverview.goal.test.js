@@ -35,7 +35,9 @@ test('mostra quanto do MRR já alcançou a meta de 4500', async () => {
     expect(screen.queryByRole('progressbar', { name: 'Carregando faturamento do mês' })).not.toBeInTheDocument();
   });
   expect(screen.getByText('2,7%')).toBeInTheDocument();
-  expect(screen.getByText(/Faltam R\$\s*4\.380,30 para a meta\. Sem a loja de teste\./)).toBeInTheDocument();
+  expect(screen.getByText(/Faltam R\$\s*4\.380,30 para a meta/)).toBeInTheDocument();
+  expect(screen.getByText(/R\$\s*1\.005,30 para o Bronze · 1 cliente/)).toBeInTheDocument();
+  expect(screen.getByText('Largada')).toBeInTheDocument();
   expect(screen.getByRole('progressbar', { name: '2,7% da meta de faturamento mensal' })).toHaveAttribute('aria-valuenow', '3');
 });
 

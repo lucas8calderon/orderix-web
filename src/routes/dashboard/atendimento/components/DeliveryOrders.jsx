@@ -6,8 +6,9 @@ import { Loading } from '../../../../commons/components/Loading';
 import { formatCurrency } from '../../../../services/accessControl';
 import { formatApiDateTime } from '../../../../services/apiDateTime';
 import { formatOrderDisplayCode } from '../../../../services/salesChannel';
-import { confirmManualPix, listDeliveryOrders } from '../service/deliveryOrderService';
+import { confirmManualPix, finishDeliveryOrder, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
+  canFinishPaidDelivery,
   deliveryChargeParts,
   deliveryOrderTotal,
   deliveryPaymentLabel,
@@ -33,6 +34,8 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
   const [confirming, setConfirming] = useState(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmError, setConfirmError] = useState('');
+  const [finishingId, setFinishingId] = useState(null);
+  const [finishError, setFinishError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +82,23 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
       setConfirmError(err?.response?.data?.message || 'Não foi possível confirmar o recebimento.');
     } finally {
       setConfirmBusy(false);
+    }
+  };
+
+  const finishOrder = async (order) => {
+    if (finishingId != null) return;
+    setFinishingId(order.id);
+    setFinishError(null);
+    try {
+      await finishDeliveryOrder(order.id);
+      setOrders((prev) => prev.filter((item) => item.id !== order.id));
+    } catch (err) {
+      setFinishError({
+        id: order.id,
+        message: err?.response?.data?.message || 'Não foi possível finalizar o pedido.',
+      });
+    } finally {
+      setFinishingId(null);
     }
   };
 
@@ -207,7 +227,31 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
                       </Button>
                     </Box>
                   </>
-                ) : content}
+                ) : (
+                  <>
+                    {content}
+                    {canFinishPaidDelivery(order) ? (
+                      <Box sx={{ mt: 'auto', px: 1, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
+                        {finishError?.id === order.id ? (
+                          <Typography role="alert" color="error" variant="body2" sx={{ mb: 0.75 }}>
+                            {finishError.message}
+                          </Typography>
+                        ) : null}
+                        <Button
+                          fullWidth
+                          variant="contained"
+                          disableElevation
+                          disabled={finishingId != null}
+                          aria-label={`Finalizar pedido ${code}`}
+                          onClick={() => finishOrder(order)}
+                          sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '8px' }}
+                        >
+                          {finishingId === order.id ? 'Finalizando...' : 'Finalizar pedido'}
+                        </Button>
+                      </Box>
+                    ) : null}
+                  </>
+                )}
               </Card>
             </Grid>
           );
