@@ -183,6 +183,26 @@ function onlyDigits(value) {
   return String(value || '').replace(/\D/g, '');
 }
 
+/** Mesma regra do backend (dígitos verificadores). */
+function isValidCpfOrCnpj(raw) {
+  const digits = onlyDigits(raw);
+  if (digits.length !== 11 && digits.length !== 14) return false;
+  if (/^(\d)\1+$/.test(digits)) return false;
+  const weightsFirst = digits.length === 11
+    ? [10, 9, 8, 7, 6, 5, 4, 3, 2]
+    : [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const check = (weights, length) => {
+    let sum = 0;
+    for (let i = 0; i < length; i += 1) sum += Number(digits[i]) * weights[i];
+    const mod = sum % 11;
+    return mod < 2 ? 0 : 11 - mod;
+  };
+  const first = check(weightsFirst, digits.length - 2);
+  const secondWeights = [weightsFirst[0] + 1, ...weightsFirst];
+  const second = check(secondWeights, digits.length - 1);
+  return first === Number(digits[digits.length - 2]) && second === Number(digits[digits.length - 1]);
+}
+
 function maskCpf(value) {
   const digits = onlyDigits(value).slice(0, 11);
   return digits
@@ -495,6 +515,13 @@ export default function SignupPage() {
     const contactError = validateName(form.name) || validateWhatsApp(form.phone);
     if (contactError) {
       setError(contactError);
+      return;
+    }
+    const documentDigits = onlyDigits(form.document);
+    if (!isValidCpfOrCnpj(documentDigits)) {
+      setError(isPj
+        ? 'CNPJ inválido. Confira os números e tente de novo.'
+        : 'CPF inválido. Confira os números e tente de novo.');
       return;
     }
     if (card && (!form.phone.trim() || !form.postalCode.trim() || !form.addressNumber.trim())) {
