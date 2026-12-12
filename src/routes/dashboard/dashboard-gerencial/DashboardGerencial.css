@@ -278,6 +278,115 @@
   margin-bottom: 12px;
 }
 
+.overview-period .overview-period-chips {
+  align-items: center;
+}
+
+.overview-goal {
+  flex-shrink: 0;
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--color-shadow) !important;
+}
+
+.overview-goal .MuiCardContent-root {
+  padding: 20px 22px !important;
+}
+
+.overview-goal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.overview-goal-head .overview-panel-title {
+  margin-bottom: 0 !important;
+}
+
+.overview-goal-values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.overview-goal-values strong {
+  color: var(--color-primary);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.overview-goal-bar {
+  height: 10px;
+  margin: 14px 0 12px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--color-chip-bg);
+}
+
+.overview-goal-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--color-primary);
+  transition: width 0.6s ease;
+}
+
+.overview-goal .is-reached .overview-goal-values strong {
+  color: var(--color-success);
+}
+
+.overview-goal .is-reached .overview-goal-bar span {
+  background: var(--color-success);
+}
+
+.overview-goal-hint {
+  color: var(--color-text-secondary);
+  font-size: 0.875rem !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-goal-bar span {
+    transition: none;
+  }
+}
+
+.overview-month-select {
+  min-width: 180px;
+}
+
+.overview-custom-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+
+.overview-range-error {
+  color: var(--color-error);
+  font-size: 0.8125rem !important;
+}
+
+.overview-period-shown {
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem !important;
+}
+
+.dashboard-gerencial.is-updating .overview-metrics,
+.dashboard-gerencial.is-updating .overview-charts,
+.dashboard-gerencial.is-updating .overview-bottom {
+  opacity: 0.5;
+  transition: opacity 0.15s;
+}
+
 .overview-chip {
   border: 1px solid var(--color-border);
   background: transparent;
