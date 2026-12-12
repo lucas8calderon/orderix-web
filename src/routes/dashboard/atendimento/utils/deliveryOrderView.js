@@ -1,3 +1,4 @@
+import { isSettledPaymentStatus } from '../../../../services/paymentConfigService';
 import { accountSubtotal } from './accountTotals';
 
 const KITCHEN_STATUS_LABELS = {
@@ -80,6 +81,23 @@ export function isUnconfirmedManualPix(order) {
   if (order?.manualPix !== true) return false;
   const financial = String(order?.manualPixStatus || 'PENDING').toUpperCase();
   return financial !== 'APPROVED' && financial !== 'PAID' && financial !== 'PAID_EXTERNALLY';
+}
+
+/**
+ * Pedido liberado e já pago. O pagamento online só libera o pedido (sai de HELD) depois de aprovado;
+ * nas outras formas vale o recebimento registrado. Aceita o DTO da API e o pedido do quadro da cozinha.
+ */
+export function isPaidDeliveryOrder(order) {
+  const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+  if (status !== 'ACTIVE') return false;
+  if (order.manualPix === true) return !isUnconfirmedManualPix(order);
+  return order.onlinePayment === true || isSettledPaymentStatus(order.paymentStatus);
+}
+
+/** Já pago e só falta encerrar: entrega que saiu da loja ou retirada pronta no balcão. */
+export function canFinishPaidDelivery(order) {
+  if (!isPaidDeliveryOrder(order)) return false;
+  return routeKitchenStatus(order) === (isPickupOrder(order) ? 'READY' : 'DELIVERED');
 }
 
 export function manualPixFinancialLabel(order) {

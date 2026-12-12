@@ -1,4 +1,5 @@
 import { parseApiDateTime } from '../../../../services/apiDateTime';
+import { resolveSalesChannel } from '../../../../services/salesChannel';
 import { normalizeSearch } from './catalogView';
 
 export function isOpenCounterOrder(order) {
@@ -8,6 +9,11 @@ export function isOpenCounterOrder(order) {
   const cancelledAt = parseApiDateTime(order?.cancelledAt);
   if (!cancelledAt) return true;
   return Date.now() - cancelledAt.getTime() < 24 * 60 * 60 * 1000;
+}
+
+/** A lista do balcão na API traz também entrega e retirada, que têm a aba Delivery. */
+export function isDeliveryChannelOrder(order) {
+  return resolveSalesChannel(order) === 'delivery';
 }
 
 export function isActiveCounterSale(order) {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DeliveryOrders } from './DeliveryOrders';
-import { confirmManualPix, listDeliveryOrders } from '../service/deliveryOrderService';
+import { confirmManualPix, finishDeliveryOrder, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
   deliveryOrderTotal,
   deliveryPaymentLabel,
@@ -13,6 +13,7 @@ import {
 jest.mock('../service/deliveryOrderService', () => ({
   listDeliveryOrders: jest.fn(),
   confirmManualPix: jest.fn(),
+  finishDeliveryOrder: jest.fn(),
 }));
 
 jest.mock('react-beautiful-dnd', () => ({
@@ -400,6 +401,32 @@ describe('delivery no atendimento', () => {
     expect(onOpenAccount).not.toHaveBeenCalled();
     expect(await screen.findByText(/Pix manual . pago/)).toBeInTheDocument();
     expect(screen.getByText('Status financeiro: Pagamento confirmado')).toBeInTheDocument();
+  });
+
+  it('finaliza o pedido pago online que já saiu e não oferece isso ao que está em produção', async () => {
+    const paidDelivery = { ...entrega, onlinePayment: true };
+    listDeliveryOrders.mockResolvedValue({
+      data: [
+        { ...paidDelivery, id: 8, displayCode: '8', kitchenStatus: 'DELIVERED' },
+        { ...paidDelivery, id: 13, displayCode: '13', kitchenStatus: 'IN_PREPARATION' },
+        { ...paidDelivery, id: 10, displayCode: '10', kitchenStatus: 'NEW', status: 'HELD' },
+      ],
+    });
+    finishDeliveryOrder.mockRejectedValueOnce({ response: { data: { message: 'Sem conexão' } } });
+    render(<DeliveryOrders onOpenAccount={jest.fn()} floorVersion={0} />);
+
+    const finish = await screen.findByRole('button', { name: 'Finalizar pedido 8' });
+    expect(screen.getAllByRole('button', { name: /^Finalizar pedido/ })).toHaveLength(1);
+
+    fireEvent.click(finish);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sem conexão');
+    expect(screen.getByText('#8')).toBeInTheDocument();
+
+    finishDeliveryOrder.mockResolvedValueOnce({ data: {} });
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar pedido 8' }));
+    await waitFor(() => expect(screen.queryByText('#8')).not.toBeInTheDocument());
+    expect(finishDeliveryOrder).toHaveBeenCalledWith(8);
+    expect(screen.getByText('#13')).toBeInTheDocument();
   });
 
   it('mostra o erro da API', async () => {

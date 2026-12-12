@@ -24,17 +24,14 @@ import { formatCurrency } from '../../../services/accessControl';
 import { formatApiTime } from '../../../services/apiDateTime';
 import { Loading } from '../../../commons/components/Loading';
 import { useDashboardOverview } from './hook/useDashboardOverview';
+import { useStoreGoal } from './hook/useStoreGoal';
+import { StoreGoalCard } from './StoreGoalCard';
+import { PeriodFilter } from './PeriodFilter';
+import { comparisonKind, DEFAULT_SELECTION, previousLabel } from './dashboardPeriod';
 import './DashboardGerencial.css';
 import { PageHeader } from '../../../commons/components/PageHeader';
 import { EmptyState } from '../../../commons/components/EmptyState';
 import { StatusBadge } from '../../../commons/components/StatusBadge';
-
-const PERIODS = [
-  { id: 'TODAY', label: 'Hoje' },
-  { id: 'DAYS_7', label: '7 dias' },
-  { id: 'DAYS_30', label: '30 dias' },
-  { id: 'MONTH', label: 'Este mês' },
-];
 
 const CHANNEL_LABELS = {
   WEPER: 'Weper',
@@ -62,13 +59,6 @@ function formatChange(changePercent) {
     maximumFractionDigits: 1,
   });
   return `${value >= 0 ? '+' : '-'}${abs}%`;
-}
-
-function previousLabel(period) {
-  if (period === 'TODAY') return 'vs ontem';
-  if (period === 'DAYS_7') return 'vs 7 dias anteriores';
-  if (period === 'DAYS_30') return 'vs 30 dias anteriores';
-  return 'vs mês anterior';
 }
 
 function formatClock(dateTime) {
@@ -132,10 +122,15 @@ function CountTooltip({ active, payload, label }) {
 }
 
 export function DashboardGerencial({ onNavigate }) {
-  const [period, setPeriod] = useState('DAYS_7');
+  const [selection, setSelection] = useState(DEFAULT_SELECTION);
   const [productSort, setProductSort] = useState('qty');
   const [showAllAlerts, setShowAllAlerts] = useState(false);
-  const { overview, loading, error, refetch } = useDashboardOverview(period);
+  const { overview, loading, updating, error, refetch } = useDashboardOverview(selection);
+  const { goal, refetch: refetchGoal, save: saveGoal } = useStoreGoal();
+  const refreshAll = () => {
+    refetch();
+    refetchGoal();
+  };
   const operation = overview.operation || {};
   const kitchen = overview.kitchen || {};
   // Decision C: Product.quantity is catalog/portion data, not warehouse stock.
@@ -186,32 +181,31 @@ export function DashboardGerencial({ onNavigate }) {
     return <Loading loadingMessage="Carregando visão geral..." />;
   }
 
+  const periodFilter = (
+    <PeriodFilter
+      selection={selection}
+      onChange={setSelection}
+      firstOrderDate={overview.firstOrderDate}
+      shownFrom={overview.from}
+      shownTo={overview.to}
+    />
+  );
+
   if (error) {
     return (
       <Box className="dashboard-gerencial">
 <PageHeader title="Visão geral" description="Vendas do período e prioridades da operação." />
+        {periodFilter}
         <div className="workspace-data-error"><EmptyState title="Não foi possível carregar o dashboard" description="Não conseguimos consultar os indicadores. Tente atualizar em instantes. Você pode continuar pelos acessos rápidos acima." actionLabel="Tentar novamente" onAction={refetch} /></div>
       </Box>
     );
   }
 
   return (
-    <div className="dashboard-gerencial">
-<PageHeader title="Visão geral" description="Vendas do período e prioridades da operação." actions={<Button variant="outlined" startIcon={<RefreshIcon />} onClick={refetch}>Atualizar</Button>} />
-      <Box component="section" aria-label="Período dos indicadores">              <Box className="overview-period-chips">
-                {PERIODS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`overview-chip ${period === item.id ? 'is-active' : ''}`}
-                    aria-pressed={period === item.id}
-                    onClick={() => setPeriod(item.id)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </Box></Box>
-
+    <div className={`dashboard-gerencial ${updating ? 'is-updating' : ''}`} aria-busy={updating}>
+<PageHeader title="Visão geral" description="Vendas do período e prioridades da operação." actions={<Button variant="outlined" startIcon={<RefreshIcon />} onClick={refreshAll}>Atualizar</Button>} />
+      <StoreGoalCard goal={goal} onSave={saveGoal} />
+      {periodFilter}
 
       <Box className="overview-metrics">
         <MetricCard
@@ -219,21 +213,21 @@ export function DashboardGerencial({ onNavigate }) {
           value={formatCurrency(overview.revenue?.value)}
           changePercent={overview.revenue?.changePercent}
           previous={overview.revenue?.previousValue}
-          period={period}
+          period={comparisonKind(selection)}
         />
         <MetricCard
           title="Pedidos"
           value={String(overview.orders?.value ?? 0)}
           changePercent={overview.orders?.changePercent}
           previous={overview.orders?.previousValue}
-          period={period}
+          period={comparisonKind(selection)}
         />
         <MetricCard
           title="Ticket Médio"
           value={formatCurrency(overview.averageTicket?.value)}
           changePercent={overview.averageTicket?.changePercent}
           previous={overview.averageTicket?.previousValue}
-          period={period}
+          period={comparisonKind(selection)}
         />
       </Box>
 
@@ -305,8 +299,9 @@ export function DashboardGerencial({ onNavigate }) {
               <Box>
                 <Typography className="overview-panel-title">Faturamento</Typography>
                 <Typography className="overview-panel-hint">
-                  {formatCurrency(overview.revenue?.value)} no período · anterior {formatCurrency(overview.revenue?.previousValue)}
-                  {overview.revenue?.changePercent != null ? ` · ${formatChange(overview.revenue.changePercent)}` : ''}
+                  {formatCurrency(overview.revenue?.value)} no período · {overview.revenue?.changePercent != null
+                    ? `anterior ${formatCurrency(overview.revenue.previousValue)} · ${formatChange(overview.revenue.changePercent)}`
+                    : 'sem comparação disponível'}
                 </Typography>
               </Box>
 

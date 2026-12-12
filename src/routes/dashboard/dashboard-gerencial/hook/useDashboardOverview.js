@@ -35,34 +35,47 @@ export const emptyOverview = {
   channels: [],
 };
 
-export function useDashboardOverview(period = 'DAYS_7') {
+export function useDashboardOverview({ period = 'DAYS_7', from, to } = {}) {
   const [overview, setOverview] = useState(emptyOverview);
   const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [error, setError] = useState(false);
   const firstLoad = useRef(true);
+  const lastRequest = useRef(0);
 
   const fetchOverview = useCallback(() => {
     if (firstLoad.current) {
       setLoading(true);
     }
+    // Só a última escolha vale: um período longo pode responder depois de um curto.
+    lastRequest.current += 1;
+    const request = lastRequest.current;
+    const isCurrent = () => request === lastRequest.current;
+    setUpdating(true);
     setError(false);
-    getStoreOverview(period)
+    getStoreOverview({ period, from, to })
       .then((response) => {
+        if (!isCurrent()) return;
         setOverview({ ...emptyOverview, ...(response.data || {}) });
       })
       .catch(() => {
-        setOverview(emptyOverview);
+        if (!isCurrent()) return;
+        // O primeiro pedido fica, para a lista de meses continuar no filtro.
+        setOverview((current) => ({ ...emptyOverview, firstOrderDate: current.firstOrderDate }));
         setError(true);
       })
       .finally(() => {
+        if (!isCurrent()) return;
+        setUpdating(false);
         firstLoad.current = false;
         setLoading(false);
       });
-  }, [period]);
+  }, [period, from, to]);
 
   useEffect(() => {
     fetchOverview();
+    return () => { lastRequest.current += 1; };
   }, [fetchOverview]);
 
-  return { overview, loading, error, refetch: fetchOverview };
+  return { overview, loading, updating, error, refetch: fetchOverview };
 }

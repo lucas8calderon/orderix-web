@@ -114,4 +114,23 @@ describe('pedidos abertos do balcão', () => {
       'Abrir pedido 139',
     ]);
   });
+
+  it('deixa entrega e retirada só na aba Delivery e fora da contagem', async () => {
+    const onCountChange = jest.fn();
+    getTableAccount.mockResolvedValue({
+      data: {
+        orders: [
+          orders[0],
+          { ...orders[3], id: 8, customerName: 'Entrega paga', orderSource: 'DELIVERY', salesChannel: 'delivery' },
+          { ...orders[3], id: 5, customerName: 'Retirada paga', orderSource: 'PICKUP' },
+        ],
+      },
+    });
+    render(<OpenCounterOrders visible onCountChange={onCountChange} onOpenAccount={jest.fn()} />);
+
+    expect(await screen.findByText('Ana')).toBeInTheDocument();
+    expect(screen.queryByText('Entrega paga')).not.toBeInTheDocument();
+    expect(screen.queryByText('Retirada paga')).not.toBeInTheDocument();
+    expect(onCountChange).toHaveBeenLastCalledWith(1);
+  });
 });

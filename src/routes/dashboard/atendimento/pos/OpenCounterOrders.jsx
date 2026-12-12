@@ -13,6 +13,7 @@ import {
   counterStatusLabel,
   elapsedLabel,
   isActiveCounterSale,
+  isDeliveryChannelOrder,
   isOpenCounterOrder,
   matchesCounterPaymentFilter,
   sortCounterOrdersNewestFirst,
@@ -34,7 +35,7 @@ export function OpenCounterOrders({ visible = true, floorVersion = 0, onCountCha
       .then((response) => {
         if (cancelled) return;
         const list = response.data?.orders || [];
-        setOrders(list.filter(isOpenCounterOrder));
+        setOrders(list.filter((order) => isOpenCounterOrder(order) && !isDeliveryChannelOrder(order)));
         setError('');
       })
       .catch((err) => {

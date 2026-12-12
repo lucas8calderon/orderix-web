@@ -7,6 +7,7 @@ import {
   salesChannelLabel,
 } from '../../../services/salesChannel';
 import { kitchenChannelTag, resolveKitchenFulfillment } from './utils/kitchenFulfillment';
+import { isPaidDeliveryOrder } from '../atendimento/utils/deliveryOrderView';
 import { deliveryForecastClock } from '../../../printing/deliveryForecast';
 
 const PAYMENT_LABELS = {
@@ -24,15 +25,16 @@ export function kitchenPaymentLabel(method) {
 }
 
 /**
- * Dinheiro cobrado na entrega, ainda sem baixa no caixa.
- * A cozinha pode levar esse pedido a Finalizado. Pix e cartão online continuam no fluxo de pagamento.
+ * Pedido do delivery que o quadro pode levar a Finalizado: entrega ou retirada já paga
+ * (online ou com recebimento registrado) e entrega em dinheiro. Pix e cartão ainda a receber
+ * continuam no fluxo de pagamento.
  */
-export function canFinalizeCashOnDelivery(order) {
-  if (!order || order.onlinePayment === true) return false;
-  if (String(order.paymentMethod || '').toUpperCase() !== 'CASH') return false;
-  if (order.orderStatus === 'CLOSED' || order.orderStatus === 'CANCELLED') return false;
+export function canFinalizeDeliveryOrder(order) {
+  if (!order || order.orderStatus !== 'ACTIVE') return false;
   if (order.status === 'finalizado') return false;
-  return order.fulfillment === 'entrega';
+  if (order.fulfillment !== 'entrega' && order.fulfillment !== 'retirada') return false;
+  if (isPaidDeliveryOrder(order)) return true;
+  return order.fulfillment === 'entrega' && String(order.paymentMethod || '').toUpperCase() === 'CASH';
 }
 
 const KITCHEN_TO_UI = {
@@ -154,6 +156,9 @@ export function mapKitchenOrder(order) {
     deliveredBy: order.externalDeliveredBy || '',
     orderStatus: order.status || 'ACTIVE',
     onlinePayment: order.onlinePayment === true,
+    paymentStatus: order.paymentStatus || '',
+    manualPix: order.manualPix === true,
+    manualPixStatus: order.manualPixStatus || '',
     paymentMethod: order.paymentMethod || '',
     customerIdentificationNote: identification,
     // Rótulo de campanha do backend (ex.: "Primeira compra"); brindes já vêm com o nome marcado.
