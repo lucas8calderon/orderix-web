@@ -124,6 +124,17 @@ export default function MasterPlatformServiceFee() {
           <Alert severity={settings.envEnabled ? 'info' : 'warning'} sx={{ mb: 2 }}>
             Kill switch de ambiente (WEPER_PLATFORM_SERVICE_FEE_ENABLED): {settings.envEnabled ? 'ligado' : 'desligado'}
           </Alert>
+          {!settings.envEnabled ? (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              Sem a variável de ambiente ligada no Render, a taxa não aparece no checkout mesmo com loja ativa.
+            </Alert>
+          ) : null}
+          {!settings.globallyEnabled ? (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              A taxa só aparece no delivery se <strong>Habilitar globalmente</strong> estiver ligado e salvo.
+              Ativar só a loja não basta.
+            </Alert>
+          ) : null}
           <Stack spacing={2} sx={{ mb: 2 }}>
             <FormControlLabel
               control={(
