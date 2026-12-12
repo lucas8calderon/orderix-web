@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { PageHeader } from '../../../commons/components/PageHeader';
 import MasterPixInvoices from './MasterPixInvoices';
+import MasterPlatformServiceFee from './MasterPlatformServiceFee';
 import { formatCurrency } from '../../../services/accessControl';
 import {
   blockPartnerPayouts,
@@ -208,6 +209,8 @@ export default function MasterFinance() {
           </Paper>
 
           <MasterPixInvoices />
+
+          <MasterPlatformServiceFee />
 
           <Paper sx={{ p: 3, borderRadius: 2.5 }}>
             <Typography variant="h6">Configurações de comissões</Typography>

@@ -18,6 +18,7 @@ import {
   createDeliveryCardPayment,
   getDeliveryPixPayment,
   isPixPaid,
+  isServiceFeeFallbackRequired,
   tokenizeDeliveryAsaasCard,
 } from '../../../services/deliveryPaymentService';
 import { loadMercadoPago } from '../../../services/mercadoPagoSdk';
@@ -229,24 +230,42 @@ export default function DeliveryCardCheckout({
       identificationNumber: formData?.payer?.identification?.number,
       providerCustomerId: formData?.providerCustomerId,
     };
-    return createDeliveryCardPayment(slug, orderId, keyRef.current, payload)
-      .then((response) => {
-        const data = response.data || {};
-        setPayment(data);
-        if (isPixPaid(data.status)) {
-          setPhase('approved');
-          return undefined;
-        }
-        if (data.status === 'FAILED' || data.status === 'DECLINED' || data.status === 'CANCELLED') {
-          setPhase('failed');
-          setError(data.statusMessage || 'Não foi possível concluir o pagamento com este cartão.');
-          return Promise.reject(new Error('declined'));
-        }
-        setPhase('pending');
+    const applyCardResponse = (response) => {
+      const data = response.data || {};
+      setPayment(data);
+      if (isPixPaid(data.status)) {
+        setPhase('approved');
         return undefined;
-      })
+      }
+      if (data.status === 'FAILED' || data.status === 'DECLINED' || data.status === 'CANCELLED') {
+        setPhase('failed');
+        setError(data.statusMessage || 'Não foi possível concluir o pagamento com este cartão.');
+        return Promise.reject(new Error('declined'));
+      }
+      setPhase('pending');
+      return undefined;
+    };
+
+    return createDeliveryCardPayment(slug, orderId, keyRef.current, payload)
+      .then(applyCardResponse)
       .catch((err) => {
         if (err?.message === 'declined') {
+          return Promise.reject(err);
+        }
+        if (isServiceFeeFallbackRequired(err)) {
+          const withoutFee = err.response.data.totalWithoutFee;
+          const ok = window.confirm(
+            `${err.response.data.message}\n\nTotal sem taxa: ${formatCurrency(withoutFee)}. Deseja continuar?`
+          );
+          if (ok) {
+            keyRef.current = newKey();
+            return createDeliveryCardPayment(slug, orderId, keyRef.current, {
+              ...payload,
+              acceptServiceFeeFallback: true,
+            }).then(applyCardResponse);
+          }
+          setPhase('failed');
+          setError(err.response.data.message);
           return Promise.reject(err);
         }
         if (!err?.response) {

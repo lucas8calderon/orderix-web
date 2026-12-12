@@ -28,7 +28,12 @@ import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
 import { createDeliveryOrder, getDeliveryCatalog, quoteDeliveryDistance } from '../../services/deliveryService';
 import { getStoreWhatsAppChannel } from '../../services/whatsappService';
-import { createDeliveryPixPayment, createInfinitePayCheckout, isInfinitePayCheckoutUrl } from '../../services/deliveryPaymentService';
+import {
+  createDeliveryPixPayment,
+  createInfinitePayCheckout,
+  isInfinitePayCheckoutUrl,
+  isServiceFeeFallbackRequired,
+} from '../../services/deliveryPaymentService';
 import DeliveryCardCheckout from './components/DeliveryCardCheckout';
 import { listDeliveryCustomerAddresses, createDeliveryCustomerAddress } from '../../services/deliveryCustomerService';
 import { readDeliveryCustomerSession } from '../../services/deliveryCustomerSession';
@@ -597,6 +602,24 @@ export default function PublicDelivery() {
     && (firstPurchase.offer?.automaticApplication || fpManual));
   const fpSavings = fpApplied ? Number(fpPreview.savings || 0) : 0;
   const displayTotal = Math.max(0, totals.total - fpSavings);
+  const onlineMpCheckout = Boolean(
+    catalog?.onlinePaymentProvider === 'MERCADOPAGO'
+    && checkout?.onlinePayment
+    && (
+      (checkout.paymentMethod === 'PIX' && catalog?.onlinePixEnabled)
+      || (checkout.paymentMethod === 'CREDIT' && catalog?.onlineCardEnabled)
+    )
+  );
+  const platformFeeEligible = Boolean(
+    onlineMpCheckout
+    && catalog?.platformServiceFee?.eligible
+    && Number(catalog?.platformServiceFee?.amount) > 0
+  );
+  const platformFeeAmount = platformFeeEligible
+    ? Number(catalog.platformServiceFee.amount)
+    : 0;
+  const platformFeeLabel = catalog?.platformServiceFee?.label || 'Taxa de serviço';
+  const checkoutChargeTotal = displayTotal + platformFeeAmount;
   const fpCartLines = fpApplied ? [
     Number(fpPreview.discount) > 0 ? { label: 'Desconto primeira compra', amount: Number(fpPreview.discount) } : null,
     Number(fpPreview.deliveryDiscount) > 0 ? { label: 'Desconto na entrega', amount: Number(fpPreview.deliveryDiscount) } : null,
@@ -906,11 +929,16 @@ export default function PublicDelivery() {
       }
       const onlineCard = Boolean(catalog?.onlineCardEnabled && checkout.onlinePayment && checkout.paymentMethod === 'CREDIT');
       if (onlineCard && response.data?.id) {
+        const orderTotal = Number(response.data.total ?? totals.total);
         setCardOrder({
           orderId: response.data.id,
           orderCode: response.data.displayCode,
           publicToken,
-          amount: response.data.total ?? totals.total,
+          amount: platformFeeEligible
+            ? orderTotal + platformFeeAmount
+            : orderTotal,
+          storeAmount: orderTotal,
+          platformFeeAmount: platformFeeEligible ? platformFeeAmount : 0,
         });
         setCardOpen(true);
         return;
@@ -928,7 +956,30 @@ export default function PublicDelivery() {
           const pix = await createDeliveryPixPayment(slug, response.data.id, pixKey);
           setPixPayment({ ...pix.data, publicToken });
         } catch (pixErr) {
-          setPixError(pixErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
+          if (isServiceFeeFallbackRequired(pixErr)) {
+            const withoutFee = pixErr.response.data.totalWithoutFee;
+            const ok = window.confirm(
+              `${pixErr.response.data.message}\n\nTotal sem taxa: ${formatCurrency(withoutFee)}. Deseja continuar?`
+            );
+            if (ok) {
+              try {
+                const retryKey = (window.crypto && window.crypto.randomUUID)
+                  ? window.crypto.randomUUID()
+                  : `${Date.now()}-${Math.random()}`;
+                const pix = await createDeliveryPixPayment(slug, response.data.id, retryKey, {
+                  acceptServiceFeeFallback: true,
+                });
+                setPixPayment({ ...pix.data, publicToken });
+                setPixError('');
+              } catch (retryErr) {
+                setPixError(retryErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
+              }
+            } else {
+              setPixError(pixErr.response.data.message);
+            }
+          } else {
+            setPixError(pixErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
+          }
         } finally {
           setPixCreating(false);
         }
@@ -1578,7 +1629,7 @@ export default function PublicDelivery() {
             acceptPayOnFulfillment={channelPaymentOptions(catalog, checkout.fulfillment).showPayOnFulfillment}
             acceptPrepaid={channelPaymentOptions(catalog, checkout.fulfillment).prepaid}
             fulfillment={checkout.fulfillment}
-            total={displayTotal}
+            total={checkoutChargeTotal}
           />
           <Box className="delivery-checkout-summary">
             <Box className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></Box>
@@ -1605,9 +1656,15 @@ export default function PublicDelivery() {
                   : formatCurrency(totals.deliveryFee)}
               </span>
             </Box>
+            {platformFeeEligible ? (
+              <Box className="delivery-line">
+                <span>{platformFeeLabel}</span>
+                <span>{formatCurrency(platformFeeAmount)}</span>
+              </Box>
+            ) : null}
             <Box className="delivery-checkout-total-main">
               <span>Total</span>
-              <strong>{formatCurrency(displayTotal)}</strong>
+              <strong>{formatCurrency(checkoutChargeTotal)}</strong>
             </Box>
           </Box>
           <Typography className="delivery-checkout-trust" component="p">Pagamento protegido.</Typography>
@@ -1673,7 +1730,30 @@ export default function PublicDelivery() {
             const pix = await createDeliveryPixPayment(slug, pixPayment.orderId, pixKey);
             setPixPayment({ ...pix.data, publicToken: pixPayment.publicToken });
           } catch (pixErr) {
-            setPixError(pixErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
+            if (isServiceFeeFallbackRequired(pixErr)) {
+              const withoutFee = pixErr.response.data.totalWithoutFee;
+              const ok = window.confirm(
+                `${pixErr.response.data.message}\n\nTotal sem taxa: ${formatCurrency(withoutFee)}. Deseja continuar?`
+              );
+              if (ok) {
+                try {
+                  const retryKey = (window.crypto && window.crypto.randomUUID)
+                    ? window.crypto.randomUUID()
+                    : `${Date.now()}-${Math.random()}`;
+                  const pix = await createDeliveryPixPayment(slug, pixPayment.orderId, retryKey, {
+                    acceptServiceFeeFallback: true,
+                  });
+                  setPixPayment({ ...pix.data, publicToken: pixPayment.publicToken });
+                  setPixError('');
+                } catch (retryErr) {
+                  setPixError(retryErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
+                }
+              } else {
+                setPixError(pixErr.response.data.message);
+              }
+            } else {
+              setPixError(pixErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
+            }
           } finally {
             setPixCreating(false);
           }

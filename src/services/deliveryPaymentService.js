@@ -40,14 +40,23 @@ export function reportManualPixPayment(slug, orderId, publicToken) {
   );
 }
 
-export function createDeliveryPixPayment(slug, orderId, idempotencyKey) {
+export function createDeliveryPixPayment(slug, orderId, idempotencyKey, options = {}) {
+  const body = {};
+  if (options.acceptServiceFeeFallback) {
+    body.acceptServiceFeeFallback = true;
+  }
   return withNormalizedPix(
     axios.post(
       `${API_BASE_URL}/api/public/delivery/${encodeURIComponent(slug)}/orders/${orderId}/payments/pix`,
-      {},
+      body,
       { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {} }
     )
   );
+}
+
+export function isServiceFeeFallbackRequired(error) {
+  return error?.response?.status === 409
+    && error?.response?.data?.code === 'SERVICE_FEE_FALLBACK_REQUIRED';
 }
 
 export function getDeliveryPixPayment(slug, orderId, paymentId) {
@@ -80,6 +89,9 @@ export function createDeliveryCardPayment(slug, orderId, idempotencyKey, payload
     identificationNumber: payload?.identificationNumber,
     providerCustomerId: payload?.providerCustomerId,
   };
+  if (payload?.acceptServiceFeeFallback) {
+    body.acceptServiceFeeFallback = true;
+  }
   return axios.post(
     `${API_BASE_URL}/api/public/delivery/${encodeURIComponent(slug)}/orders/${orderId}/payments/card`,
     body,
