@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
+  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -32,6 +33,7 @@ export default function MasterPlatformServiceFee() {
   const [dashboard, setDashboard] = useState(null);
   const [storeId, setStoreId] = useState('');
   const [storeEnabled, setStoreEnabled] = useState(false);
+  const [filter, setFilter] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,6 +56,16 @@ export default function MasterPlatformServiceFee() {
     load();
   }, [load]);
 
+  const stores = useMemo(() => {
+    const rows = Array.isArray(settings?.stores) ? settings.stores : [];
+    const query = filter.trim().toLowerCase();
+    if (!query) return rows;
+    return rows.filter((row) => {
+      const hay = `${row.storeId} ${row.name || ''} ${row.slug || ''} ${row.gateway || ''}`.toLowerCase();
+      return hay.includes(query);
+    });
+  }, [settings, filter]);
+
   const saveGlobal = async () => {
     if (!settings) return;
     setBusy(true);
@@ -74,17 +86,18 @@ export default function MasterPlatformServiceFee() {
     }
   };
 
-  const saveStore = async () => {
-    const id = Number(storeId);
+  const saveStore = async (explicitId, explicitEnabled) => {
+    const id = Number(explicitId ?? storeId);
     if (!id) {
-      setError('Informe o ID da loja.');
+      setError('Selecione a loja.');
       return;
     }
+    const enabled = explicitEnabled === undefined ? storeEnabled : Boolean(explicitEnabled);
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await updateStorePlatformServiceFee(id, { enabled: storeEnabled });
+      await updateStorePlatformServiceFee(id, { enabled });
       setNotice(`Loja ${id} atualizada.`);
       await load();
     } catch (failure) {
@@ -148,11 +161,25 @@ export default function MasterPlatformServiceFee() {
           </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
             <TextField
-              label="ID da loja"
+              select
+              label="Loja"
               value={storeId}
-              onChange={(event) => setStoreId(event.target.value)}
-              sx={{ maxWidth: 160 }}
-            />
+              onChange={(event) => {
+                const nextId = event.target.value;
+                setStoreId(nextId);
+                const selected = (settings.stores || []).find((row) => String(row.storeId) === String(nextId));
+                setStoreEnabled(Boolean(selected?.enabled));
+              }}
+              sx={{ minWidth: 280 }}
+            >
+              <MenuItem value="">Selecione…</MenuItem>
+              {(settings.stores || []).map((row) => (
+                <MenuItem key={row.storeId} value={String(row.storeId)}>
+                  #{row.storeId} · {row.name || 'Sem nome'}
+                  {row.oauthReady ? ' · OAuth ok' : ' · OAuth pendente'}
+                </MenuItem>
+              ))}
+            </TextField>
             <FormControlLabel
               control={(
                 <Switch
@@ -162,32 +189,57 @@ export default function MasterPlatformServiceFee() {
               )}
               label="Cobrar taxa nesta loja"
             />
-            <Button variant="outlined" disabled={busy} onClick={saveStore}>Aplicar na loja</Button>
+            <Button variant="outlined" disabled={busy || !storeId} onClick={() => saveStore()}>
+              Aplicar na loja
+            </Button>
           </Stack>
+
+          <TextField
+            size="small"
+            label="Filtrar lojas"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder="Nome, slug, id ou gateway"
+            sx={{ mb: 1.5, maxWidth: 360 }}
+          />
 
           <Box sx={{ overflowX: 'auto', mb: 2 }}>
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Loja</TableCell>
-                  <TableCell>Ativa</TableCell>
-                  <TableCell>Taxa</TableCell>
+                  <TableCell>ID</TableCell>
+                  <TableCell>Nome</TableCell>
+                  <TableCell>Slug</TableCell>
+                  <TableCell>Taxa ativa</TableCell>
+                  <TableCell>Valor</TableCell>
                   <TableCell>Gateway</TableCell>
                   <TableCell>OAuth</TableCell>
+                  <TableCell align="right">Ação</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {(settings.stores || []).length === 0 ? (
+                {stores.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5}>Nenhuma loja configurada ainda.</TableCell>
+                    <TableCell colSpan={8}>Nenhuma loja encontrada.</TableCell>
                   </TableRow>
-                ) : (settings.stores || []).map((row) => (
+                ) : stores.map((row) => (
                   <TableRow key={row.storeId}>
                     <TableCell>{row.storeId}</TableCell>
+                    <TableCell>{row.name || '—'}</TableCell>
+                    <TableCell>{row.slug || '—'}</TableCell>
                     <TableCell>{row.enabled ? 'sim' : 'não'}</TableCell>
                     <TableCell>{formatCurrency(row.feeAmount)}</TableCell>
                     <TableCell>{row.gateway}</TableCell>
                     <TableCell>{row.oauthReady ? 'ok' : 'pendente'}</TableCell>
+                    <TableCell align="right">
+                      <Button
+                        size="small"
+                        disabled={busy}
+                        onClick={() => saveStore(row.storeId, !row.enabled)}
+                      >
+                        {row.enabled ? 'Desativar' : 'Ativar'}
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
