@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Box, Button, Typography } from '@mui/material';
-import WifiOffOutlinedIcon from '@mui/icons-material/WifiOffOutlined';
 import { API_BASE_URL } from '../services/apiConfig';
 import { canAccessRoute, PATHS } from '../services/accessControl';
 import { getCurrentUser } from '../services/session';
@@ -13,6 +11,7 @@ import { playNewOrderBeep, setOrderAlertSoundEnabled, unlockOrderAlertSound } fr
 import { openNewOrderDestination } from '../routes/dashboard/newOrderAlert/openNewOrderDestination';
 import { getDesktop, setDesktopPrintPrefs } from './desktopBridge';
 import { createAutoPrintEngine, orderNoticeFor, placeLabelFor } from './autoPrintEngine';
+import { OfflineNotice } from './OfflineNotice';
 
 const FALLBACK_POLL_MS = 15000;
 const CONNECTED_POLL_MS = 60000;
@@ -76,9 +75,9 @@ export function DesktopRuntime() {
   const role = user?.role || '';
   const [info, setInfo] = useState(null);
   const [connection, setConnection] = useState({ online: typeof navigator === 'undefined' ? true : navigator.onLine !== false, backend: 'unknown' });
-  const [retryIn, setRetryIn] = useState(null);
+  const [retryAt, setRetryAt] = useState(null);
   const healthRef = useRef({ attempt: 0, timer: null, failures: 0 });
-  const engineRef = useRef(null);
+  const tickRef = useRef(null);
   const appSettingsRef = useRef({ soundAlerts: true, nativeNotifications: true });
   const printingRef = useRef(null);
 
@@ -148,13 +147,14 @@ export function DesktopRuntime() {
       await fetch(`${String(API_BASE_URL).replace(/\/+$/, '')}/health`, { cache: 'no-store', mode: 'no-cors' });
       state.attempt = 0;
       state.failures = 0;
-      setRetryIn(null);
+      setRetryAt(null);
       report({ backend: 'ok', online: true });
-      engineRef.current?.run().catch(() => {});
+      // O mesmo ciclo de sempre: imprime e também avisa dos pedidos que chegaram durante a queda.
+      tickRef.current?.();
     } catch {
       const delay = HEALTH_BACKOFF_MS[Math.min(state.attempt, HEALTH_BACKOFF_MS.length - 1)];
       state.attempt += 1;
-      setRetryIn(Math.round(delay / 1000));
+      setRetryAt(Date.now() + delay);
       report({ backend: 'down' });
       state.timer = window.setTimeout(probeHealth, delay);
     }
@@ -174,7 +174,7 @@ export function DesktopRuntime() {
       window.clearTimeout(state.timer);
       state.timer = null;
     }
-    setRetryIn(null);
+    setRetryAt(null);
     report({ backend: 'ok' });
   }, [report]);
 
@@ -235,7 +235,6 @@ export function DesktopRuntime() {
         return receiptHtml(account, options);
       },
     });
-    engineRef.current = engine;
 
     let stopped = false;
     const tick = () => engine.run().then((summary) => {
@@ -251,11 +250,12 @@ export function DesktopRuntime() {
 
     // Um WebSocket só por janela (o mesmo do alerta da tela); o intervalo é contingência.
     const stop = startAdaptivePoll(tick, { fastMs: FALLBACK_POLL_MS, slowMs: CONNECTED_POLL_MS, debounceMs: 800 });
+    tickRef.current = tick;
     tick();
     return () => {
       stopped = true;
       stop();
-      engineRef.current = null;
+      tickRef.current = null;
     };
   }, [desktop, isMain, storeId, info, markFailure, markSuccess]);
 
@@ -263,27 +263,14 @@ export function DesktopRuntime() {
   const blocked = !connection.online || connection.backend === 'down';
   if (!blocked) return null;
   return (
-    <Box
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="desktop-offline-title"
-      sx={{ position: 'fixed', inset: 0, zIndex: 2000, bgcolor: 'rgba(15, 23, 42, 0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}
-    >
-      <Box sx={{ maxWidth: 440, bgcolor: 'background.paper', borderRadius: 2, p: 3, boxShadow: 6, display: 'flex', flexDirection: 'column', gap: 1.5, textAlign: 'center', alignItems: 'center' }}>
-        <WifiOffOutlinedIcon sx={{ fontSize: 40, color: 'primary.main' }} />
-        <Typography id="desktop-offline-title" component="h2" variant="h6">
-          {connection.online ? 'Sem conexão com a Weper' : 'Sem internet'}
-        </Typography>
-        <Typography variant="body2">
-          A Weper Desktop precisa de internet para vender, receber pedidos e imprimir. As operações ficam pausadas até a conexão voltar; nada é feito sem o servidor.
-        </Typography>
-        <Typography variant="body2" color="text.secondary" role="status">
-          {retryIn ? `Nova tentativa em ${retryIn} s.` : 'Tentando reconectar…'}
-        </Typography>
-        <Button variant="contained" onClick={() => { healthRef.current.attempt = 0; probeHealth(); }} sx={{ textTransform: 'none' }}>
-          Tentar agora
-        </Button>
-      </Box>
-    </Box>
+    <OfflineNotice
+      online={connection.online}
+      retryAt={retryAt}
+      onRetry={() => {
+        healthRef.current.attempt = 0;
+        setRetryAt(null);
+        probeHealth();
+      }}
+    />
   );
 }

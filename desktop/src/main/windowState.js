@@ -19,11 +19,23 @@ function validBounds(value) {
     && value.width >= 200 && value.height >= 150;
 }
 
+/**
+ * Menor tamanho da janela. Em notebook 1366x768 com a escala do Windows em 125%, a área útil tem uns
+ * 1093x574: um mínimo fixo de 640 de altura deixaria a base da janela fora da tela.
+ */
+function minimumSize(displays, primary) {
+  const areas = [...(displays || []), primary].map((display) => display?.workArea || display?.bounds).filter(Boolean);
+  return {
+    minWidth: Math.min(MIN_WIDTH, ...areas.map((area) => area.width)),
+    minHeight: Math.min(MIN_HEIGHT, ...areas.map((area) => area.height)),
+  };
+}
+
 function restoreBounds(saved, displays, primary) {
   const workArea = primary?.workArea || { x: 0, y: 0, width: 1366, height: 768 };
   const fallback = {
-    width: Math.max(MIN_WIDTH, Math.min(1440, workArea.width)),
-    height: Math.max(MIN_HEIGHT, Math.min(900, workArea.height)),
+    width: Math.min(1440, workArea.width),
+    height: Math.min(900, workArea.height),
   };
   fallback.x = workArea.x + Math.round((workArea.width - fallback.width) / 2);
   fallback.y = workArea.y + Math.round((workArea.height - fallback.height) / 2);
@@ -36,4 +48,4 @@ function restoreBounds(saved, displays, primary) {
   };
 }
 
-module.exports = { restoreBounds, intersects, MIN_WIDTH, MIN_HEIGHT };
+module.exports = { restoreBounds, minimumSize, intersects, MIN_WIDTH, MIN_HEIGHT };

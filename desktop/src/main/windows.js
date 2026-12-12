@@ -1,9 +1,10 @@
 'use strict';
 
 const path = require('node:path');
-const { BrowserWindow, screen, app } = require('electron');
+const { BrowserWindow, dialog, screen, app } = require('electron');
 const { secureWebPreferences } = require('./security');
-const { restoreBounds, MIN_WIDTH, MIN_HEIGHT } = require('./windowState');
+const { createCrashGuard } = require('./crashGuard');
+const { restoreBounds, minimumSize } = require('./windowState');
 const { WINDOW_MODULES, EVENTS } = require('../ipc/channels');
 
 const PRELOAD = path.join(__dirname, '..', 'preload', 'index.js');
@@ -75,12 +76,50 @@ function createWindowManager({ env, settings, logger, isQuitting }) {
     });
   }
 
+  /** Tela que caiu ou não carregou volta sozinha; se insistir em cair, quem decide é o operador. */
+  function attachRecovery(win, key) {
+    const guard = createCrashGuard();
+    const recover = (reason) => {
+      if (win.isDestroyed() || isQuitting()) return;
+      if (guard.shouldReload()) {
+        win.webContents.reload();
+        return;
+      }
+      logger.error('Tela com quedas em sequência: recarga automática suspensa', { window: key, reason });
+      dialog.showMessageBox(win, {
+        type: 'error',
+        title: 'Weper Desktop',
+        message: 'Esta tela fechou várias vezes seguidas',
+        detail: 'Enquanto ela não abrir, pedidos novos podem não ser impressos por este computador. Se continuar, reinicie o computador e fale com o suporte.',
+        buttons: ['Abrir de novo', 'Agora não'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      }).then(({ response }) => {
+        if (response !== 0 || win.isDestroyed()) return;
+        guard.reset();
+        win.webContents.reload();
+      }).catch(() => {});
+    };
+    win.webContents.on('render-process-gone', (_event, details) => {
+      logger.error('Tela caiu', { window: key, reason: details.reason });
+      if (details.reason !== 'clean-exit') recover(details.reason);
+    });
+    win.webContents.on('did-fail-load', (_event, code, description, _url, isMainFrame) => {
+      // -3 é navegação cancelada por outra navegação: não é falha.
+      if (!isMainFrame || code === -3) return;
+      logger.error('Tela não carregou', { window: key, code, description });
+      setTimeout(() => recover(`load ${code}`), 2000);
+    });
+    win.on('unresponsive', () => logger.warn('Tela sem resposta', { window: key }));
+    win.on('responsive', () => logger.info('Tela voltou a responder', { window: key }));
+  }
+
   function baseWindow(key, { title, show = false, backgroundThrottling = true }) {
     const saved = restoreBounds(settings.getWindowState(key), screen.getAllDisplays(), screen.getPrimaryDisplay());
     const win = new BrowserWindow({
       ...saved.bounds,
-      minWidth: MIN_WIDTH,
-      minHeight: MIN_HEIGHT,
+      ...minimumSize(screen.getAllDisplays(), screen.getPrimaryDisplay()),
       show,
       title,
       icon: ICON,
@@ -95,6 +134,7 @@ function createWindowManager({ env, settings, logger, isQuitting }) {
     win.setMenu(null);
     attachShortcuts(win);
     trackState(win, key);
+    attachRecovery(win, key);
     win.on('page-title-updated', (event) => {
       event.preventDefault();
       win.setTitle(title);
@@ -167,11 +207,6 @@ function createWindowManager({ env, settings, logger, isQuitting }) {
     win.on('closed', () => {
       mainWindow = null;
     });
-    win.webContents.on('render-process-gone', (_event, details) => {
-      logger.error('Tela principal caiu', { reason: details.reason });
-      if (!win.isDestroyed() && details.reason !== 'clean-exit') win.reload();
-    });
-
     win.loadURL(urlFor('/app')).catch((error) => logger.error('Falha ao carregar a tela principal', error));
     return win;
   }

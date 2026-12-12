@@ -117,6 +117,17 @@ O Electron fica em `desktop/package.json`, fora das dependências da web. Assim 
 - O gatilho é o evento `offline` do Windows, ou duas falhas de rede seguidas ao ler a cozinha.
 - A reconexão consulta `/health` com espera de 5 a 60 s. Ao voltar, o motor roda de novo.
 - A fila local preserva o que já estava Pendente, e o que estiver velho é cancelado.
+- Na volta roda o ciclo completo do motor: o pedido que chegou durante a queda imprime, notifica e toca o alarme.
+- O aviso (`src/desktop/OfflineNotice.jsx`) prende o foco e mostra a contagem até a próxima tentativa.
+- O WebSocket é trocado na hora quando a internet volta ou o computador acorda da suspensão (`storeSyncSocket.js`, vale também para a web).
+
+### Queda de tela
+- Erro de uma tela do painel fica contido no `ErrorBoundary` (`src/commons/errors`): o menu e a impressão automática continuam.
+- Se o processo da tela cair ou a tela não carregar, a janela recarrega sozinha até 3 vezes em 5 minutos (`crashGuard.js`). Depois disso, pergunta ao operador em vez de recarregar sem fim. Vale para a janela principal e para as de módulo.
+
+### Tamanho da janela
+- O mínimo é 1024x640, ou a área útil do menor monitor quando ela for menor (ex.: 1366x768 com escala de 125%).
+- Com até 820 px de altura, o painel usa espaçamento compacto (`WorkspaceRebrand.css`).
 
 ## Comandos (Windows, PowerShell, dentro de `orderix-web`)
 

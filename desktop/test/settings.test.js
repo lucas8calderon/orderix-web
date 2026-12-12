@@ -7,7 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { sanitizePrinting, sanitizeApp, defaultPrinting, printerForSector, autoSectorsFor } = require('../src/services/settings/schema');
 const { createSettingsStore } = require('../src/services/settings/settingsStore');
-const { restoreBounds } = require('../src/main/windowState');
+const { createCrashGuard } = require('../src/main/crashGuard');
+const { restoreBounds, minimumSize } = require('../src/main/windowState');
 const { redact } = require('../src/services/logging/redact');
 const { resolveEnvironment } = require('../src/main/environment');
 
@@ -88,6 +89,25 @@ test('janela volta ao monitor principal quando o monitor salvo sumiu', () => {
   assert.ok(restored.bounds.x >= 0 && restored.bounds.x + restored.bounds.width <= 1920);
   assert.equal(restored.maximized, true);
   assert.ok(restoreBounds(null, [primary], primary).bounds.width >= 1024);
+});
+
+test('a janela cabe na tela pequena com a escala do Windows em 125%', () => {
+  const small = { workArea: { x: 0, y: 0, width: 1093, height: 574 } };
+  const large = { workArea: { x: 0, y: 0, width: 1920, height: 1040 } };
+  assert.deepEqual(minimumSize([small], small), { minWidth: 1024, minHeight: 574 });
+  assert.deepEqual(minimumSize([large], large), { minWidth: 1024, minHeight: 640 });
+  const { bounds } = restoreBounds(null, [small], small);
+  assert.deepEqual(bounds, { x: 0, y: 0, width: 1093, height: 574 });
+});
+
+test('tela que cai recarrega sozinha, mas quedas em sequência param e esperam o operador', () => {
+  let time = 0;
+  const guard = createCrashGuard({ maxReloads: 3, windowMs: 1000, now: () => time });
+  assert.deepEqual([1, 2, 3, 4].map(() => guard.shouldReload()), [true, true, true, false]);
+  guard.reset();
+  assert.equal(guard.shouldReload(), true);
+  time = 5000;
+  assert.deepEqual([1, 2, 3].map(() => guard.shouldReload()), [true, true, true]);
 });
 
 test('log nunca leva token, e-mail, telefone nem comanda', () => {
