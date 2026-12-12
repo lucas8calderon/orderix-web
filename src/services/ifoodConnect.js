@@ -143,6 +143,17 @@ export function orderStatusLabel(status) {
     DISPATCHED: 'Despachado',
     CANCELLED: 'Cancelado',
     CONCLUDED: 'Concluído',
+    // Situação do pedido na Weper.
+    HELD: 'Aguardando pagamento',
+    ACTIVE: 'Em andamento',
+    CLOSED: 'Concluído',
+    // Situação informada pela plataforma.
+    CREATED: 'Novo pedido',
+    SEPARATION_STARTED: 'Em preparo',
+    READY_TO_PICKUP: 'Pronto',
+    READY_FOR_PICKUP: 'Pronto',
+    CANCELLATION_REQUESTED: 'Cancelamento solicitado',
+    CANCELLATION_REQUEST_FAILED: 'Cancelamento recusado',
   };
   const key = String(status || '').trim();
   if (!key) return '';

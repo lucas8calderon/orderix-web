@@ -90,6 +90,16 @@ describe('ConnectOrdersPanel', () => {
     expect(postIfoodOrderAction).toHaveBeenCalledWith('10', 'cancel', { reason: '503', reasonText: '' });
   });
 
+  it('mostra o pedido concluído em português, na Weper e no iFood', async () => {
+    listConnectOrders.mockResolvedValue([
+      { ...ifoodOrder, status: 'CLOSED', externalStatus: 'CONCLUDED', availableActions: [] },
+    ]);
+    render(<ConnectOrdersPanel />);
+    expect(await screen.findByText('Concluído')).toBeInTheDocument();
+    expect(screen.getByText('Status externo: Concluído')).toBeInTheDocument();
+    expect(screen.queryByText(/CLOSED|CONCLUDED/)).not.toBeInTheDocument();
+  });
+
   it('sem motivo na API o cancelamento fica bloqueado', async () => {
     listConnectOrders.mockResolvedValue([{ ...ifoodOrder, availableActions: ['cancel'] }]);
     getIfoodCancellationReasons.mockResolvedValue([]);

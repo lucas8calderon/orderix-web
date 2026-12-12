@@ -210,7 +210,7 @@ function ConnectOrderCard({ order, feedback, busy, onAction, onCancel }) {
           ) : null}
           {textValue(order.externalStatus) ? (
             <Typography variant="caption" color="text.secondary" display="block">
-              Status externo: {order.externalStatus}
+              Status externo: {orderStatusLabel(order.externalStatus)}
             </Typography>
           ) : null}
         </Box>
