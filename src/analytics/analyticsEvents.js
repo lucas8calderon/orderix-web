@@ -5,6 +5,13 @@ export const EVENTS = {
   PLANS_CTA_CLICK: 'plans_cta_click',
   PLAN_SELECTED: 'plan_selected',
   OPEN_SUBSCRIPTION_MODAL: 'open_subscription_modal',
+  /** Formulário de /contratar na tela. begin_checkout continua sendo a tentativa aceita pela API. */
+  CHECKOUT_STARTED: 'checkout_started',
+  CHECKOUT_FORM_STARTED: 'checkout_form_started',
+  CHECKOUT_VALIDATION_FAILED: 'checkout_validation_failed',
+  PAYMENT_METHOD_SELECTED: 'payment_method_selected',
+  PAYMENT_ATTEMPTED: 'payment_attempted',
+  PAYMENT_FAILED: 'payment_failed',
   BEGIN_CHECKOUT: 'begin_checkout',
   WHATSAPP_CLICK: 'whatsapp_click',
   GENERATE_LEAD: 'generate_lead',
@@ -45,6 +52,9 @@ const ALLOWED_PARAMS = new Set([
   'has_partner_ref',
   'segment_id',
   'destination_url',
+  'payment_method',
+  'error_fields',
+  'error_stage',
 ]);
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];

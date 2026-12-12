@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { PRICING_TIERS } from '../config/pricingTiers';
 import { acceptAll, rejectOptional } from './analyticsConsent';
+import { EVENTS } from './analyticsEvents';
 import { classifyReferrer, noteArrival, resetCampaignTracking } from './campaignTracking';
 import {
   shouldRecordAcquisition,
@@ -16,6 +17,7 @@ import {
   resetAnalyticsRuntime,
   track,
   trackAnalyticsPageView,
+  trackCheckoutEvent,
   trackGenerateLead,
   trackPlanSelected,
   trackPlansView,
@@ -179,6 +181,23 @@ test('checkout starts only for a real signup attempt and keeps the campaign on t
   expect(trackBeginCheckout({ signupId: 42, planCode: 'PLAN_01' }).reason).toBe('duplicate');
   expect(trackBeginCheckout({ signupId: 7, planCode: 'PLAN_TEST' }).sent).toBe(false);
   expect(names()).not.toContain('purchase');
+});
+
+test('os passos da contratação levam plano e nome dos campos, nunca o que foi digitado', () => {
+  acceptAll();
+  noteArrival('', '', 'www.weper.com.br');
+  trackCheckoutEvent(EVENTS.CHECKOUT_STARTED, { planCode: 'PLAN_02' }, 'checkout_started');
+  trackCheckoutEvent(EVENTS.CHECKOUT_STARTED, { planCode: 'PLAN_04' }, 'checkout_started');
+  trackCheckoutEvent(EVENTS.CHECKOUT_VALIDATION_FAILED, { planCode: 'PLAN_02', errorFields: 'document,email', document: '52998224725' });
+  trackCheckoutEvent(EVENTS.PAYMENT_FAILED, { planCode: 'PLAN_02', paymentMethod: 'PIX', errorStage: 'signup_api' });
+  trackCheckoutEvent(EVENTS.PAYMENT_ATTEMPTED, { planCode: 'PLAN_TEST', paymentMethod: 'PIX' });
+
+  expect(names().filter((name) => name === 'checkout_started')).toHaveLength(1);
+  expect(last('checkout_validation_failed').error_fields).toBe('document,email');
+  expect(last('checkout_validation_failed').plan_id).toBe('PLAN_02');
+  expect(last('payment_failed')).toMatchObject({ payment_method: 'PIX', error_stage: 'signup_api' });
+  expect(names()).not.toContain('payment_attempted');
+  expect(JSON.stringify(window.dataLayer)).not.toContain('52998224725');
 });
 
 test('returning from the invoice without payment is not a purchase', () => {

@@ -1,5 +1,5 @@
 /**
- * Conteúdo da seção "Funcionalidades" da home.
+ * Conteúdo do caminho do pedido e das áreas do sistema, na home.
  *
  * As telas são capturas do produto com dados fictícios da loja de demonstração
  * "Weper Burger" (painel web e delivery) e capturas do app Android do garçom.
@@ -23,7 +23,6 @@ import garcomMesas from '../../assets/images/landing/features/garcom-mesas.webp'
 import garcomComandas from '../../assets/images/landing/features/garcom-comandas.webp';
 import garcomAtendimento from '../../assets/images/landing/features/garcom-atendimento.webp';
 
-const PLANS_ANCHOR = '#plans';
 const PHONE_WEB = { width: 640, height: 1313 };
 const PHONE_ANDROID = { width: 640, height: 1367 };
 const LAPTOP = { width: 1600, height: 1000 };
@@ -39,10 +38,8 @@ const kitchenProducing = { src: cozinhaProducao, alt: 'Painel da cozinha: o pedi
 /** Demonstração do caminho de um pedido, do celular do cliente até a cozinha. */
 export const ORDER_FLOW = {
   id: 'cozinha',
-  kicker: 'DO PEDIDO À COZINHA',
-  problem: 'Pedido anotado num lugar, cozinha esperando em outro.',
-  title: 'Do pedido à cozinha, tudo conectado.',
-  text: 'Salão, balcão e delivery caem no mesmo painel. A equipe avança cada pedido por etapa e o cliente acompanha pelo celular.',
+  title: 'Acompanhe um pedido, do celular do cliente à cozinha',
+  text: 'O pedido do delivery entra no mesmo painel que recebe o salão e o balcão. Ninguém precisa anotar de novo.',
   phoneSize: PHONE_WEB,
   tabletSize: TABLET,
   steps: [
@@ -51,93 +48,84 @@ export const ORDER_FLOW = {
     { label: 'A equipe avança o preparo', detail: 'Novo, em produção, feito e entregue.', focus: 'tablet', phone: phoneReceived, tablet: kitchenProducing },
     { label: 'O cliente vê o status mudar', detail: 'O acompanhamento mostra cada etapa.', focus: 'phone', phone: phonePreparing, tablet: kitchenProducing },
   ],
-  cta: { label: 'Quero conhecer a Weper', href: PLANS_ANCHOR },
   link: { label: 'Conhecer o painel da cozinha', to: PATHS.KITCHEN_LANDING },
 };
 
+/** Áreas do sistema. As de computador ocupam a linha inteira; as de celular dividem uma linha. */
 export const SHOWCASE_BLOCKS = [
   {
+    id: 'salao',
+    name: 'salão e balcão',
+    device: 'laptop',
+    size: LAPTOP,
+    title: 'No caixa: mesas, comandas e balcão',
+    text: 'Quem está no caixa lança, acompanha e cobra sem trocar de sistema.',
+    points: [
+      'Venda de balcão com busca de produto',
+      'Mesas e comandas livres ou em uso',
+      'Abertura e fechamento de caixa, com sangria e suprimento',
+    ],
+    screens: [
+      { label: 'Mesas', src: salaoMesas, alt: 'Atendimento: mesas livres e em uso, com as ações Lançar e Cobrar' },
+      { label: 'Comandas', src: salaoComandas, alt: 'Atendimento: comandas disponíveis e em uso' },
+      { label: 'Balcão', src: salaoPdv, alt: 'PDV do balcão: produtos por categoria e carrinho do pedido com total e botão Cobrar' },
+    ],
+    links: [],
+  },
+  {
+    id: 'garcom',
+    name: 'app do garçom',
+    device: 'phone',
+    size: PHONE_ANDROID,
+    title: 'No salão: o app do garçom',
+    text: 'O pedido é lançado ao lado do cliente e aparece na cozinha. Funciona em celulares Android.',
+    points: [
+      'Pedidos em mesas, comandas ou balcão',
+      'Resumo dos pedidos ativos do turno',
+    ],
+    screens: [
+      { label: 'Comandas', src: garcomComandas, alt: 'App do garçom no Android: comandas disponíveis e ocupadas' },
+      { label: 'Mesas', src: garcomMesas, alt: 'App do garçom no Android: lista de mesas disponíveis e ocupadas' },
+      { label: 'Turno', src: garcomAtendimento, alt: 'App do garçom no Android: pedidos ativos do turno em mesas, comandas e balcão' },
+    ],
+    links: [
+      { label: 'App do garçom', to: PATHS.WAITER_LANDING },
+      { label: 'Autoatendimento no tablet', to: PATHS.SELF_SERVICE_LANDING },
+    ],
+  },
+  {
     id: 'delivery',
+    name: 'delivery próprio',
     device: 'phone',
     size: PHONE_WEB,
-    kicker: 'DELIVERY PRÓPRIO E CARDÁPIO DIGITAL',
-    problem: 'Comissão em cada pedido e cliente que é do aplicativo, não seu.',
-    title: 'Seu delivery. Sua marca. Seus clientes.',
-    text: 'Receba pedidos pelo link da sua loja. A Weper cobra a mensalidade, não comissão por pedido.',
+    title: 'Em casa: o delivery da sua loja',
+    text: 'O cliente pede pelo link da sua loja, com a sua marca. A Weper não cobra comissão por pedido.',
     points: [
-      'Cardápio com categorias, fotos e adicionais',
-      'Entrega ou retirada, com taxa de entrega por bairro',
-      'Pix e cartão online direto na conta da sua loja',
-      'Cardápio por QR Code para consultar na mesa',
+      'Entrega ou retirada, com a sua taxa de entrega',
+      'Pix e cartão online direto na conta da loja',
     ],
     screens: [
       { label: 'Cardápio', src: deliveryCardapio, alt: 'Cardápio do delivery no celular: capa da loja, categorias, destaque e produtos com preço' },
       { label: 'Produto', src: deliveryProduto, alt: 'Detalhe do produto no celular: foto, descrição, adicionais e botão de adicionar ao carrinho' },
     ],
-    cta: { label: 'Quero meu delivery próprio', href: PLANS_ANCHOR },
-    link: { label: 'Ver demonstração', to: `${PATHS.DEMO}/weper-burger` },
-    extraLink: { label: 'Como funciona o delivery próprio', to: PATHS.DELIVERY_LANDING },
-  },
-  {
-    id: 'salao',
-    device: 'laptop',
-    size: LAPTOP,
-    kicker: 'MESAS, COMANDAS E PDV',
-    problem: 'Comanda de papel, pedido falado no balcão e conta que não fecha.',
-    title: 'Mais agilidade no atendimento, menos confusão na operação.',
-    text: 'Mesas, comandas e balcão no mesmo painel. Lance, acompanhe e cobre sem trocar de sistema.',
-    points: [
-      'PDV de balcão com busca de produto e carrinho',
-      'Mesas e comandas: livre, em uso, lançar e cobrar',
-      'Abertura e fechamento de caixa, com sangria e suprimento',
-    ],
-    screens: [
-      { label: 'PDV do balcão', src: salaoPdv, alt: 'PDV do balcão: produtos por categoria e carrinho do pedido com total e botão Cobrar' },
-      { label: 'Mesas', src: salaoMesas, alt: 'Atendimento: mesas livres e em uso, com as ações Lançar e Cobrar' },
-      { label: 'Comandas', src: salaoComandas, alt: 'Atendimento: comandas disponíveis e em uso' },
-    ],
-    cta: { label: 'Conhecer os planos', href: PLANS_ANCHOR },
+    links: [{ label: 'Delivery sem comissão', to: PATHS.DELIVERY_LANDING }],
   },
   {
     id: 'gestao',
+    name: 'gestão e estoque',
     device: 'laptop',
     size: LAPTOP,
-    kicker: 'DASHBOARD E ESTOQUE',
-    problem: 'Fechar o dia sem saber quanto vendeu nem o que acabou.',
-    title: 'Entenda seus números e controle o que sai da loja.',
-    text: 'Os pedidos alimentam o painel de vendas e baixam o estoque. Você acompanha o movimento e o que precisa repor.',
+    title: 'Na gestão: vendas e estoque',
+    text: 'Cada venda atualiza os números do dia e o saldo dos produtos.',
     points: [
       'Faturamento, pedidos e ticket médio por período',
       'Vendas por horário e produtos mais vendidos',
-      'Saldo baixa a cada venda, com aviso de reposição',
+      'Aviso quando o estoque está baixo',
     ],
     screens: [
-      { label: 'Dashboard', src: gestaoDashboard, alt: 'Dashboard: faturamento, pedidos, ticket médio, operação agora e gráficos de vendas' },
+      { label: 'Vendas', src: gestaoDashboard, alt: 'Dashboard: faturamento, pedidos, ticket médio, operação agora e gráficos de vendas' },
       { label: 'Estoque', src: gestaoEstoque, alt: 'Estoque: saldo de cada produto, estoque baixo, sem estoque e ações de entrada e saída' },
     ],
-    cta: { label: 'Conhecer os planos', href: PLANS_ANCHOR },
-    link: { label: 'Conhecer o controle de estoque', to: PATHS.INVENTORY_LANDING },
-  },
-  {
-    id: 'garcom',
-    device: 'phone',
-    size: PHONE_ANDROID,
-    kicker: 'APP DO GARÇOM · ANDROID',
-    problem: 'Garçom indo e voltando do caixa só para lançar pedido.',
-    title: 'O pedido sai da mesa direto para a cozinha.',
-    text: 'A equipe lança o pedido no celular, ao lado do cliente, em mesas, comandas ou balcão.',
-    points: [
-      'Mesas e comandas com status de livre e ocupada',
-      'Pedido lançado no app aparece no painel da cozinha',
-      'Resumo dos pedidos ativos do turno',
-    ],
-    screens: [
-      { label: 'Mesas', src: garcomMesas, alt: 'App do garçom no Android: lista de mesas disponíveis e ocupadas' },
-      { label: 'Comandas', src: garcomComandas, alt: 'App do garçom no Android: comandas disponíveis e ocupadas' },
-      { label: 'Turno', src: garcomAtendimento, alt: 'App do garçom no Android: pedidos ativos do turno em mesas, comandas e balcão' },
-    ],
-    cta: { label: 'Quero conhecer a Weper', href: PLANS_ANCHOR },
-    link: { label: 'Conhecer o app do garçom', to: PATHS.WAITER_LANDING },
-    extraLink: { label: 'Autoatendimento: o cliente pede no tablet da loja', to: PATHS.SELF_SERVICE_LANDING },
+    links: [{ label: 'Controle de estoque', to: PATHS.INVENTORY_LANDING }],
   },
 ];

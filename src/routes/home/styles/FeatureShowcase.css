@@ -1,119 +1,92 @@
-/* Seção "Funcionalidades" da home: blocos alternados de texto e telas do produto em molduras CSS. */
-.wp-fs{padding-top:0;overflow-x:clip}
-.wp-fs .wp-section-heading{margin-bottom:8px}
+/* Caminho do pedido e áreas do sistema, na home. Tokens em commons/commercial/commercial.css. */
 
-/* ---------- Bloco ---------- */
-.wp-fs-row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"head visual" "body visual";column-gap:64px;align-items:center;padding:64px 0}
-.wp-fs-row.is-reversed{grid-template-columns:minmax(0,7fr) minmax(0,5fr);grid-template-areas:"visual head" "visual body"}
-.wp-fs-row + .wp-fs-row{border-top:1px solid #edf1f7}
-.wp-fs-head{grid-area:head;align-self:end}
-.wp-fs-body{grid-area:body;align-self:start}
-.wp-fs-visual{grid-area:visual}
+/* Aparelhos */
+.wp-device { position: relative; width: 100%; }
+.wp-device__screen { position: relative; width: 100%; overflow: hidden; background: var(--wc-page); }
+.wp-device__screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; opacity: 0; transition: opacity 240ms var(--wc-ease); }
+.wp-device__screen img.is-active { opacity: 1; }
+.wp-device--phone { padding: 8px; border-radius: 36px; background: #101b30; }
+.wp-device--phone .wp-device__screen { border-radius: 28px; }
+.wp-device--tablet,
+.wp-device--laptop { padding: 10px; border-radius: 18px; background: #101b30; }
+.wp-device--tablet .wp-device__screen,
+.wp-device--laptop .wp-device__screen { border-radius: 8px; }
 
-.wp-fs-head .wp-kicker{margin-bottom:14px}
-.wp-site .wp-fs-problem{font-size:14px;line-height:1.6;color:#7a8799;margin-bottom:10px;max-width:440px}
-.wp-site .wp-fs-head h3{font-size:clamp(26px,2.5vw,35px);line-height:1.18;letter-spacing:-1.1px;font-weight:650;margin-bottom:16px;max-width:470px}
-.wp-site .wp-fs-text{font-size:16px;line-height:1.7;max-width:470px}
+/* Caminho do pedido */
+.home-flow-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 64px; align-items: center; }
+.home-flow-side { display: grid; gap: 24px; justify-items: start; }
+.home-steps { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--wc-line); }
+.home-steps li { border-bottom: 1px solid var(--wc-line); }
+.home-steps button { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; width: 100%; padding: 16px; border: 0; background: none; color: var(--wc-ink); text-align: left; transition: background-color 160ms var(--wc-ease); }
+.home-steps button:hover { background: var(--wc-page); }
+.home-steps button.is-active { background: var(--wc-accent-soft); }
+.home-step-number { font-size: 16px; font-weight: 600; line-height: 1.5; color: var(--wc-accent); font-variant-numeric: tabular-nums; }
+.home-steps strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.home-steps small { display: block; font-size: 14px; line-height: 1.5; color: var(--wc-text); }
 
-.wp-fs-points{list-style:none;margin:26px 0 30px;padding:0;display:grid;gap:12px}
-.wp-fs-points li{display:flex;align-items:flex-start;gap:10px;font-size:15px;line-height:1.5;color:var(--wp-ink)}
-.wp-fs-points svg{color:var(--wp-blue);margin-top:2px}
+.home-stage { min-width: 0; margin: 0; display: grid; gap: 16px; }
+.home-stage-screens { position: relative; padding: 0 72px 40px 0; }
+.home-stage .wp-device--phone { position: absolute; right: 0; bottom: 0; width: 27%; padding: 6px; border-radius: 24px; }
+.home-stage .wp-device--phone .wp-device__screen { border-radius: 18px; }
+/* A tela que não é a do passo atual recua, para o olhar ir à que mudou. */
+.home-stage .wp-device { transition: opacity 240ms var(--wc-ease); }
+.home-stage .wp-device__screen::after { content: ''; position: absolute; inset: 0; background: #101b30; opacity: 0; transition: opacity 240ms var(--wc-ease); pointer-events: none; }
+.home-stage.is-focus-phone .wp-device--tablet .wp-device__screen::after,
+.home-stage.is-focus-tablet .wp-device--phone .wp-device__screen::after { opacity: 0.2; }
 
-.wp-fs-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px}
-.wp-fs-actions .wp-text-link{font-size:14px;min-height:44px}
-.wp-fs-actions .wp-fs-extra-link{flex-basis:100%;min-height:0;font-weight:550}
+/* Áreas */
+.home-areas { background: var(--wc-page); border-block: 1px solid var(--wc-line); }
+.home-areas-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.home-area { min-width: 0; overflow: hidden; border: 1px solid var(--wc-line); border-radius: 16px; background: var(--wc-surface); }
+.home-area--laptop { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 48px; align-items: center; padding: 40px 0 0 40px; }
+.home-area--laptop .home-area-copy { padding-bottom: 40px; }
+.home-area--phone { display: flex; flex-direction: column; padding: 40px 40px 0; }
 
-/* ---------- Palco das telas ---------- */
-.wp-fs-visual{position:relative;display:flex;flex-direction:column;align-items:center;padding:48px 36px 28px;border-radius:24px;background:radial-gradient(120% 85% at 50% 0,#eaf1ff 0,#f5f7fb 62%)}
-.wp-fs-visual--phone{padding-top:40px}
-.wp-fs-visual--laptop{padding:44px 44px 28px}
+.home-area h3 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
+.wp-site .home-area-copy > p { margin-top: 12px; font-size: 16px; line-height: 1.6; color: var(--wc-text); }
+.home-area ul { margin: 20px 0 0; padding: 0; list-style: none; }
+.home-area li { padding: 10px 0; border-top: 1px solid var(--wc-line); font-size: 15px; line-height: 1.5; }
+.home-area-links { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
 
-.wp-fs-tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:26px}
-.wp-site .wp-fs-tabs button{min-height:40px;padding:8px 18px;border:1px solid var(--wp-border);border-radius:999px;background:#fff;color:#526078;font-size:13px;font-weight:600;transition:background .18s,color .18s,border-color .18s}
-.wp-site .wp-fs-tabs button:hover{border-color:#9db9ee;color:var(--wp-blue)}
-.wp-site .wp-fs-tabs button[aria-pressed=true]{background:var(--wp-blue);border-color:var(--wp-blue);color:#fff}
+.home-area-visual { min-width: 0; display: grid; gap: 20px; align-content: start; }
+.home-area--phone .home-area-visual { flex: 1; align-content: end; justify-items: center; margin-top: 24px; }
+/* O aparelho sai pela borda do painel: mostra o que importa sem ocupar uma tela inteira. */
+.home-area--phone .wp-device { width: 272px; height: 400px; padding-bottom: 0; border-radius: 36px 36px 0 0; overflow: hidden; }
+.home-area--phone .wp-device__screen { border-radius: 28px 28px 0 0; }
+.home-area--laptop .wp-device { padding: 10px 0 0 10px; border-radius: 18px 0 0 0; }
+.home-area--laptop .wp-device__screen { border-radius: 8px 0 0 0; }
 
-/* ---------- Molduras ---------- */
-.wp-device{position:relative;width:100%}
-.wp-device__screen{position:relative;width:100%;overflow:hidden;background:#f5f7fb}
-.wp-device__screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top;opacity:0;transition:opacity .6s ease}
-.wp-device__screen img.is-active{opacity:1}
+.home-tabs { display: inline-flex; justify-self: start; padding: 4px; border-radius: var(--wc-radius-control); background: #e9eef6; }
+.home-area--phone .home-tabs { justify-self: center; }
+.wp-site .home-tabs button { min-height: 40px; padding: 8px 14px; border: 0; border-radius: 6px; background: none; color: var(--wc-text); font-size: 14px; font-weight: 500; transition: background-color 160ms var(--wc-ease), color 160ms var(--wc-ease); }
+.wp-site .home-tabs button:hover { color: var(--wc-ink); }
+.wp-site .home-tabs button[aria-pressed='true'] { background: var(--wc-surface); color: var(--wc-ink); box-shadow: 0 1px 2px rgba(19, 33, 58, 0.12); }
 
-.wp-device--phone{width:min(280px,70vw);padding:11px;border-radius:44px;background:#101b30;box-shadow:inset 0 0 0 1px #2c3c5a,0 44px 70px -34px rgba(19,33,58,.5),0 14px 26px -14px rgba(19,33,58,.28)}
-.wp-device--phone::before{content:"";position:absolute;top:4px;left:50%;width:46px;height:4px;margin-left:-23px;border-radius:4px;background:#2c3c5a}
-.wp-device--phone .wp-device__screen{border-radius:33px}
+.wp-site .home-more { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 500; color: var(--wc-accent); }
+.wp-site .home-more:hover { color: var(--wc-accent-strong); }
+.home-more svg { transition: transform 160ms var(--wc-ease); }
+.home-more:hover svg { transform: translateX(2px); }
 
-.wp-device--tablet{padding:14px;border-radius:26px;background:#101b30;box-shadow:inset 0 0 0 1px #2c3c5a,0 44px 70px -36px rgba(19,33,58,.5),0 14px 26px -14px rgba(19,33,58,.25)}
-.wp-device--tablet::before{content:"";position:absolute;top:50%;left:5px;width:5px;height:5px;margin-top:-2px;border-radius:50%;background:#2c3c5a}
-.wp-device--tablet .wp-device__screen{border-radius:12px}
-
-.wp-device--laptop{filter:drop-shadow(0 30px 34px rgba(19,33,58,.2))}
-.wp-device--laptop .wp-device__screen{border:10px solid #101b30;border-bottom-width:12px;border-radius:16px 16px 0 0}
-.wp-device__base{position:relative;height:14px;margin:0 -5.5%;border-radius:0 0 14px 14px;background:linear-gradient(#e6ebf2,#b7c1d0)}
-.wp-device__base::after{content:"";position:absolute;top:0;left:50%;width:14%;height:5px;margin-left:-7%;border-radius:0 0 8px 8px;background:#a5b0c2}
-
-/* ---------- Demonstração: do celular à cozinha ---------- */
-.wp-fs-stage{align-items:flex-start;padding:40px 28px 60px}
-.wp-fs-stage .wp-device--tablet{width:88%}
-.wp-fs-stage .wp-device{transition:transform .55s cubic-bezier(.2,.7,.2,1),filter .55s ease}
-.wp-fs-stage .wp-device--phone{position:absolute;right:24px;bottom:30px;width:27%;min-width:0;padding:7px;border-radius:26px}
-.wp-fs-stage .wp-device--phone::before{display:none}
-.wp-fs-stage .wp-device--phone .wp-device__screen{border-radius:20px}
-.wp-fs-stage.is-focus-phone .wp-device--tablet{transform:scale(.965);filter:saturate(.55) brightness(.97)}
-.wp-fs-stage.is-focus-phone .wp-device--phone{transform:translateY(-8px) scale(1.04)}
-.wp-fs-stage.is-focus-tablet .wp-device--phone{transform:scale(.9) translateY(10px);filter:saturate(.55) brightness(.97)}
-.wp-site .wp-fs-note{position:absolute;left:28px;bottom:20px;font-size:11px;color:#7a8799}
-
-.wp-fs-steps{list-style:none;margin:22px 0 28px;padding:0;display:grid;gap:6px}
-.wp-site .wp-fs-steps button{display:flex;align-items:center;gap:14px;width:100%;padding:12px 14px;border:1px solid transparent;border-radius:12px;background:none;text-align:left;color:var(--wp-ink);transition:background .2s,border-color .2s}
-.wp-site .wp-fs-steps button:hover{background:#f7f9fc}
-.wp-site .wp-fs-steps button.is-active{background:#f3f7ff;border-color:#d6e3fb}
-.wp-fs-step-number{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#e8efff;color:var(--wp-blue);font-size:13px;font-weight:700;transition:background .2s,color .2s}
-.wp-site .wp-fs-steps button.is-active .wp-fs-step-number{background:var(--wp-blue);color:#fff}
-.wp-fs-steps strong{display:block;font-size:15px;font-weight:650;line-height:1.35}
-.wp-fs-steps small{display:block;font-size:13px;line-height:1.45;color:var(--wp-muted)}
-
-/* ---------- Entrada ao rolar ---------- */
-@media (prefers-reduced-motion:no-preference){
-  .wp-fs-row .wp-fs-head,.wp-fs-row .wp-fs-body,.wp-fs-row .wp-fs-visual{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
-  .wp-fs-row .wp-fs-visual{transition-delay:.12s}
-  .wp-fs-row .wp-fs-body{transition-delay:.22s}
-  .wp-fs-row.is-visible .wp-fs-head,.wp-fs-row.is-visible .wp-fs-body,.wp-fs-row.is-visible .wp-fs-visual{opacity:1;transform:none}
+@media (max-width: 960px) {
+  .home-flow-grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .home-stage { order: -1; }
+  .home-area--laptop { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .home-area--laptop .home-area-copy { padding-right: 40px; padding-bottom: 32px; }
 }
 
-/* ---------- Responsivo ---------- */
-@media(max-width:1100px){
-  .wp-fs-row{column-gap:44px;padding:56px 0}
-  .wp-fs-visual{padding:36px 24px 24px}
-  .wp-fs-visual--laptop{padding:36px 44px 24px}
-  .wp-fs-stage{padding:32px 24px 58px}
-}
-@media(max-width:900px){
-  .wp-fs-row,.wp-fs-row.is-reversed{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "visual" "body";row-gap:28px;padding:48px 0}
-  .wp-site .wp-fs-head h3,.wp-site .wp-fs-text,.wp-site .wp-fs-problem{max-width:620px}
-  .wp-fs-points{margin-top:0}
-  .wp-fs-steps{margin-top:0}
-  .wp-fs-actions .wp-fs-extra-link{min-height:44px}
-}
-@media(max-width:600px){
-  .wp-fs-row,.wp-fs-row.is-reversed{row-gap:22px;padding:40px 0}
-  .wp-site .wp-fs-head h3{font-size:25px;letter-spacing:-.8px}
-  .wp-site .wp-fs-text{font-size:15px}
-  .wp-fs-points li{font-size:14px}
-  .wp-fs-visual{margin-inline:-8px;padding:28px 14px 18px;border-radius:20px}
-  .wp-fs-visual--laptop{padding:28px 22px 18px}
-  .wp-fs-visual--phone{padding-top:28px}
-  .wp-device--phone{width:min(270px,74vw)}
-  .wp-device--tablet{padding:8px;border-radius:16px}
-  .wp-device--tablet .wp-device__screen{border-radius:8px}
-  .wp-device--laptop .wp-device__screen{aspect-ratio:6/5!important;border-width:7px;border-bottom-width:9px;border-radius:12px 12px 0 0}
-  .wp-device__base{height:10px;margin:0 -3%}
-  .wp-fs-stage{padding:22px 12px 54px}
-  .wp-fs-stage .wp-device--tablet{width:100%}
-  .wp-fs-stage .wp-device--phone{right:10px;bottom:30px;width:33%;padding:5px;border-radius:18px}
-  .wp-fs-stage .wp-device--phone .wp-device__screen{border-radius:14px}
-  .wp-site .wp-fs-note{left:14px;bottom:14px;font-size:10px}
-  .wp-fs-tabs{margin-top:18px}
-  .wp-site .wp-fs-tabs button{min-height:44px}
-  .wp-fs-actions .wp-button{width:100%}
+@media (max-width: 760px) {
+  .home-areas-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .home-area--laptop { padding: 24px 0 0 20px; }
+  .home-area--laptop .home-area-copy { padding-right: 20px; padding-bottom: 24px; }
+  .home-area--phone { padding: 24px 20px 0; }
+  .home-area h3 { font-size: 22px; }
+  .home-area--phone .wp-device { width: 248px; height: 320px; }
+  /* Aproxima a tela do computador para continuar legível. */
+  .home-area--laptop .wp-device__screen { aspect-ratio: 11 / 10 !important; }
+  .home-stage-screens { padding: 0 24px 40px 0; }
+  .home-stage .wp-device--tablet { padding: 6px; border-radius: 12px; }
+  .home-stage .wp-device--phone { width: 34%; padding: 4px; border-radius: 16px; }
+  .home-stage .wp-device--phone .wp-device__screen { border-radius: 12px; }
+  .home-steps button { padding-inline: 12px; }
+  .wp-site .home-tabs button { min-height: 44px; padding-inline: 12px; }
 }

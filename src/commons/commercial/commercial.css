@@ -1,0 +1,238 @@
+/*
+ * Base visual das páginas comerciais (planos e contratação).
+ * Os valores partem de src/theme/theme.css; aqui só entram papéis e medidas.
+ * Use dentro de um elemento .wc. Ver README.md nesta pasta.
+ */
+.wc {
+  --wc-accent: var(--color-primary, #2563eb);
+  --wc-accent-strong: var(--color-primary-dark, #1d4ed8);
+  --wc-accent-soft: #eff5ff;
+  --wc-page: #f5f7fb;
+  --wc-surface: #fff;
+  --wc-ink: #13213a;
+  --wc-text: #46546b;
+  --wc-muted: #5e6c82;
+  --wc-line: #dde4ee;
+  --wc-control-line: #8391a7;
+  --wc-danger: #b91c1c;
+  --wc-danger-soft: #fef2f2;
+  --wc-success: #15803d;
+  --wc-radius-control: 8px;
+  --wc-radius-panel: 12px;
+  --wc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--wc-ink);
+  font-family: Inter, Arial, sans-serif;
+}
+
+.wc *,
+.wc *::before,
+.wc *::after { box-sizing: border-box; }
+
+.wc .wc-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Tipografia: 36–44 título, 20 subtítulo, 16 corpo, 14 apoio. Pesos 400, 500 e 600. */
+.wc .wc-title {
+  margin: 0;
+  font-size: clamp(30px, 3.2vw, 44px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.wc .wc-subtitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.wc .wc-lead {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--wc-text);
+}
+
+.wc .wc-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--wc-muted);
+}
+
+.wc .wc-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: var(--wc-accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.wc .wc-link:hover { color: var(--wc-accent-strong); }
+
+.wc a:focus-visible,
+.wc button:focus-visible,
+.wc summary:focus-visible {
+  outline: 2px solid var(--wc-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Botões */
+.wc .wc-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid var(--wc-accent);
+  border-radius: var(--wc-radius-control);
+  background: var(--wc-accent);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms var(--wc-ease), border-color 160ms var(--wc-ease), transform 120ms var(--wc-ease);
+}
+
+.wc .wc-button:hover { background: var(--wc-accent-strong); border-color: var(--wc-accent-strong); }
+.wc .wc-button:active { transform: scale(0.985); }
+.wc .wc-button:focus-visible { border-radius: var(--wc-radius-control); }
+.wc .wc-button--block { width: 100%; }
+.wc .wc-button--quiet { background: var(--wc-surface); border-color: var(--wc-line); color: var(--wc-ink); }
+.wc .wc-button--quiet:hover { background: var(--wc-page); border-color: var(--wc-control-line); }
+.wc .wc-button[aria-busy='true'],
+.wc .wc-button:disabled { opacity: 0.65; cursor: progress; transform: none; }
+
+/* Campos */
+.wc .wc-field { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.wc .wc-field > label { font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--wc-ink); }
+
+.wc .wc-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid var(--wc-control-line);
+  border-radius: var(--wc-radius-control);
+  background: var(--wc-surface);
+  color: var(--wc-ink);
+  font: inherit;
+  /* 16px evita o zoom automático do iOS ao focar. */
+  font-size: 16px;
+  line-height: 1.4;
+  transition: border-color 160ms var(--wc-ease);
+}
+
+.wc .wc-input::placeholder { color: #67748a; opacity: 1; }
+.wc .wc-input:hover { border-color: var(--wc-muted); }
+.wc .wc-input:focus { outline: 2px solid var(--wc-accent); outline-offset: -1px; border-color: var(--wc-accent); }
+.wc .wc-input[aria-invalid='true'] { border-color: var(--wc-danger); }
+.wc .wc-field-hint { margin: 0; font-size: 14px; line-height: 1.45; color: var(--wc-muted); }
+.wc .wc-field-error { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.45; color: var(--wc-danger); }
+
+/* Cardápio de planos */
+.wc .wc-plans { min-width: 0; margin: 0; padding: 0; border: 0; }
+.wc .wc-plans legend { padding: 0; margin: 0 0 16px; font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+.wc .wc-plans-list { border: 1px solid var(--wc-line); border-radius: var(--wc-radius-panel); background: var(--wc-surface); overflow: hidden; }
+
+.wc .wc-plan {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px 24px;
+  cursor: pointer;
+  transition: background-color 160ms var(--wc-ease);
+}
+
+.wc .wc-plan + .wc-plan { border-top: 1px solid var(--wc-line); }
+.wc .wc-plan:hover { background: #fafbfe; }
+.wc .wc-plan.is-selected { background: var(--wc-accent-soft); }
+.wc .wc-plan input { width: 20px; height: 20px; min-width: 20px; margin: 2px 0 0; accent-color: var(--wc-accent); cursor: inherit; }
+.wc .wc-plan input:focus-visible { outline: none; }
+.wc .wc-plan:has(input:focus-visible) { box-shadow: inset 0 0 0 2px var(--wc-accent); }
+.wc .wc-plan-body { display: grid; gap: 4px; min-width: 0; }
+.wc .wc-plan-meta { font-size: 14px; line-height: 1.45; color: var(--wc-muted); }
+
+/* Assinatura da Weper: a linha pontilhada de cardápio entre o item e o valor. */
+.wc .wc-leader { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.wc .wc-leader::before { content: ''; order: 2; flex: 1 1 16px; min-width: 12px; height: 0; border-bottom: 2px dotted #b4c0d2; }
+.wc .wc-leader > :first-child { order: 1; min-width: 0; }
+.wc .wc-leader > :last-child { order: 3; flex: none; max-width: 65%; text-align: right; font-variant-numeric: tabular-nums; }
+.wc .wc-plan .wc-leader { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.wc .wc-plan .wc-leader small { font-size: 14px; font-weight: 400; color: var(--wc-muted); }
+
+/* Comanda: o resumo financeiro que acompanha o cliente dos planos à contratação. */
+.wc .wc-ticket {
+  padding: 24px;
+  border: 1px solid var(--wc-line);
+  border-radius: var(--wc-radius-panel);
+  background: var(--wc-surface);
+  box-shadow: 0 1px 2px rgba(19, 33, 58, 0.05);
+}
+
+.wc .wc-ticket-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.wc .wc-ticket-name { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: 0; color: var(--wc-ink); }
+.wc .wc-ticket-band { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--wc-muted); }
+.wc .wc-ticket-price { margin: 16px 0 0; display: flex; align-items: baseline; gap: 8px; color: var(--wc-ink); }
+.wc .wc-ticket-price strong { font-size: 44px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.wc .wc-ticket-price span { font-size: 16px; color: var(--wc-muted); }
+.wc .wc-ticket-action { margin-top: 24px; }
+.wc .wc-ticket-lines { display: grid; gap: 12px; margin: 24px 0 0; padding: 24px 0 0; border-top: 1px dashed #b4c0d2; font-size: 14px; line-height: 1.45; }
+.wc .wc-ticket-lines dt { color: var(--wc-text); }
+.wc .wc-ticket-lines dd { margin: 0; font-weight: 500; color: var(--wc-ink); }
+.wc .wc-ticket-foot { display: grid; gap: 12px; margin-top: 24px; padding-top: 24px; border-top: 1px dashed #b4c0d2; }
+
+@media (max-width: 600px) {
+  .wc .wc-lead { font-size: 16px; }
+  .wc .wc-plan { gap: 12px; padding: 16px; }
+  .wc .wc-plan .wc-leader { font-size: 16px; }
+  .wc .wc-ticket { padding: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wc *,
+  .wc *::before,
+  .wc *::after { animation: none !important; transition: none !important; }
+}
+
+/* Celular: faixa e valor cabem na mesma linha. O "/mês" continua na comanda e para leitores de tela. */
+@media (max-width: 480px) {
+  .wc .wc-plan { padding-inline: 16px; }
+  .wc .wc-plan .wc-leader { font-size: 15px; }
+  .wc .wc-plan .wc-leader > span { white-space: nowrap; }
+  .wc .wc-plan .wc-leader small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+}
+
+/* Em telas muito estreitas não sobra espaço para o pontilhado. */
+@media (max-width: 380px) {
+  .wc .wc-plan .wc-leader::before,
+  .wc .wc-plan .wc-leader::after { display: none; }
+  .wc .wc-plan .wc-leader { justify-content: space-between; }
+}
+
+.wc .wc-lead,
+.wc .wc-note { text-wrap: pretty; }

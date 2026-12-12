@@ -159,6 +159,22 @@ export function trackSubscriptionModalOpened(planCode) {
   });
 }
 
+/**
+ * Passos de /contratar entre a escolha do plano e a resposta da API.
+ * errorFields leva só o nome dos campos, nunca o que a pessoa digitou.
+ */
+export function trackCheckoutEvent(name, { planCode, paymentMethod, errorFields, errorStage } = {}, dedupKey) {
+  const tier = planCode ? getPlanTier(planCode) : null;
+  if (tier?.isTestPlan) return { sent: false, reason: 'plan' };
+  return track(name, {
+    ...(tier ? { plan_id: tier.code, plan_name: tier.label, value: tier.monthlyPrice, currency: 'BRL' } : {}),
+    payment_method: paymentMethod,
+    error_fields: errorFields,
+    error_stage: errorStage,
+    source_section: 'signup_form',
+  }, dedupKey ? { dedupKey } : {});
+}
+
 /** Lead comercial. Não recebe nome, telefone nem e-mail. */
 export function trackGenerateLead(formId = 'commercial', planCode) {
   const options = typeof formId === 'object' && formId !== null ? formId : { formId, planCode };

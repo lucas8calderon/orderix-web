@@ -14,10 +14,10 @@ function renderWith(props) {
 test('convite enviado mostra o e-mail mascarado e as orientações', () => {
   renderWith({ inviteStatus: 'SENT', maskedEmail: 'lu***@gmail.com' });
 
-  expect(screen.getByRole('heading', { level: 2, name: 'Pagamento confirmado!' })).toBeInTheDocument();
-  expect(screen.getByText('Sua assinatura Weper foi confirmada com sucesso.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Pagamento confirmado' })).toBeInTheDocument();
+  expect(screen.getByText('Sua assinatura da Weper está ativa.')).toBeInTheDocument();
   const invite = screen.getByTestId('invite-sent');
-  expect(within(invite).getByRole('heading', { level: 3, name: 'Convite de acesso por e-mail' })).toBeInTheDocument();
+  expect(within(invite).getByRole('heading', { level: 2, name: 'Convite de acesso por e-mail' })).toBeInTheDocument();
   expect(invite).toHaveTextContent('Enviamos as instruções de acesso para lu***@gmail.com.');
   expect(invite).toHaveTextContent('Verifique sua caixa de entrada ou spam');
 });
@@ -38,7 +38,7 @@ test('sem status do convite também mostra preparo, nunca enviado', () => {
 test('falha no convite mantém o pagamento confirmado e orienta o suporte', () => {
   renderWith({ inviteStatus: 'FAILED', maskedEmail: 'lu***@gmail.com' });
 
-  expect(screen.getByText('Pagamento confirmado!')).toBeInTheDocument();
+  expect(screen.getByText('Pagamento confirmado')).toBeInTheDocument();
   expect(screen.getByTestId('invite-failed')).toHaveTextContent('Não conseguimos enviar seu convite');
   expect(screen.getByRole('link', { name: /Suporte via WhatsApp/ })).toBeInTheDocument();
 });

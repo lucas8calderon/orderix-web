@@ -7,7 +7,7 @@ Este guia cobre a medição do site institucional: visita, planos, contratação
 | Ferramenta | Identificador | Observação |
 |---|---|---|
 | GA4 | conta `Weper` (416249546), propriedade `Weper` (564371508), fluxo Web `https://www.weper.com.br` (16347496430), ID de medição `G-13XVKJPHRZ` | Fuso São Paulo, BRL. Métrica otimizada desligada. `purchase` já é evento principal. |
-| Tag Manager | conta `Weper`, contêiner `www.weper.com.br`, `GTM-TCXTQK6G` | Versão 2 publicada: tag do Google com `send_page_view=false` em Inicialização, tag de evento GA4 com `{{Event}}`, acionador `CE - eventos comerciais Weper` (regex `^(page_view\|plans_view\|plans_cta_click\|plan_selected\|begin_checkout\|whatsapp_click\|generate_lead\|purchase)$`) e variáveis `DLV - *`. Detecção automática de eventos e dados fornecidos pelo usuário desligados. |
+| Tag Manager | conta `Weper`, contêiner `www.weper.com.br`, `GTM-TCXTQK6G` | Versão 2 publicada: tag do Google com `send_page_view=false` em Inicialização, tag de evento GA4 com `{{Event}}`, acionador `CE - eventos comerciais Weper` (regex `^(page_view\|plans_view\|plans_cta_click\|plan_selected\|checkout_started\|checkout_form_started\|checkout_validation_failed\|payment_method_selected\|payment_attempted\|payment_failed\|begin_checkout\|whatsapp_click\|generate_lead\|purchase)$`) e variáveis `DLV - *`. Detecção automática de eventos e dados fornecidos pelo usuário desligados. |
 | Clarity | projeto `Weper`, `ze8gnb4ur8` | Mascaramento estrito. |
 
 As propriedades `biblia-diaria-6d74b` e `combustivel-ff424` da mesma conta Google não fazem parte da Weper e não foram alteradas.
@@ -23,7 +23,13 @@ Os scripts externos só entram no domínio de produção (`weper.com.br` e `www.
 | `page_view` | Troca de rota nas páginas institucionais | `page_path`, `page_location` sem dados pessoais, origem da campanha | `dataLayer` → GTM → GA4 |
 | `plans_view` | Pelo menos metade da seção `#plans` visível, ou o card de preço quando a seção não cabe na tela. Uma vez por sessão e página | `source_section=homepage_plans` | `dataLayer` → GTM → GA4 |
 | `plans_cta_click` | Clique num link para `#plans`. Não significa que a pessoa viu os planos | `source_section` | `dataLayer` → GTM → GA4 |
-| `plan_selected` | Clique em "Assinar esta faixa" ou troca da faixa em `/contratar` | `plan_id`, `plan_name`, `plan_price`, `currency`, `source_section` | `dataLayer` → GTM → GA4 |
+| `plan_selected` | Clique em "Contratar o plano" ou troca do plano em `/contratar` | `plan_id`, `plan_name`, `plan_price`, `currency`, `source_section` | `dataLayer` → GTM → GA4 |
+| `checkout_started` | `/contratar` aberto com o formulário na tela. Uma vez por sessão | plano e valor, se já escolhidos | `dataLayer` → GTM → GA4 |
+| `checkout_form_started` | Primeira alteração no formulário. Uma vez por sessão | plano e valor | `dataLayer` → GTM → GA4 |
+| `checkout_validation_failed` | Envio barrado por campo inválido | `error_fields` (só o nome dos campos, nunca o valor) | `dataLayer` → GTM → GA4 |
+| `payment_method_selected` | Troca entre cartão e Pix | `payment_method` | `dataLayer` → GTM → GA4 |
+| `payment_attempted` | Envio válido, antes da resposta da API | plano, valor, `payment_method` | `dataLayer` → GTM → GA4 |
+| `payment_failed` | Cartão não tokenizado, provedor indisponível ou recusa da API | `payment_method`, `error_stage` (`card_token`, `gateway_unavailable` ou `signup_api`) | `dataLayer` → GTM → GA4 |
 | `begin_checkout` | A API criou a tentativa (`signupId`) | plano, valor, `signup_id`, campanha | `dataLayer` → GTM → GA4 |
 | `whatsapp_click` | Abertura do WhatsApp da Weper | `source_path` | `dataLayer` → GTM → GA4 |
 | `generate_lead` | Preparado para um formulário comercial. O site público não tem esse formulário hoje | `form_id` | `dataLayer` → GTM → GA4 |
@@ -78,7 +84,7 @@ Há um único caminho até o GA4: a tag do GTM. Não crie outra tag que carregue
 6. Tag de configuração: a tag do passo 1.
 7. Nome do evento: `{{Event}}`. Crie uma variável de camada de dados chamada `Event`, nome da variável de camada `event`, se o GTM não oferecer `{{Event}}` pronto. Na prática o nome do evento que o site envia já é o campo `event` do `dataLayer` (`page_view`, `plans_view`, `plan_selected`, `begin_checkout`, `whatsapp_click`, `generate_lead`, `purchase`, `plans_cta_click`).
 8. Parâmetros do evento: marque para enviar os campos da camada de dados listados na tabela acima (`plan_id`, `plan_name`, `value`, `currency`, `transaction_id`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `channel`, `first_channel`, `source_section`, `acquisition`). Não mapeie e-mail, telefone ou documento: o site não envia esses campos.
-9. Acionador: Evento personalizado com "usar correspondência de regex" e a lista fechada `^(page_view|plans_view|plans_cta_click|plan_selected|begin_checkout|whatsapp_click|generate_lead|purchase)$`. Eventos internos do GTM (`gtm.js`, `gtm.dom`, `gtm.load`, `gtm.click`) ficam de fora. Evento novo no site exige incluir o nome aqui.
+9. Acionador: Evento personalizado com "usar correspondência de regex" e a lista fechada `^(page_view|plans_view|plans_cta_click|plan_selected|checkout_started|checkout_form_started|checkout_validation_failed|payment_method_selected|payment_attempted|payment_failed|begin_checkout|whatsapp_click|generate_lead|purchase)$`. Eventos internos do GTM (`gtm.js`, `gtm.dom`, `gtm.load`, `gtm.click`) ficam de fora. Evento novo no site exige incluir o nome aqui.
 11. Não mapeie `source` e `medium` como parâmetros do evento: o GA4 os trata como campos próprios de origem e eles sobrescreveriam a atribuição do Google. `channel` já carrega essa informação.
 10. Não crie um segundo acionador de clique que também dispare `plan_selected` ou `purchase`. O site já faz isso.
 
@@ -180,3 +186,17 @@ Isso precisa de credencial de servidor para a API do GA4. Essa credencial não p
 - `src/routes/home/landingAssets.js` — clique no WhatsApp
 - `src/routes/billing/SignupPage.js` — faixa, início do checkout, compra confirmada e máscara do Clarity
 - `src/services/metaPixel.js` — o pixel passa a entender a preferência separada de marketing
+
+## Equivalência com os nomes do funil comercial
+
+Os nomes já publicados foram mantidos para não quebrar o histórico.
+
+| Etapa | Evento |
+|---|---|
+| pricing_viewed | `plans_view` |
+| plan_selected | `plan_selected` |
+| checkout_started | `checkout_started` (a tentativa aceita pela API continua em `begin_checkout`) |
+| checkout_validation_failed, payment_method_selected, payment_attempted | mesmos nomes |
+| payment_confirmed e subscription_completed | `purchase`: o backend confirma os dois no mesmo momento, então é um evento só |
+
+Pendente fora do código: incluir os seis eventos novos no acionador `CE - eventos comerciais Weper` e criar as variáveis `DLV` de `payment_method`, `error_fields` e `error_stage`. Sem isso, eles chegam ao `dataLayer`, mas não ao GA4.

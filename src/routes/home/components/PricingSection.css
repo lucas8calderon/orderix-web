@@ -1,0 +1,45 @@
+.pricing { background: var(--wc-page); border-block: 1px solid var(--wc-line); }
+.pricing .pricing-head { display: grid; gap: 20px; max-width: 760px; margin-bottom: 48px; }
+
+.pricing .pricing-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+/* Alinha o topo da comanda com a lista, abaixo da pergunta. */
+.pricing .pricing-offer > .wc-ticket { margin-top: 42px; }
+
+.pricing .pricing-included { margin-top: 96px; }
+
+.pricing .pricing-included-title { font-size: clamp(24px, 2.4vw, 32px); }
+.pricing .pricing-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; margin: 24px 0 0; }
+.pricing .pricing-list > div { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--wc-line); font-size: 15px; line-height: 1.5; }
+.pricing .pricing-list dt { font-weight: 600; }
+.pricing .pricing-list dd { margin: 0; color: var(--wc-text); }
+
+.pricing .pricing-steps { margin-top: 80px; padding-top: 32px; border-top: 1px solid var(--wc-line); }
+.pricing .pricing-steps ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin: 24px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.pricing .pricing-steps li { counter-increment: step; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 8px; align-content: start; }
+.pricing .pricing-steps li::before { content: counter(step) '.'; grid-row: 1 / span 2; font-weight: 600; color: var(--wc-accent); font-variant-numeric: tabular-nums; }
+.pricing .pricing-steps strong { font-size: 16px; font-weight: 600; }
+.pricing .pricing-steps p { grid-column: 2; }
+
+@media (max-width: 960px) {
+  .pricing .pricing-offer,
+  .pricing .pricing-list { grid-template-columns: minmax(0, 1fr); }
+  .pricing .pricing-offer { gap: 16px; }
+  .pricing .pricing-offer > .wc-ticket { margin-top: 0; }
+  .pricing .pricing-included { margin-top: 64px; }
+  .pricing .pricing-steps { margin-top: 56px; }
+}
+
+@media (max-width: 700px) {
+  .pricing .pricing-head { margin-bottom: 32px; gap: 16px; }
+  .pricing .pricing-steps ol { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+
+@media (max-width: 480px) {
+  .pricing .pricing-list > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
