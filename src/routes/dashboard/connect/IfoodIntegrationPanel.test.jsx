@@ -42,7 +42,7 @@ describe('IfoodIntegrationPanel', () => {
   async function open(data) {
     getIfoodConnection.mockResolvedValue(data);
     const view = render(<IfoodIntegrationPanel />);
-    await screen.findByText(/^(Ambiente simulado|Conectado ao sandbox|Falha de conexão)$/);
+    await screen.findByText(/^(Ambiente simulado|Conectado ao sandbox|Conectado ao iFood|Falha de conexão)$/);
     return view;
   }
 
@@ -56,8 +56,12 @@ describe('IfoodIntegrationPanel', () => {
     expect(screen.queryByText(/99Food|Keeta|Rappi/)).not.toBeInTheDocument();
     mockView.unmount();
 
-    const production = await open(connection({ mode: 'PRODUCTION' }));
-    expect(screen.getByText('PRODUCTION')).toBeInTheDocument();
+    const production = await open(connection({
+      mode: 'PRODUCTION', environment: 'PRODUCTION', connectionStatus: 'PRODUCTION_CONNECTED',
+    }));
+    expect(screen.getByText('iFood (pedidos reais)')).toBeInTheDocument();
+    expect(screen.queryByText(/Ambiente de testes/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Salvar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Abrir simulador de testes' })).not.toBeInTheDocument();
     production.unmount();
 

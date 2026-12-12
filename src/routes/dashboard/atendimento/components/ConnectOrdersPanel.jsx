@@ -375,7 +375,7 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
           <Typography variant="body2" color="text.secondary">Gerenciamento multicanal</Typography>
         </Box>
       </Box>
-      <IfoodTestNotice />
+      {connection?.mode === 'PRODUCTION' ? null : <IfoodTestNotice />}
       <Box aria-label="contagem por canal" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {ORIGINS.filter((item) => item.id !== 'ALL').map((item) => (
           <Chip

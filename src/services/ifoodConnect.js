@@ -101,6 +101,7 @@ const CONNECTION_STATUS_LABELS = {
   SIMULATED: 'Ambiente simulado',
   AWAITING_AUTHORIZATION: 'Aguardando autorização',
   SANDBOX_CONNECTED: 'Conectado ao sandbox',
+  PRODUCTION_CONNECTED: 'Conectado ao iFood',
   CONNECTION_FAILED: 'Falha de conexão',
   AWAITING_HOMOLOGATION: 'Aguardando homologação',
   // Valor antigo do modo simulado, antes da V115.
@@ -112,6 +113,7 @@ export function connectionStatusLabel(status) {
 }
 
 export function environmentLabel(environment) {
+  if (environment === 'PRODUCTION') return 'iFood (pedidos reais)';
   return environment === 'SANDBOX' ? 'Loja de teste do iFood (sandbox)' : 'Simulador da Weper';
 }
 

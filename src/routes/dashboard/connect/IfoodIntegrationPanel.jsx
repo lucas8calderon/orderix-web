@@ -93,6 +93,7 @@ export function IfoodIntegrationPanel() {
   const sandboxStore = connection?.environment === 'SANDBOX';
   const simulatorVisible = showIfoodSimulator(connection) && !sandboxStore && canOpenStoreSimulator(getCurrentUser());
   const mockMode = connection?.mode === 'MOCK';
+  const production = connection?.mode === 'PRODUCTION';
   // O processo em SANDBOX aceita o merchant da loja de teste do Portal do Parceiro.
   const editable = mockMode || connection?.mode === 'SANDBOX';
   const sandboxChoice = connection?.sandboxAvailable === true;
@@ -168,17 +169,19 @@ export function IfoodIntegrationPanel() {
             {mockMode ? <Chip size="small" variant="outlined" label="Homologação" /> : null}
           </Box>
           <Typography variant="body2" color="text.secondary">
-            Recebe pedidos da integração em desenvolvimento e normaliza o que chega na loja.
+            {production
+              ? 'Os pedidos do iFood chegam direto no painel e na cozinha da Weper.'
+              : 'Recebe pedidos da integração em desenvolvimento e normaliza o que chega na loja.'}
           </Typography>
         </Box>
       </Box>
-      <IfoodTestNotice />
+      {production ? null : <IfoodTestNotice />}
       {loading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box> : null}
       {loadError ? <Alert severity="warning" sx={{ mb: 2 }}>{loadError}</Alert> : null}
       {!loading && connection ? (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mb: 2 }}>
           <Info label="Status" value={connectionStatusLabel(connection.connectionStatus)} />
-          <Info label="Modo" value={connection.mode || '—'} />
+          {production ? null : <Info label="Modo" value={connection.mode || '—'} />}
           <Info label="Merchant ID" value={connection.merchantId || '—'} />
           <Info label="Loja no provedor" value={connection.merchantName || '—'} />
           <Info label="Última sincronização" value={formatWhen(connection.lastSyncAt)} />
