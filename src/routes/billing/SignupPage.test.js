@@ -297,7 +297,7 @@ test('deep link PLAN_TEST preselects homologation plan and can submit', async ()
   });
   setup('/contratar?plan=PLAN_TEST');
   expect(screen.getByLabelText(/Plano selecionado|faturamento mensal/i)).toHaveValue('PLAN_TEST');
-  expect(screen.getByText(/Plano de homologação Asaas/i)).toBeInTheDocument();
+  expect(screen.getByText(/Plano de homologação Mercado Pago/i)).toBeInTheDocument();
   expect(screen.getByRole('option', { name: /Homologação/i })).toBeInTheDocument();
   fillContact('Lucas Homologação');
   fireEvent.change(screen.getByLabelText('CPF'), { target: { value: '529.982.247-25' } });

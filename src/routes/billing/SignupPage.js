@@ -757,7 +757,7 @@ export default function SignupPage() {
                   </p>
                   {isTestPlan ? (
                     <p className="ct-alert" role="status">
-                      Plano de homologação Asaas (R$ 5,00). Não é oferta comercial.
+                      Plano de homologação Mercado Pago (R$ 5,00). Não é oferta comercial.
                     </p>
                   ) : null}
 

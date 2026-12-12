@@ -7,11 +7,8 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControlLabel,
   MenuItem,
   Paper,
-  Radio,
-  RadioGroup,
   Stack,
   Table,
   TableBody,
@@ -42,7 +39,7 @@ import {
 import { AUTOMATIC_PAYOUT_REASON, FIRST_MONTH_PERCENT, PERCENT_OPTIONS, mercadoPagoAccountLabel, mercadoPagoConnectView, recurringLabel } from '../finance/financeModel';
 
 const emptyGateway = {
-  activeGateway: 'ASAAS',
+  activeGateway: 'MERCADO_PAGO',
   integrationStatus: '—',
   environment: '—',
   credentialsStatus: '—',
@@ -106,14 +103,14 @@ export default function MasterFinance() {
     setNotice('');
     try {
       const saved = await saveGatewaySettings({
-        activeGateway: gateway.activeGateway,
+        activeGateway: 'MERCADO_PAGO',
         manualApprovalEnabled: gateway.manualApprovalEnabled,
         automaticPayoutEnabled: false,
         defaultRecurringPercent: gateway.defaultRecurringPercent,
         clearanceDays: Number(gateway.clearanceDays),
       });
       setGateway(saved);
-      setNotice('Configuração salva. Assinaturas já criadas continuam no gateway de origem.');
+      setNotice('Configuração salva. As mensalidades da Weper são cobradas no Mercado Pago da empresa.');
     } catch (failure) {
       setError(messageOf(failure, 'Não foi possível salvar.'));
     } finally {
@@ -189,17 +186,12 @@ export default function MasterFinance() {
       {!loading && (
         <>
           <Paper sx={{ p: 3, borderRadius: 2.5 }}>
-            <Typography variant="h6" sx={{ mb: 1 }}>Gateways de pagamento</Typography>
+            <Typography variant="h6" sx={{ mb: 1 }}>Assinaturas</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              O gateway ativo vale só para contratações novas. Uma falha não troca sozinha para o outro.
+              As mensalidades das lojas caem no Mercado Pago da Weper, aplicativo weper-cnpj, conta da empresa.
+              O pagamento do cliente no delivery continua na credencial de cada loja.
             </Typography>
-            <RadioGroup
-              value={gateway.activeGateway || 'ASAAS'}
-              onChange={(event) => setGateway((current) => ({ ...current, activeGateway: event.target.value }))}
-            >
-              <FormControlLabel value="ASAAS" control={<Radio />} label="Asaas" />
-              <FormControlLabel value="MERCADO_PAGO" control={<Radio />} label="Mercado Pago" />
-            </RadioGroup>
+            <Alert severity="info" sx={{ mb: 2 }}>Mercado Pago da empresa</Alert>
             <MercadoPagoSaasConnect gateway={gateway} disabled={busy} onReload={load} />
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr 1fr' }, gap: 2, my: 2 }}>
               <Info label="Integração" value={gateway.integrationStatus} />

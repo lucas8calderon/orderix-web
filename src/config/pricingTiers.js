@@ -36,7 +36,7 @@ export const TEST_PLAN = {
   minRevenue: 0,
   maxRevenue: Infinity,
   monthlyPrice: 5,
-  label: 'Homologação (teste Asaas)',
+  label: 'Homologação (teste Mercado Pago)',
   description: 'Plano interno R$ 5,00 para validar Pix/cartão',
   isTestPlan: true,
 };
