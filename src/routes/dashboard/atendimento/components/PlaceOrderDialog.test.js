@@ -139,7 +139,7 @@ describe('PlaceOrderDialog', () => {
 
     expect(await screen.findByRole('button', { name: 'Ver produtos de Porções' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Chips PDV' }));
-    expect(categoryChipLabels()).toEqual(['Todas', 'Bebidas', 'Porções']);
+    expect(categoryChipLabels()).toEqual(['Bebidas', 'Porções']);
     fireEvent.click(screen.getByRole('button', { name: 'Porções' }));
     expect(screen.getByRole('button', { name: 'Bebidas' })).toHaveTextContent('2');
 

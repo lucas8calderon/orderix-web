@@ -267,24 +267,20 @@ describe('PDV de balcão', () => {
     expect(onOpenAccount).toHaveBeenCalledWith({ kind: 'counter', id: 55, number: '55' });
   });
 
-  it('mostra primeiro os cards das categorias e abre os produtos ao tocar', async () => {
+  it('abre na primeira categoria, sem o card Todas', async () => {
     renderPos();
     expect(await screen.findByRole('button', { name: 'Ver produtos de Bebidas' })).toHaveTextContent('2 produtos');
-    expect(screen.getByRole('button', { name: 'Ver produtos de Porções' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Adicionar Café' })).not.toBeInTheDocument();
-
-    expect(screen.getByRole('button', { name: 'Ver produtos de Todas' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Ver produtos de Bebidas' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Ver produtos de Todas' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bebidas' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Adicionar Café' })).toBeInTheDocument();
 
     await openCategory('Porções');
     expect(screen.getByRole('heading', { name: 'Porções' })).toBeInTheDocument();
     expect(screen.getByText('2 itens encontrados')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver produtos de Porções' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('button', { name: 'Adicionar Café' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Ver produtos de Todas' }));
-    expect(screen.getByRole('button', { name: 'Ver produtos de Bebidas' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Porções' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ver produtos de Porções' }));
     fireEvent.change(screen.getByLabelText('Buscar produto'), { target: { value: 'cafe' } });
     expect(screen.getByRole('button', { name: 'Adicionar Café' })).toBeInTheDocument();
   });
@@ -300,7 +296,7 @@ describe('PDV de balcão', () => {
     expect(screen.queryByRole('button', { name: 'Ver produtos de Bebidas' })).not.toBeInTheDocument();
     const toolbar = screen.getByRole('toolbar', { name: 'Categorias' });
     expect(within(toolbar).getAllByRole('button').map((chip) => chip.getAttribute('aria-label')))
-      .toEqual(['Todas', 'Bebidas', 'Porções']);
+      .toEqual(['Bebidas', 'Porções']);
     expect(sessionStorage.getItem(PDV_CATEGORY_LAYOUT_KEY)).toBe('chips');
 
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Bebidas' }));

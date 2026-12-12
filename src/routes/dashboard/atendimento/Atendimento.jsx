@@ -30,7 +30,7 @@ function tabLabel(label, count) {
 }
 
 export function Atendimento() {
-  const [tab, setTab] = useState('tables');
+  const [tab, setTab] = useState('counter');
   const [counts, setCounts] = useState({ counter: 0, customer: 0, delivery: 0 });
   const countSetter = (key) => (value) => setCounts((current) => (
     current[key] === value ? current : { ...current, [key]: value }
@@ -116,9 +116,9 @@ export function Atendimento() {
           value={tab}
           onChange={setTab}
           tabs={[
+            { value: 'counter', label: tabLabel('Balcão', counts.counter) },
             { value: 'tables', label: 'Mesas' },
             { value: 'tabs', label: 'Comandas' },
-            { value: 'counter', label: tabLabel('Balcão', counts.counter) },
             { value: 'customer', label: tabLabel('Cliente', counts.customer) },
             { value: 'delivery', label: tabLabel('Delivery', counts.delivery) },
             { value: 'orders', label: 'Pedidos' },

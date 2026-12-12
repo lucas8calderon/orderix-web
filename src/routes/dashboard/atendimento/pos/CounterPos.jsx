@@ -166,23 +166,23 @@ export function CounterPos({
     [catalogProducts, categories],
   );
   const counts = useMemo(() => countProductsByCategory(catalogProducts), [catalogProducts]);
+  const categoryCards = useMemo(() => (
+    categoryChips.hasOthers
+      ? [...categoryChips.chips, { id: OTHER_CATEGORY, name: 'Outros', image: categoryChips.othersImage }]
+      : categoryChips.chips
+  ), [categoryChips]);
+  // A primeira categoria já entra selecionada. A busca continua olhando o cardápio inteiro.
+  const selectedCategory = categoryCards.find((category) => category.id === categoryFilter) || categoryCards[0] || null;
+  const activeCategoryId = selectedCategory?.id ?? ALL_CATEGORIES;
   const searching = Boolean(query.trim());
   const visible = useMemo(
-    () => filterCatalogProducts(catalogProducts, { query, categoryFilter }),
-    [catalogProducts, query, categoryFilter],
+    () => filterCatalogProducts(catalogProducts, { query, categoryFilter: activeCategoryId }),
+    [catalogProducts, query, activeCategoryId],
   );
-  // Cards e chips filtram a mesma lista. Sem busca e em "Todas", o PDV mostra só o filtro.
-  const categoryChosen = categoryFilter !== ALL_CATEGORIES;
+  const categoryChosen = Boolean(selectedCategory);
   const showProducts = searching || categoryChosen;
-  const categoryCards = useMemo(() => {
-    const items = categoryChips.hasOthers
-      ? [...categoryChips.chips, { id: OTHER_CATEGORY, name: 'Outros', image: categoryChips.othersImage }]
-      : categoryChips.chips;
-    return [{ id: ALL_CATEGORIES, name: 'Todas', image: null }, ...items];
-  }, [categoryChips]);
-  const showCategoryBand = categoryChips.chips.length > 0 || categoryChips.hasOthers;
-  const selectedCategory = categoryCards.find((category) => category.id === categoryFilter);
-  const currentCategoryName = selectedCategory?.name || 'Todas';
+  const showCategoryBand = categoryCards.length > 0;
+  const currentCategoryName = selectedCategory?.name || '';
   const totals = useMemo(() => cartTotals(lines), [lines]);
   const hasDraft = Boolean((!customerLocked && customerName.trim()) || observation.trim() || lines.length);
   const canSubmit = lines.length > 0 || (customerCreate && customerName.trim());
@@ -448,7 +448,7 @@ export function CounterPos({
                 <ProductCategoryFilter
                   categories={categoryCards}
                   counts={counts}
-                  value={categoryFilter}
+                  value={activeCategoryId}
                   disabled={searching}
                   onChange={selectCategory}
                 />
@@ -456,7 +456,7 @@ export function CounterPos({
                 <CategoryGrid
                   categories={categoryCards}
                   counts={counts}
-                  value={categoryFilter}
+                  value={activeCategoryId}
                   dimmed={searching}
                   onSelect={selectCategory}
                 />

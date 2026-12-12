@@ -33,6 +33,13 @@ describe('aba Delivery do Atendimento', () => {
   it('renderiza o pedido de retirada na aba Delivery', async () => {
     render(<Atendimento />);
 
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent.replace(/\d+$/, ''))).toEqual([
+      'Balcão', 'Mesas', 'Comandas', 'Cliente', 'Delivery', 'Pedidos', 'Caixa',
+    ]);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(document.getElementById('service-panel-counter')).not.toHaveAttribute('hidden');
+
     expect(screen.getByRole('tab', { name: /^Delivery/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /^Delivery/ }));
 
