@@ -43,6 +43,7 @@ export const PLATFORMS = [
     kind: 'Marketplace de delivery',
     description: 'Centralize os pedidos da 99Food e simplifique sua operação.',
     logo: { background: '#FFE14A', color: '#111111', text: '99\nFood' },
+    comingSoon: true,
     load: getFood99Connection,
     Panel: Food99IntegrationPanel,
   },
@@ -53,6 +54,7 @@ export const PLATFORMS = [
     kind: 'Marketplace de delivery',
     description: 'Integre seus pedidos da Keeta ao painel de atendimento e cozinha.',
     logo: { background: '#F5C518', color: '#111111', text: 'Keeta' },
+    comingSoon: true,
     load: getKeetaConnection,
     Panel: KeetaIntegrationPanel,
   },
@@ -82,6 +84,14 @@ export function integrationState(connection) {
     return { connected: true, label: 'Conectado · teste', tone: 'success' };
   }
   return { connected: true, label: 'Conectado', tone: 'success' };
+}
+
+/** Plataforma anunciada, mas ainda desligada no servidor: a loja vê "Em breve" e não abre o painel. */
+export function platformState(platform, connection) {
+  if (platform.comingSoon && connection?.enabled !== true) {
+    return { connected: false, soon: true, label: 'Em breve', tone: 'info' };
+  }
+  return integrationState(connection);
 }
 
 function PlatformLogo({ logo }) {
@@ -152,7 +162,7 @@ function PlatformCard({ platform, state, loading, onOpen }) {
           </Box>
           <Button variant="outlined" onClick={() => onOpen(platform)}>Gerenciar integração</Button>
         </Box>
-      ) : (
+      ) : state.soon ? null : (
         <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
           <Button variant="contained" disabled={loading} onClick={() => onOpen(platform)}>
             {state.label === 'Simulador' ? 'Gerenciar integração' : 'Conectar plataforma'}
@@ -183,14 +193,16 @@ export default function IntegrationsHub({ platforms = PLATFORMS }) {
 
   const states = useMemo(() => {
     const map = {};
-    platforms.forEach((platform) => { map[platform.id] = integrationState(connections[platform.id]); });
+    platforms.forEach((platform) => { map[platform.id] = platformState(platform, connections[platform.id]); });
     return map;
   }, [platforms, connections]);
 
+  const availableCount = platforms.filter((platform) => !states[platform.id].soon).length;
+  const testing = Object.values(connections).some((connection) => connection?.enabled === true && connection.mode !== 'PRODUCTION');
   const connectedCount = platforms.filter((platform) => states[platform.id].connected).length;
   const visible = platforms.filter((platform) => {
     if (tab === 'connected') return states[platform.id].connected;
-    if (tab === 'available') return !states[platform.id].connected;
+    if (tab === 'available') return !states[platform.id].connected && !states[platform.id].soon;
     return true;
   });
 
@@ -208,9 +220,9 @@ export default function IntegrationsHub({ platforms = PLATFORMS }) {
         description="Conecte suas plataformas favoritas e centralize sua operação em um só lugar."
       />
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' }, gap: 1.5, mb: 3 }}>
-        <Stat label="Disponíveis" value={platforms.length} color="primary.main" />
+        <Stat label="Disponíveis" value={loading ? '—' : availableCount} color="primary.main" />
         <Stat label="Conectadas" value={loading ? '—' : connectedCount} color="success.main" />
-        <Stat label="Desconectadas" value={loading ? '—' : platforms.length - connectedCount} />
+        <Stat label="Desconectadas" value={loading ? '—' : availableCount - connectedCount} />
       </Box>
       <PageTabs id="integracoes" label="Integrações" value={tab} onChange={setTab} tabs={TABS} />
       {GROUPS.map((group) => {
@@ -243,9 +255,11 @@ export default function IntegrationsHub({ platforms = PLATFORMS }) {
           </Typography>
         </Box>
       ) : null}
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
-        As integrações estão em fase de testes. Pedidos de teste e do simulador ficam fora do faturamento.
-      </Typography>
+      {testing ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
+          As integrações estão em fase de testes. Pedidos de teste e do simulador ficam fora do faturamento.
+        </Typography>
+      ) : null}
       <Dialog open={Boolean(open)} onClose={close} fullWidth maxWidth="md" aria-labelledby="integration-dialog-title">
         <DialogTitle id="integration-dialog-title" sx={{ pr: 6 }}>
           {open ? `Gerenciar ${open.name}` : ''}

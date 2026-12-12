@@ -42,9 +42,7 @@ import { OrderAutomationSection } from './components/OrderAutomationSection';
 import './Settings.css';
 import { isDesktop } from '../../../desktop/desktopBridge';
 import { SettingsFinder } from './components/SettingsFinder';
-import { Food99IntegrationPanel } from '../connect/Food99IntegrationPanel';
-import { IfoodIntegrationPanel } from '../connect/IfoodIntegrationPanel';
-import { KeetaIntegrationPanel } from '../connect/KeetaIntegrationPanel';
+import IntegrationsHub from '../connect/IntegrationsHub';
 
 const DesktopSettingsSection = lazy(() => import('../../../desktop/DesktopSettingsSection'));
 
@@ -338,9 +336,7 @@ export function Settings() {
     case 'integracoes':
       sectionContent = (
         <div className="settings-section-stack">
-          <IfoodIntegrationPanel />
-          <Food99IntegrationPanel />
-          <KeetaIntegrationPanel />
+          <IntegrationsHub />
         </div>
       );
       break;

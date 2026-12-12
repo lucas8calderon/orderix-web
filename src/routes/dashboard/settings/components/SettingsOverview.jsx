@@ -323,7 +323,7 @@ export function SettingsOverview({ settings, onNavigate, onSettingChange, saving
             <QuickCard
               icon={IntegrationIcon}
               title="Integrações"
-              text="iFood, 99Food e Keeta em ambiente de testes. Pagamentos da loja continuam em Vendas e Pagamentos."
+              text="Receba pedidos do iFood na Weper. 99Food e Keeta em breve. Pagamentos da loja continuam em Vendas e Pagamentos."
               onClick={() => onNavigate('integracoes')}
             />
           </div>

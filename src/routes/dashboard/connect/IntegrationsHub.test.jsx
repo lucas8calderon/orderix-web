@@ -1,5 +1,5 @@
-import { render, screen, within, fireEvent } from '@testing-library/react';
-import IntegrationsHub, { integrationState } from './IntegrationsHub';
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react';
+import IntegrationsHub, { PLATFORMS as REAL_PLATFORMS, integrationState } from './IntegrationsHub';
 
 function platform(id, name, connection) {
   return {
@@ -44,6 +44,27 @@ test('mostra as plataformas, os contadores e abre o painel da integração', asy
 
   fireEvent.click(within(ifood).getByRole('button', { name: 'Gerenciar integração' }));
   expect(await screen.findByText('Painel iFood')).toBeInTheDocument();
+});
+
+test('99Food e Keeta aparecem como "Em breve", sem botão, até serem ligadas no servidor', async () => {
+  const off = { enabled: false, connectionStatus: 'NOT_CONFIGURED' };
+  const { unmount } = render(
+    <IntegrationsHub platforms={REAL_PLATFORMS.map((item) => ({ ...item, load: () => Promise.resolve(off) }))} />,
+  );
+  expect(await screen.findAllByText('Em breve')).toHaveLength(2);
+  ['99Food', 'Keeta'].forEach((name) => {
+    expect(within(screen.getByRole('article', { name })).queryByRole('button')).not.toBeInTheDocument();
+  });
+  expect(within(screen.getByRole('article', { name: 'iFood' })).getByRole('button', { name: 'Conectar plataforma' })).toBeEnabled();
+  expect(screen.getByRole('group', { name: 'Disponíveis' })).toHaveTextContent('1');
+  expect(screen.queryByText(/fase de testes/)).not.toBeInTheDocument();
+  unmount();
+
+  render(
+    <IntegrationsHub platforms={REAL_PLATFORMS.map((item) => ({ ...item, load: () => Promise.resolve({ enabled: true, mode: 'MOCK' }) }))} />,
+  );
+  await waitFor(() => expect(screen.getAllByRole('button', { name: 'Conectar plataforma' })).toHaveLength(3));
+  expect(screen.queryByText('Em breve')).not.toBeInTheDocument();
 });
 
 test('aba Conectadas mostra só quem está conectado', async () => {
