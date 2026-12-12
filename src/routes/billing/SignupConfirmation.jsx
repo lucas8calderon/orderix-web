@@ -79,8 +79,10 @@ export default function SignupConfirmation({ inviteStatus, maskedEmail }) {
       </section>
 
       <Link className="ct-done-cta" to={PATHS.LOGIN}>
-        Acessar Weper
-        <ArrowRight size={18} aria-hidden="true" />
+        <span>
+          Acessar Weper
+          <ArrowRight size={18} aria-hidden="true" />
+        </span>
       </Link>
 
       <div className="ct-done-help">

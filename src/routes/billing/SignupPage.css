@@ -1501,23 +1501,44 @@
 }
 
 .ct-done-cta {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   min-height: 52px;
+  padding: 0 20px;
+  margin: 0;
+  border: 0;
   border-radius: 12px;
   background: var(--ct-primary);
   color: #fff;
+  font: inherit;
   font-size: 15px;
   font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
   text-decoration: none;
-  transition: background-color 160ms ease;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.22);
+  transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.ct-done-cta > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ct-done-cta svg {
+  flex: none;
+  margin: 0;
+  max-width: none;
 }
 
 .ct-done-cta:hover {
   background: var(--ct-primary-hover);
+  box-shadow: 0 10px 24px rgba(29, 78, 216, 0.28);
 }
 
 .ct-done-cta:focus-visible,
