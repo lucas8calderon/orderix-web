@@ -26,6 +26,8 @@ fs.rmSync(outDir, { recursive: true, force: true });
 
 const env = {
   ...process.env,
+  // Igual ao build da web no Render: aviso de lint não derruba o build no CI.
+  CI: 'false',
   BUILD_PATH: outDir,
   PUBLIC_URL: '/',
   REACT_APP_API_BASE_URL: target.apiBaseUrl,
