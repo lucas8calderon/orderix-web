@@ -1,13 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
   MenuItem,
   Paper,
@@ -44,10 +40,10 @@ export default function MasterPlatformServiceFee() {
   const [chargeFilter, setChargeFilter] = useState('');
   const [providerFilter, setProviderFilter] = useState('');
   const [page, setPage] = useState(0);
-  const [confirmGlobal, setConfirmGlobal] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
 
   const load = useCallback(async () => {
     const data = await getPlatformServiceFeeSettings();
@@ -74,6 +70,8 @@ export default function MasterPlatformServiceFee() {
   );
 
   const run = async (action, success) => {
+    if (saving.current) return false;
+    saving.current = true;
     setBusy(true);
     setError('');
     setNotice('');
@@ -86,17 +84,17 @@ export default function MasterPlatformServiceFee() {
       setError(messageOf(failure, 'Não foi possível salvar.'));
       return false;
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
 
-  const applyGlobal = () => {
-    const enabled = confirmGlobal === true;
+  const applyGlobal = (enabled) => {
+    if (saving.current) return;
     const previous = settings;
     const turnOn = enabled
       ? (previous?.stores || []).filter((row) => !row.configured && !row.enabled && row.splitStatus === 'READY')
       : [];
-    setConfirmGlobal(null);
     setSettings((current) => {
       if (!current) return current;
       if (!enabled) return { ...current, globallyEnabled: false };
@@ -137,6 +135,7 @@ export default function MasterPlatformServiceFee() {
   );
 
   const toggleStore = async (row, enabled) => {
+    if (saving.current) return;
     const previous = settings;
     const turnGlobalOn = Boolean(enabled && previous && !previous.globallyEnabled);
     setSettings((current) => {
@@ -195,18 +194,13 @@ export default function MasterPlatformServiceFee() {
               <FormControlLabel
                 control={(
                   <Switch
-                    // Enquanto o diálogo está aberto, mostra a posição pedida (senão o switch “volta” e parece morto).
-                    checked={confirmGlobal !== null ? confirmGlobal : Boolean(settings.globallyEnabled)}
+                    checked={Boolean(settings.globallyEnabled)}
                     disabled={busy}
-                    onChange={(event) => setConfirmGlobal(event.target.checked)}
+                    onChange={(event) => applyGlobal(event.target.checked)}
                     inputProps={{ 'aria-label': 'Chave geral da cobrança' }}
                   />
                 )}
-                label={
-                  (confirmGlobal !== null ? confirmGlobal : settings.globallyEnabled)
-                    ? 'Cobrança ligada'
-                    : 'Cobrança desligada em todas as lojas'
-                }
+                label={settings.globallyEnabled ? 'Cobrança ligada' : 'Cobrança desligada em todas as lojas'}
               />
               <TextField
                 size="small"
@@ -324,27 +318,6 @@ export default function MasterPlatformServiceFee() {
         )}
 
       </Paper>
-      <Dialog
-        open={confirmGlobal !== null}
-        onClose={() => setConfirmGlobal(null)}
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle>{confirmGlobal ? 'Ligar a cobrança?' : 'Desligar a cobrança?'}</DialogTitle>
-        <DialogContent>
-            <Typography>
-              {confirmGlobal
-                ? 'Os estabelecimentos com Mercado Pago conectado passam a cobrar a taxa nos próximos pagamentos. Uma loja pode ser desligada na tabela.'
-                : 'Nenhum pagamento novo terá a taxa. Pagamentos já criados mantêm o valor.'}
-            </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmGlobal(null)}>Cancelar</Button>
-          <Button variant="contained" onClick={applyGlobal} autoFocus>
-            {confirmGlobal ? 'Ligar' : 'Desligar'}
-          </Button>
-        </DialogActions>
-      </Dialog>
       <MasterServiceFeeRevenue stores={settings?.stores || []} />
     </>
   );

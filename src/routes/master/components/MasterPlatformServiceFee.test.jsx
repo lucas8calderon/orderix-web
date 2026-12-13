@@ -47,19 +47,7 @@ describe('MasterPlatformServiceFee', () => {
     updateStorePlatformServiceFee.mockResolvedValue({ storeId: 7, enabled: true, feeAmount: null });
   });
 
-  it('abre o diálogo ao clicar na chave geral e mantém o switch na posição pedida', async () => {
-    render(<MasterPlatformServiceFee />);
-    const globalSwitch = await screen.findByLabelText('Chave geral da cobrança');
-    expect(globalSwitch).not.toBeChecked();
-
-    fireEvent.click(globalSwitch);
-
-    expect(await screen.findByText('Ligar a cobrança?')).toBeInTheDocument();
-    expect(globalSwitch).toBeChecked();
-    expect(updatePlatformServiceFeeGlobal).not.toHaveBeenCalled();
-  });
-
-  it('grava a chave geral só depois de confirmar no diálogo', async () => {
+  it('grava a chave geral e a loja conectada no clique, sem diálogo', async () => {
     getPlatformServiceFeeSettings
       .mockResolvedValueOnce({ ...baseSettings, stores: [{ ...baseSettings.stores[0] }] })
       .mockResolvedValueOnce({
@@ -70,7 +58,7 @@ describe('MasterPlatformServiceFee', () => {
 
     render(<MasterPlatformServiceFee />);
     fireEvent.click(await screen.findByLabelText('Chave geral da cobrança'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Ligar' }));
+    expect(screen.queryByText('Ligar a cobrança?')).not.toBeInTheDocument();
 
     await waitFor(() => {
       expect(updatePlatformServiceFeeGlobal).toHaveBeenCalledWith({
