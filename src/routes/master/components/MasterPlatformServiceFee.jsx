@@ -81,8 +81,10 @@ export default function MasterPlatformServiceFee() {
       await action();
       await load();
       setNotice(success);
+      return true;
     } catch (failure) {
       setError(messageOf(failure, 'Não foi possível salvar.'));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -105,14 +107,40 @@ export default function MasterPlatformServiceFee() {
     'Valor padrão salvo. Pagamentos já criados mantêm o valor antigo.'
   );
 
-  const toggleStore = (row) => run(
-    // Reenvia o valor próprio da loja: sem ele, o backend volta ao valor padrão.
-    () => updateStorePlatformServiceFee(row.storeId, {
-      enabled: !row.enabled,
-      feeAmount: row.customFee ? row.feeAmount : null,
-    }),
-    `${row.name || `Loja ${row.storeId}`}: cobrança ${row.enabled ? 'desativada' : 'ativada'}.`
-  );
+  const toggleStore = async (row, enabled) => {
+    const previous = settings;
+    // Feedback imediato: o switch controlado não se mexe só com o clique.
+    setSettings((current) => {
+      if (!current) return current;
+      const stores = (current.stores || []).map((item) => (
+        item.storeId === row.storeId ? { ...item, enabled } : item
+      ));
+      return {
+        ...current,
+        stores,
+        enabledStores: stores.filter((item) => item.enabled).length,
+      };
+    });
+    const needsGlobal = enabled && previous && !previous.globallyEnabled;
+    const ok = await run(
+      // Reenvia o valor próprio da loja: sem ele, o backend volta ao valor padrão.
+      () => updateStorePlatformServiceFee(row.storeId, {
+        enabled,
+        feeAmount: row.customFee ? row.feeAmount : null,
+      }),
+      needsGlobal
+        ? `${row.name || `Loja ${row.storeId}`}: habilitada. Confirme a chave geral para começar a cobrar.`
+        : `${row.name || `Loja ${row.storeId}`}: cobrança ${enabled ? 'ativada' : 'desativada'}.`
+    );
+    if (!ok) {
+      setSettings(previous);
+      return;
+    }
+    // Loja ligada com a chave geral desligada ainda não cobra — pede a confirmação global.
+    if (needsGlobal) {
+      setConfirmGlobal(true);
+    }
+  };
 
   const pending = (settings?.stores || []).filter((row) => row.enabled && row.splitStatus !== 'READY');
   const safePage = Math.min(page, Math.max(0, Math.ceil(stores.length / PAGE_SIZE) - 1));
@@ -142,12 +170,18 @@ export default function MasterPlatformServiceFee() {
               <FormControlLabel
                 control={(
                   <Switch
-                    checked={Boolean(settings.globallyEnabled)}
+                    // Enquanto o diálogo está aberto, mostra a posição pedida (senão o switch “volta” e parece morto).
+                    checked={confirmGlobal !== null ? confirmGlobal : Boolean(settings.globallyEnabled)}
                     disabled={busy}
                     onChange={(event) => setConfirmGlobal(event.target.checked)}
+                    inputProps={{ 'aria-label': 'Chave geral da cobrança' }}
                   />
                 )}
-                label={settings.globallyEnabled ? 'Cobrança ligada' : 'Cobrança desligada em todas as lojas'}
+                label={
+                  (confirmGlobal !== null ? confirmGlobal : settings.globallyEnabled)
+                    ? 'Cobrança ligada'
+                    : 'Cobrança desligada em todas as lojas'
+                }
               />
               <TextField
                 size="small"
@@ -242,7 +276,7 @@ export default function MasterPlatformServiceFee() {
                           <Switch
                             checked={Boolean(row.enabled)}
                             disabled={busy}
-                            onChange={() => toggleStore(row)}
+                            onChange={(_, checked) => toggleStore(row, checked)}
                             inputProps={{ 'aria-label': `Cobrar taxa em ${row.name || row.storeId}` }}
                           />
                         </TableCell>
@@ -264,21 +298,28 @@ export default function MasterPlatformServiceFee() {
           </>
         )}
 
-        <Dialog open={confirmGlobal !== null} onClose={() => setConfirmGlobal(null)} maxWidth="xs" fullWidth>
-          <DialogTitle>{confirmGlobal ? 'Ligar a cobrança?' : 'Desligar a cobrança?'}</DialogTitle>
-          <DialogContent>
-            <Typography>
-              {confirmGlobal
-                ? `${settings?.enabledStores || 0} estabelecimento(s) habilitado(s) passam a cobrar a taxa nos próximos pagamentos.`
-                : 'Nenhum pagamento novo terá a taxa. Pagamentos já criados mantêm o valor.'}
-            </Typography>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setConfirmGlobal(null)}>Cancelar</Button>
-            <Button variant="contained" onClick={applyGlobal}>{confirmGlobal ? 'Ligar' : 'Desligar'}</Button>
-          </DialogActions>
-        </Dialog>
       </Paper>
+      <Dialog
+        open={confirmGlobal !== null}
+        onClose={() => setConfirmGlobal(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>{confirmGlobal ? 'Ligar a cobrança?' : 'Desligar a cobrança?'}</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {confirmGlobal
+              ? `${settings?.enabledStores || 0} estabelecimento(s) habilitado(s) passam a cobrar a taxa nos próximos pagamentos.`
+              : 'Nenhum pagamento novo terá a taxa. Pagamentos já criados mantêm o valor.'}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmGlobal(null)}>Cancelar</Button>
+          <Button variant="contained" onClick={applyGlobal} autoFocus>
+            {confirmGlobal ? 'Ligar' : 'Desligar'}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <MasterServiceFeeRevenue stores={settings?.stores || []} />
     </>
   );
