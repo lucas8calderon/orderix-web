@@ -1,0 +1,145 @@
+# Gera o instalador da Weper Desktop e, quando pedido, publica a atualização no Cloudflare R2.
+# Nunca roda em commit ou pull request: só à mão (Run workflow) ou por tag desktop-vX.Y.Z.
+# Configuração e passo a passo: docs/desktop/auto-update.md
+name: Desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão a gerar (igual à de desktop/package.json)"
+        required: true
+        type: string
+      ambiente:
+        description: "Canal"
+        required: true
+        type: choice
+        default: homolog
+        options: [homolog, production]
+      publicar:
+        description: "Publicar para os clientes deste canal (desmarcado: só gera o instalador)"
+        type: boolean
+        default: false
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: read
+
+# Uma publicação por vez, na ordem: duas juntas poderiam trocar o latest.yml fora de hora.
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+env:
+  WEPER_DESKTOP_ENV: ${{ github.event_name == 'push' && 'production' || inputs.ambiente }}
+  WEPER_DESKTOP_UPDATE_URL: ${{ (github.event_name == 'push' || inputs.ambiente == 'production') && vars.DESKTOP_UPDATE_URL || vars.DESKTOP_HOMOLOG_UPDATE_URL }}
+  # Só 'true' libera atualização automática de produção sem certificado. Ver a seção de assinatura do guia.
+  WEPER_DESKTOP_ALLOW_UNSIGNED_UPDATES: ${{ vars.DESKTOP_ALLOW_UNSIGNED_UPDATES }}
+  WEPER_DESKTOP_PUBLISHER: ${{ vars.DESKTOP_PUBLISHER }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Conferir versão e configuração
+        shell: bash
+        env:
+          PEDIDA: ${{ github.event_name == 'push' && github.ref_name || inputs.versao }}
+        run: |
+          atual="$(node -p "require('./desktop/package.json').version")"
+          pedida="${PEDIDA#desktop-v}"
+          if [ "$pedida" != "$atual" ]; then
+            echo "::error::Versão pedida ($pedida) diferente de desktop/package.json ($atual)."; exit 1
+          fi
+          if [ -z "$WEPER_DESKTOP_UPDATE_URL" ]; then
+            echo "::error::Falta a variável DESKTOP_UPDATE_URL (ou DESKTOP_HOMOLOG_UPDATE_URL)."; exit 1
+          fi
+
+      - name: Instalar
+        shell: bash
+        run: |
+          npm ci
+          npm --prefix desktop ci
+
+      - name: Testes da Desktop
+        shell: bash
+        env:
+          CI: "true"
+        run: |
+          npm run desktop:test
+          npm test -- --watchAll=false src/desktop src/routes/dashboard/settings src/routes/dashboard/atendimento
+
+      - name: Gerar instalador
+        shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          # Secret vazio não é certificado: sem ele o build sai sem assinatura.
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD
+            echo "::warning::Sem certificado: instalador sem assinatura de código."
+            if [ "$WEPER_DESKTOP_ENV" = "production" ] && [ "$WEPER_DESKTOP_ALLOW_UNSIGNED_UPDATES" != "true" ]; then
+              echo "::warning::Sem certificado, este instalador de produção não se atualiza sozinho."
+            fi
+          fi
+          npm run desktop:dist
+          npm --prefix desktop run release:check
+
+      - name: Conferir assinatura
+        if: env.WEPER_DESKTOP_ENV == 'production'
+        shell: pwsh
+        env:
+          TEM_CERTIFICADO: ${{ secrets.CSC_LINK != '' }}
+        run: |
+          $exe = Get-ChildItem desktop/dist/*-x64.exe | Select-Object -First 1
+          $assinatura = Get-AuthenticodeSignature $exe.FullName
+          "$($exe.Name): $($assinatura.Status)" | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          if ($env:TEM_CERTIFICADO -eq 'true' -and $assinatura.Status -ne 'Valid') { throw 'Assinatura inválida.' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weper-desktop-${{ env.WEPER_DESKTOP_ENV }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            desktop/dist/*-x64.exe
+            desktop/dist/*-x64.exe.blockmap
+            desktop/dist/latest.yml
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' || inputs.publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # As credenciais do R2 ficam no ambiente do GitHub, com aprovação manual em produção.
+    environment: ${{ github.event_name == 'push' && 'desktop-production' || format('desktop-{0}', inputs.ambiente) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar ferramentas de publicação
+        run: npm --prefix desktop ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: weper-desktop-${{ env.WEPER_DESKTOP_ENV }}
+          path: desktop/dist
+      - name: Publicar no R2
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_DESKTOP_BUCKET: ${{ secrets.R2_DESKTOP_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: npm --prefix desktop run release:publish
