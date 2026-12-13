@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { readArtifacts, createPublisher, IMMUTABLE, NO_CACHE } = require('../scripts/publish-r2');
+const { readArtifacts, createPublisher, assertCredentials, IMMUTABLE, NO_CACHE } = require('../scripts/publish-r2');
 
 const URL_BASE = 'https://updates.test/windows/stable';
 
@@ -98,4 +98,11 @@ test('arquivos incoerentes não são publicados', () => {
   assert.throws(() => readArtifacts({ dist: dir, version: '1.0.0' }), /hash/);
   fs.writeFileSync(path.join(dir, name), 'curto');
   assert.throws(() => readArtifacts({ dist: dir, version: '1.0.0' }), /tamanho/);
+});
+
+test('chave mal colada é apontada pelo nome, sem mostrar o valor', () => {
+  const good = { AWS_ACCESS_KEY_ID: 'a'.repeat(32), AWS_SECRET_ACCESS_KEY: 'b'.repeat(64) };
+  assert.doesNotThrow(() => assertCredentials(good));
+  assert.throws(() => assertCredentials({ ...good, AWS_ACCESS_KEY_ID: '\u0016' }), /R2_ACCESS_KEY_ID.*recebidos 1\./);
+  assert.throws(() => assertCredentials({ ...good, AWS_SECRET_ACCESS_KEY: 'segredo' }), (error) => /R2_SECRET_ACCESS_KEY/.test(error.message) && !error.message.includes('segredo'));
 });

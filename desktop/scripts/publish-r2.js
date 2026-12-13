@@ -127,11 +127,21 @@ function createPublisher({ config, artifacts, aws, fetchImpl = fetch, log = cons
   };
 }
 
+/** O R2 só responde "400 Bad Request" a uma chave mal colada. Aqui o erro diz qual é, sem mostrar o valor. */
+function assertCredentials(env) {
+  const check = (name, value, size) => ensure(
+    new RegExp(`^[a-f0-9]{${size}}$`, 'i').test(value || ''),
+    `${name} não parece uma chave do R2: esperados ${size} caracteres de 0 a 9 e a a f, recebidos ${(value || '').length}. Cadastre o secret de novo.`,
+  );
+  check('R2_ACCESS_KEY_ID', env.AWS_ACCESS_KEY_ID, 32);
+  check('R2_SECRET_ACCESS_KEY', env.AWS_SECRET_ACCESS_KEY, 64);
+}
+
 /** AWS CLI: já vem nos runners do GitHub e evita mais uma dependência no projeto. */
 function createAws({ accountId, bucket }) {
   ensure(/^[a-f0-9]{32}$/i.test(accountId || ''), 'R2_ACCOUNT_ID ausente ou inválido.');
   ensure(bucket, 'R2_DESKTOP_BUCKET ausente.');
-  ensure(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY, 'Credencial do R2 ausente.');
+  assertCredentials(process.env);
   const run = (args) => execFileSync('aws', ['s3api', ...args, '--bucket', bucket, '--endpoint-url', `https://${accountId}.r2.cloudflarestorage.com`, '--region', 'auto', '--output', 'json'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -183,4 +193,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { readArtifacts, createPublisher, ReleaseError, IMMUTABLE, NO_CACHE };
+module.exports = { readArtifacts, createPublisher, assertCredentials, ReleaseError, IMMUTABLE, NO_CACHE };

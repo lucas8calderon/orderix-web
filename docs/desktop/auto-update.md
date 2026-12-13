@@ -157,6 +157,7 @@ O log fica em `%APPDATA%\Weper Desktop\logs`. A loja pode enviá-lo por Sobre a 
 | Versão publicada não aparece | `latest.yml` em cache no domínio (passo 2.3) |
 | Arquivo chegou incompleto e foi descartado | Hash diferente: rede, proxy ou arquivo trocado no R2 |
 | "A atualização não foi concluída" | Antivírus ou falta de permissão. Instale por cima, à mão |
+| Workflow: "não parece uma chave do R2" | Secret mal colado. Cadastre de novo e use *Re-run failed jobs* |
 | Sempre baixa o arquivo inteiro | Versão antiga apagada do R2 ou primeira atualização do computador |
 
 ## 10. O que ficou de fora
