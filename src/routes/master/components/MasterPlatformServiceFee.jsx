@@ -93,7 +93,7 @@ export default function MasterPlatformServiceFee() {
     if (saving.current) return;
     const previous = settings;
     const turnOn = enabled
-      ? (previous?.stores || []).filter((row) => !row.configured && !row.enabled && row.splitStatus === 'READY')
+      ? (previous?.stores || []).filter((row) => !row.enabled)
       : [];
     setSettings((current) => {
       if (!current) return current;
@@ -119,7 +119,7 @@ export default function MasterPlatformServiceFee() {
         feeAmount: row.customFee ? row.feeAmount : null,
       })));
     }, enabled
-      ? 'Cobrança ligada nos estabelecimentos com Mercado Pago conectado.'
+      ? 'Cobrança ligada em todas as lojas.'
       : 'Cobrança desligada em todos os estabelecimentos.'
     ).then((ok) => {
       if (!ok) setSettings(previous);
@@ -196,12 +196,24 @@ export default function MasterPlatformServiceFee() {
                   <Switch
                     checked={Boolean(settings.globallyEnabled)}
                     disabled={busy}
-                    onChange={(event) => applyGlobal(event.target.checked)}
+                    onChange={(event) => {
+                      // Um segundo clique no seletor não pode desligar: era isso que apagava a chave segundos depois.
+                      if (!event.target.checked) {
+                        setSettings((current) => (current ? { ...current } : current));
+                        return;
+                      }
+                      applyGlobal(true);
+                    }}
                     inputProps={{ 'aria-label': 'Chave geral da cobrança' }}
                   />
                 )}
                 label={settings.globallyEnabled ? 'Cobrança ligada' : 'Cobrança desligada em todas as lojas'}
               />
+              {settings.globallyEnabled ? (
+                <Button variant="text" disabled={busy} onClick={() => applyGlobal(false)}>
+                  Desligar em todas
+                </Button>
+              ) : null}
               <TextField
                 size="small"
                 label="Valor padrão (R$)"

@@ -70,7 +70,13 @@ describe('MasterPlatformServiceFee', () => {
         feeAmount: null,
       });
     });
-    expect(await screen.findByText(/Cobrança ligada nos estabelecimentos com Mercado Pago conectado/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cobrança ligada em todas as lojas/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Chave geral da cobrança'));
+    expect(updatePlatformServiceFeeGlobal).toHaveBeenCalledTimes(1);
+    expect(updatePlatformServiceFeeGlobal).not.toHaveBeenCalledWith(expect.objectContaining({
+      globallyEnabled: false,
+    }));
   });
 
   it('ativa a loja e a chave geral no mesmo clique, sem outro diálogo', async () => {
