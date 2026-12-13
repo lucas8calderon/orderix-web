@@ -91,12 +91,41 @@ export default function MasterPlatformServiceFee() {
   };
 
   const applyGlobal = () => {
-    const enabled = confirmGlobal;
+    const enabled = confirmGlobal === true;
+    const previous = settings;
+    const turnOn = enabled
+      ? (previous?.stores || []).filter((row) => !row.configured && !row.enabled && row.splitStatus === 'READY')
+      : [];
     setConfirmGlobal(null);
-    run(
-      () => updatePlatformServiceFeeGlobal({ globallyEnabled: enabled, defaultFeeAmount: settings.defaultFeeAmount }),
-      enabled ? 'Cobrança ligada para os estabelecimentos habilitados.' : 'Cobrança desligada em todos os estabelecimentos.'
-    );
+    setSettings((current) => {
+      if (!current) return current;
+      if (!enabled) return { ...current, globallyEnabled: false };
+      const ids = new Set(turnOn.map((row) => row.storeId));
+      const stores = (current.stores || []).map((row) => (
+        ids.has(row.storeId) ? { ...row, enabled: true, configured: true } : row
+      ));
+      return {
+        ...current,
+        globallyEnabled: true,
+        stores,
+        enabledStores: stores.filter((row) => row.enabled).length,
+      };
+    });
+    run(async () => {
+      await updatePlatformServiceFeeGlobal({
+        globallyEnabled: enabled,
+        defaultFeeAmount: previous.defaultFeeAmount,
+      });
+      await Promise.all(turnOn.map((row) => updateStorePlatformServiceFee(row.storeId, {
+        enabled: true,
+        feeAmount: row.customFee ? row.feeAmount : null,
+      })));
+    }, enabled
+      ? 'Cobrança ligada nos estabelecimentos com Mercado Pago conectado.'
+      : 'Cobrança desligada em todos os estabelecimentos.'
+    ).then((ok) => {
+      if (!ok) setSettings(previous);
+    });
   };
 
   const saveDefaultFee = () => run(
@@ -109,37 +138,33 @@ export default function MasterPlatformServiceFee() {
 
   const toggleStore = async (row, enabled) => {
     const previous = settings;
-    // Feedback imediato: o switch controlado não se mexe só com o clique.
+    const turnGlobalOn = Boolean(enabled && previous && !previous.globallyEnabled);
     setSettings((current) => {
       if (!current) return current;
       const stores = (current.stores || []).map((item) => (
-        item.storeId === row.storeId ? { ...item, enabled } : item
+        item.storeId === row.storeId ? { ...item, enabled, configured: true } : item
       ));
       return {
         ...current,
+        globallyEnabled: turnGlobalOn ? true : current.globallyEnabled,
         stores,
         enabledStores: stores.filter((item) => item.enabled).length,
       };
     });
-    const needsGlobal = enabled && previous && !previous.globallyEnabled;
-    const ok = await run(
+    const ok = await run(async () => {
       // Reenvia o valor próprio da loja: sem ele, o backend volta ao valor padrão.
-      () => updateStorePlatformServiceFee(row.storeId, {
+      await updateStorePlatformServiceFee(row.storeId, {
         enabled,
         feeAmount: row.customFee ? row.feeAmount : null,
-      }),
-      needsGlobal
-        ? `${row.name || `Loja ${row.storeId}`}: habilitada. Confirme a chave geral para começar a cobrar.`
-        : `${row.name || `Loja ${row.storeId}`}: cobrança ${enabled ? 'ativada' : 'desativada'}.`
-    );
-    if (!ok) {
-      setSettings(previous);
-      return;
-    }
-    // Loja ligada com a chave geral desligada ainda não cobra — pede a confirmação global.
-    if (needsGlobal) {
-      setConfirmGlobal(true);
-    }
+      });
+      if (turnGlobalOn) {
+        await updatePlatformServiceFeeGlobal({
+          globallyEnabled: true,
+          defaultFeeAmount: previous.defaultFeeAmount,
+        });
+      }
+    }, `${row.name || `Loja ${row.storeId}`}: cobrança ${enabled ? 'ativada' : 'desativada'}.`);
+    if (!ok) setSettings(previous);
   };
 
   const pending = (settings?.stores || []).filter((row) => row.enabled && row.splitStatus !== 'READY');
@@ -307,11 +332,11 @@ export default function MasterPlatformServiceFee() {
       >
         <DialogTitle>{confirmGlobal ? 'Ligar a cobrança?' : 'Desligar a cobrança?'}</DialogTitle>
         <DialogContent>
-          <Typography>
-            {confirmGlobal
-              ? `${settings?.enabledStores || 0} estabelecimento(s) habilitado(s) passam a cobrar a taxa nos próximos pagamentos.`
-              : 'Nenhum pagamento novo terá a taxa. Pagamentos já criados mantêm o valor.'}
-          </Typography>
+            <Typography>
+              {confirmGlobal
+                ? 'Os estabelecimentos com Mercado Pago conectado passam a cobrar a taxa nos próximos pagamentos. Uma loja pode ser desligada na tabela.'
+                : 'Nenhum pagamento novo terá a taxa. Pagamentos já criados mantêm o valor.'}
+            </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmGlobal(null)}>Cancelar</Button>

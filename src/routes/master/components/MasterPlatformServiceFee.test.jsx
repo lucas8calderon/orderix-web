@@ -28,6 +28,7 @@ const baseSettings = {
     name: 'Mega Dogão da VJ',
     slug: 'mega-dogao',
     enabled: false,
+    configured: false,
     feeAmount: 0.5,
     customFee: false,
     gateway: 'MERCADOPAGO',
@@ -76,11 +77,15 @@ describe('MasterPlatformServiceFee', () => {
         globallyEnabled: true,
         defaultFeeAmount: 0.5,
       });
+      expect(updateStorePlatformServiceFee).toHaveBeenCalledWith(7, {
+        enabled: true,
+        feeAmount: null,
+      });
     });
-    expect(await screen.findByText(/Cobrança ligada para os estabelecimentos/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cobrança ligada nos estabelecimentos com Mercado Pago conectado/)).toBeInTheDocument();
   });
 
-  it('ativa a cobrança da loja no clique e pede a chave geral se ela estiver desligada', async () => {
+  it('ativa a loja e a chave geral no mesmo clique, sem outro diálogo', async () => {
     getPlatformServiceFeeSettings
       .mockResolvedValueOnce({ ...baseSettings, stores: [{ ...baseSettings.stores[0] }] })
       .mockResolvedValueOnce({
@@ -98,7 +103,12 @@ describe('MasterPlatformServiceFee', () => {
         enabled: true,
         feeAmount: null,
       });
+      expect(updatePlatformServiceFeeGlobal).toHaveBeenCalledWith({
+        globallyEnabled: true,
+        defaultFeeAmount: 0.5,
+      });
     });
-    expect(await screen.findByText('Ligar a cobrança?')).toBeInTheDocument();
+    expect(screen.queryByText('Ligar a cobrança?')).not.toBeInTheDocument();
+    expect(await screen.findByText(/Mega Dogão da VJ: cobrança ativada/)).toBeInTheDocument();
   });
 });
