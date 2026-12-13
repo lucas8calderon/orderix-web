@@ -22,6 +22,9 @@ const INVOKE = Object.freeze({
   UPDATES_STATUS: 'desktop:updates:status',
   UPDATES_CHECK: 'desktop:updates:check',
   UPDATES_INSTALL: 'desktop:updates:install',
+  UPDATES_DOWNLOAD: 'desktop:updates:download',
+  UPDATES_POSTPONE: 'desktop:updates:postpone',
+  OPERATIONS_REPORT: 'desktop:operations:report',
   LOGS_EXPORT: 'desktop:logs:export',
   WINDOW_OPEN: 'desktop:window:open',
 });

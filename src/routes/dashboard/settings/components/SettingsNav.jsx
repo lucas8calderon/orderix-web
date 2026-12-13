@@ -9,8 +9,9 @@ import {
   PeopleOutline as PeopleIcon,
   BusinessOutlined as BusinessIcon,
   BoltOutlined as BoltIcon,
+  InfoOutlined as InfoIcon,
 } from '@mui/icons-material';
-import { SETTINGS_GROUPS, sectionGroup } from '../settingsSections';
+import { settingsGroups, sectionGroup } from '../settingsSections';
 
 const SECTION_ICONS = {
   geral: HomeIcon,
@@ -28,13 +29,15 @@ const SECTION_ICONS = {
   taxas: PercentIcon,
   cozinha: ScheduleIcon,
   permissoes: PeopleIcon,
+  sobre: InfoIcon,
 };
 
 export function SettingsNav({ activeSection, onNavigate }) {
+  const groups = settingsGroups();
   return (
     <nav className="settings-nav" aria-label="Seções de configurações">
       <div className="settings-nav__track" role="tablist" aria-label="Categorias de configurações">
-        {SETTINGS_GROUPS.map((section) => {
+        {groups.map((section) => {
           const Icon = SECTION_ICONS[section.id] || HomeIcon;
           const active = section.id === sectionGroup(activeSection);
           return (
@@ -45,12 +48,12 @@ export function SettingsNav({ activeSection, onNavigate }) {
               aria-selected={active}
               tabIndex={active ? 0 : -1}
               onKeyDown={event => {
-                const index = SETTINGS_GROUPS.findIndex(item => item.id === section.id);
-                const next = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? (index + 1) % SETTINGS_GROUPS.length : (event.key === 'ArrowLeft' || event.key === 'ArrowUp') ? (index + SETTINGS_GROUPS.length - 1) % SETTINGS_GROUPS.length : event.key === 'Home' ? 0 : event.key === 'End' ? SETTINGS_GROUPS.length - 1 : null;
+                const index = groups.findIndex(item => item.id === section.id);
+                const next = (event.key === 'ArrowRight' || event.key === 'ArrowDown') ? (index + 1) % groups.length : (event.key === 'ArrowLeft' || event.key === 'ArrowUp') ? (index + groups.length - 1) % groups.length : event.key === 'Home' ? 0 : event.key === 'End' ? groups.length - 1 : null;
                 if (next == null) return;
                 event.preventDefault();
                 event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[next].focus();
-                onNavigate(SETTINGS_GROUPS[next].id);
+                onNavigate(groups[next].id);
               }}
               className={`settings-nav__tab${active ? ' is-active' : ''}`}
               onClick={() => onNavigate(section.id)}

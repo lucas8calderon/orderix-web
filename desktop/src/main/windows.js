@@ -16,7 +16,7 @@ const BACKGROUND = '#F8FAFC';
  * Janela principal (única que imprime e notifica) e janelas de módulo para outros monitores
  * (PDV, KDS, Pedidos). Todas usam a mesma sessão: o login do React vale para todas.
  */
-function createWindowManager({ env, settings, logger, isQuitting }) {
+function createWindowManager({ env, settings, logger, isQuitting, onPageReset = () => {} }) {
   let mainWindow = null;
   let splash = null;
   const moduleWindows = new Map();
@@ -115,6 +115,14 @@ function createWindowManager({ env, settings, logger, isQuitting }) {
     win.on('responsive', () => logger.info('Tela voltou a responder', { window: key }));
   }
 
+  /** Página recarregada, caída ou fechada não tem mais operação em andamento. */
+  function attachPageReset(win) {
+    const { id } = win.webContents;
+    win.webContents.on('did-navigate', () => onPageReset(id));
+    win.webContents.on('render-process-gone', () => onPageReset(id));
+    win.webContents.once('destroyed', () => onPageReset(id));
+  }
+
   function baseWindow(key, { title, show = false, backgroundThrottling = true }) {
     const saved = restoreBounds(settings.getWindowState(key), screen.getAllDisplays(), screen.getPrimaryDisplay());
     const win = new BrowserWindow({
@@ -135,6 +143,7 @@ function createWindowManager({ env, settings, logger, isQuitting }) {
     attachShortcuts(win);
     trackState(win, key);
     attachRecovery(win, key);
+    attachPageReset(win);
     win.on('page-title-updated', (event) => {
       event.preventDefault();
       win.setTitle(title);

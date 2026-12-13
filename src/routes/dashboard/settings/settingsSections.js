@@ -67,6 +67,7 @@ const GROUP_BY_SECTION = {
   integracoes: 'vendas',
   aparencia: 'empresa',
   desktop: 'operacao',
+  sobre: 'sobre',
 };
 
 export function sectionGroup(sectionId) {
@@ -111,9 +112,16 @@ const SECTION_IDS = new Set(SETTINGS_SECTIONS.map((s) => s.id));
 
 /** Só existe dentro da Weper Desktop (Electron). No navegador a rota cai na Visão Geral. */
 export const DESKTOP_SETTINGS_SECTION = { id: 'desktop', label: 'Weper Desktop', shortLabel: 'Desktop' };
+export const ABOUT_SETTINGS_SECTION = { id: 'sobre', label: 'Sobre a Weper', shortLabel: 'Sobre' };
+const DESKTOP_ONLY_IDS = new Set([DESKTOP_SETTINGS_SECTION.id, ABOUT_SETTINGS_SECTION.id]);
+
+/** Abas do hub. Na Weper Desktop entra também "Sobre a Weper". */
+export function settingsGroups() {
+  return isDesktop() ? [...SETTINGS_GROUPS, ABOUT_SETTINGS_SECTION] : SETTINGS_GROUPS;
+}
 
 export function isValidSettingsSection(id) {
-  return SECTION_IDS.has(id) || (id === DESKTOP_SETTINGS_SECTION.id && isDesktop());
+  return SECTION_IDS.has(id) || (DESKTOP_ONLY_IDS.has(id) && isDesktop());
 }
 
 export function settingsSectionPath(sectionId = DEFAULT_SETTINGS_SECTION) {

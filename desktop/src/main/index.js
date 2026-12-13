@@ -1,5 +1,6 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { app, session, powerMonitor } = require('electron');
 const { resolveEnvironment } = require('./environment');
@@ -14,12 +15,15 @@ const { createPrintQueue } = require('../services/printer/printQueue');
 const { createPrinterService } = require('../services/printer/printerService');
 const { createNotificationService } = require('../services/notifications/notificationService');
 const { createUpdateService } = require('../services/updates/updateService');
+const { createOperationGuard } = require('../services/updates/operationGuard');
 const { registerIpc } = require('../ipc/register');
 const { EVENTS } = require('../ipc/channels');
 
-const APP_ID = 'br.com.weper.desktop';
+const env = resolveEnvironment({ isPackaged: app.isPackaged });
 
-app.setName('Weper Desktop');
+// O nome define a pasta em %APPDATA% e a trava de instância. O de produção nunca pode mudar: é o que
+// mantém impressoras, sessão e fila depois de cada atualização.
+app.setName(env.identity.productName);
 // Uma instância só: duas abririam duas filas e poderiam imprimir em dobro.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -29,7 +33,6 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 function start() {
-  const env = resolveEnvironment({ isPackaged: app.isPackaged });
   const logger = createLogger(path.join(app.getPath('userData'), 'logs'));
   const startedAt = Date.now();
   let quitting = false;
@@ -37,10 +40,11 @@ function start() {
   let tray = null;
   let queue = null;
   let updates = null;
+  let operations = null;
   const startHidden = process.argv.includes('--hidden');
   const sessionState = { storeId: null, connection: { online: true, backend: 'unknown', realtime: false } };
 
-  app.setAppUserModelId(APP_ID);
+  app.setAppUserModelId(env.identity.appId);
   app.on('second-instance', () => windows?.showMain());
 
   const settings = createSettingsStore(app.getPath('userData'));
@@ -54,7 +58,7 @@ function start() {
       registerAppProtocol({ rootDir: path.join(__dirname, '..', '..', 'renderer'), apiOrigin: env.apiOrigin, logger });
     }
 
-    windows = createWindowManager({ env, settings, logger, isQuitting: () => quitting });
+    windows = createWindowManager({ env, settings, logger, isQuitting: () => quitting, onPageReset: (id) => operations?.forget(id) });
     const notifications = createNotificationService({ windows, settings, logger });
     const printers = createPrinterService({ logger, getQueryContents: () => windows.getAnyContents() });
     const queueFile = path.join(app.getPath('userData'), 'print-queue.json');
@@ -65,14 +69,37 @@ function start() {
       onChange: () => windows.broadcast(EVENTS.PRINT_JOBS_CHANGED, { at: Date.now() }),
       onFailed: (job) => notifications.printFailed(job),
     });
-    updates = createUpdateService({ env, settings, windows, notifications, logger });
+    operations = createOperationGuard({ queue });
+    updates = createUpdateService({
+      config: env.updates,
+      appInfo: { version: app.getVersion(), isPackaged: app.isPackaged },
+      store: { get: settings.getUpdates, set: settings.setUpdates },
+      isAutoEnabled: () => settings.getApp().autoUpdate,
+      pendingOperations: operations.pending,
+      publish: (status) => windows.broadcast(EVENTS.UPDATE_STATUS, status),
+      onReady: (version) => notifications.updateReady(version),
+      logger,
+      // eslint-disable-next-line global-require
+      loadUpdater: () => require('electron-updater').autoUpdater,
+      freeSpace: async () => {
+        const disk = await fs.promises.statfs(app.getPath('userData'));
+        return disk.bavail * disk.bsize;
+      },
+    });
 
     const quit = () => {
       quitting = true;
       app.quit();
     };
-    tray = createTray({ windows, onCheckUpdates: () => updates.check(), onQuit: quit });
-    registerIpc({ env, settings, queue, printers, windows, notifications, updates, tray, logger, sessionState });
+    tray = createTray({
+      windows,
+      onCheckUpdates: () => {
+        windows.showMain('/app/configuracoes/sobre');
+        updates.check();
+      },
+      onQuit: quit,
+    });
+    registerIpc({ env, settings, queue, printers, windows, notifications, updates, operations, tray, logger, sessionState });
 
     if (app.isPackaged) {
       // Só confirma o que o operador escolheu; o padrão é não iniciar com o Windows.

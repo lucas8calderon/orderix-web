@@ -24,7 +24,6 @@ import {
   PrintOutlined as PrintIcon,
   BoltOutlined as BoltIcon,
   TuneOutlined as TuneIcon,
-  InfoOutlined as InfoIcon,
   HistoryOutlined as HistoryIcon,
   OpenInNewOutlined as OpenInNewIcon,
   RefreshOutlined as RefreshIcon,
@@ -55,17 +54,6 @@ const APP_TOGGLES = [
   { key: 'autoUpdate', label: 'Baixar atualizações automaticamente' },
 ];
 
-const UPDATE_LABEL = {
-  idle: 'Ainda não verificado',
-  disabled: 'Desligada',
-  checking: 'Verificando…',
-  available: 'Atualização disponível',
-  downloading: 'Baixando atualização',
-  ready: 'Pronta para instalar',
-  'up-to-date': 'Você está na versão mais recente',
-  error: 'Erro na atualização',
-};
-
 function formatDateTime(value) {
   if (!value) return '—';
   const date = new Date(value);
@@ -79,13 +67,11 @@ function formatDateTime(value) {
 export function DesktopSettingsSection({ onToast }) {
   const desktop = getDesktop();
   const storeId = getCurrentUser()?.storeId != null ? String(getCurrentUser().storeId) : null;
-  const [info, setInfo] = useState(null);
   const [appSettings, setAppSettings] = useState(null);
   const [printing, setPrinting] = useState(null);
   const [printers, setPrinters] = useState([]);
   const [loadingPrinters, setLoadingPrinters] = useState(false);
   const [jobs, setJobs] = useState([]);
-  const [update, setUpdate] = useState(null);
   const [error, setError] = useState('');
 
   const toast = useCallback((message, tone = 'success') => onToast?.(message, tone), [onToast]);
@@ -110,23 +96,19 @@ export function DesktopSettingsSection({ onToast }) {
   useEffect(() => {
     if (!desktop || !storeId) return undefined;
     let alive = true;
-    Promise.all([desktop.app.info(), desktop.settings.get(storeId), desktop.updates.status()])
-      .then(([appInfo, settings, updateStatus]) => {
+    desktop.settings.get(storeId)
+      .then((settings) => {
         if (!alive) return;
-        setInfo(appInfo);
         setAppSettings(settings.app);
         setPrinting(settings.printing);
-        setUpdate(updateStatus);
       })
       .catch(() => alive && setError('Não foi possível ler as configurações da Weper Desktop.'));
     refreshPrinters();
     refreshJobs();
     const offJobs = desktop.on('print-jobs-changed', refreshJobs);
-    const offUpdate = desktop.on('update-status', setUpdate);
     return () => {
       alive = false;
       offJobs();
-      offUpdate();
     };
   }, [desktop, storeId, refreshPrinters, refreshJobs]);
 
@@ -193,21 +175,6 @@ export function DesktopSettingsSection({ onToast }) {
       toast('Reimpressão enviada.', 'info');
     } catch (retryError) {
       toast(retryError?.message || 'Não foi possível reimprimir.', 'error');
-    }
-  };
-
-  const installUpdate = async () => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm('A Weper Desktop vai fechar para instalar a atualização e abrir de novo. Termine as vendas em andamento antes. Continuar?')) return;
-    await desktop.updates.install();
-  };
-
-  const exportLogs = async () => {
-    try {
-      const result = await desktop.logs.export();
-      if (result?.saved) toast('Diagnóstico salvo. Envie o arquivo ao suporte Weper.');
-    } catch {
-      toast('Não foi possível exportar o diagnóstico.', 'error');
     }
   };
 
@@ -408,29 +375,6 @@ export function DesktopSettingsSection({ onToast }) {
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           Só a janela principal imprime e notifica: as outras não duplicam pedidos.
         </Typography>
-      </SettingsSectionCard>
-
-      <SettingsSectionCard icon={InfoIcon} title="Sobre a Weper Desktop">
-        <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 2, rowGap: 0.75, m: 0, '& dt': { color: 'text.secondary' }, '& dd': { m: 0 } }}>
-          <dt>Versão instalada</dt><dd>{info?.version || '—'}</dd>
-          <dt>Ambiente</dt><dd>{info?.environmentLabel || '—'}</dd>
-          <dt>Servidor</dt><dd>{info?.apiBaseUrl || '—'}</dd>
-          <dt>Computador</dt><dd>{info?.deviceLabel || '—'}</dd>
-          <dt>Conexão</dt><dd>{navigator.onLine === false ? 'Sem internet' : 'Conectado à internet'}</dd>
-          <dt>Atualização</dt><dd>{UPDATE_LABEL[update?.state] || '—'}{update?.state === 'downloading' && update?.progress ? ` (${update.progress.percent}%)` : ''}</dd>
-          <dt>Última verificação</dt><dd>{formatDateTime(update?.lastCheckAt)}</dd>
-        </Box>
-        {update?.state === 'disabled' && update?.error ? <Alert severity="info" sx={{ mt: 1.5 }}>{update.error}</Alert> : null}
-        {update?.state === 'error' && update?.error ? <Alert severity="warning" sx={{ mt: 1.5 }}>{update.error}</Alert> : null}
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
-          <Button variant="outlined" onClick={() => desktop.updates.check().then(setUpdate).catch(() => {})} disabled={update?.state === 'checking'} sx={{ textTransform: 'none' }}>
-            Verificar atualizações
-          </Button>
-          {update?.state === 'ready' ? (
-            <Button variant="contained" onClick={installUpdate} sx={{ textTransform: 'none' }}>Instalar e reiniciar agora</Button>
-          ) : null}
-          <Button variant="text" onClick={exportLogs} sx={{ textTransform: 'none' }}>Exportar diagnóstico</Button>
-        </Box>
       </SettingsSectionCard>
     </div>
   );

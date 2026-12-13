@@ -72,6 +72,11 @@ function rememberEntries(value) {
   return value.slice(0, 1000);
 }
 
+function operationKinds(value) {
+  if (!Array.isArray(value)) throw new IpcValidationError('Lista inválida.');
+  return value.slice(0, 20).filter((kind) => typeof kind === 'string');
+}
+
 function checkArgs(value) {
   const input = plainObject(value, 'Consulta');
   const orderId = text(input.orderId, 40);
@@ -100,6 +105,7 @@ module.exports = {
   windowModule,
   rememberEntries,
   checkArgs,
+  operationKinds,
   isTrustedSender,
   CHANNELS,
 };

@@ -158,7 +158,8 @@ $env:WEPER_DESKTOP_ENV = "homolog"; npm run desktop:dist    # build + instalador
 | Variável | Uso |
 |---|---|
 | `WEPER_DESKTOP_ENV` | `homolog` ou `production` |
-| `WEPER_DESKTOP_UPDATE_URL` | URL do canal de atualização (gera `latest.yml`/`beta.yml`). Sem ela, a atualização automática fica desligada |
+| `WEPER_DESKTOP_UPDATE_URL` | URL do canal de atualização (gera o `latest.yml`). Sem ela, a atualização automática fica desligada |
+| `WEPER_DESKTOP_ALLOW_UNSIGNED_UPDATES` | `true` libera a atualização de produção sem certificado. Ver o guia |
 | `CSC_LINK`, `CSC_KEY_PASSWORD` | Certificado de assinatura de código (electron-builder). Sem ele o instalador sai sem assinatura |
 | `WEPER_DESKTOP_PUBLISHER` | Nome do publicador do certificado (o electron-updater confere a assinatura do instalador baixado) |
 
@@ -168,20 +169,13 @@ $env:WEPER_DESKTOP_ENV = "homolog"; npm run desktop:dist    # build + instalador
 3. **Homologação.** O `weper-staging-db` estava parado (V90) e expira. Validar antes de testar.
 
 ## Atualização automática
-- Usa `electron-updater` com provedor genérico: `latest.yml` (produção) ou `beta.yml` (homologação), mais o instalador, num storage HTTPS.
-- O app só verifica com `WEPER_DESKTOP_UPDATE_URL` ou `updates.url` configurados. Hoje os dois ambientes estão com `url: null`, e a atualização aparece como "Desligada" com o motivo.
-- Produção exige instalador assinado (`allowUnsigned: false`). Sem certificado, a atualização automática de produção fica desligada, de propósito.
-- O app baixa em segundo plano e instala ao fechar, ou quando o operador clica em "Instalar e reiniciar agora", com confirmação. Ele nunca reinicia sozinho.
-- A integridade é conferida pelo sha512 do `latest.yml`. Com certificado, a assinatura do instalador também é conferida.
+Guia completo, do R2 à recuperação: [docs/desktop/auto-update.md](docs/desktop/auto-update.md).
 
-### Publicação futura
-1. Comprar o certificado de assinatura de código.
-   - OV custa cerca de R$ 1.000 a 2.500 por ano. EV elimina o aviso do SmartScreen mais rápido.
-   - Configurar `CSC_LINK` e `CSC_KEY_PASSWORD` só na máquina ou no CI de build.
-2. Criar o storage HTTPS. Uma opção é um bucket R2 público em `downloads.weper.com.br/desktop/{beta,latest}`, que reaproveita o Cloudflare R2 já usado.
-3. Rodar `WEPER_DESKTOP_ENV=production WEPER_DESKTOP_UPDATE_URL=https://downloads.weper.com.br/desktop/latest npm run desktop:dist`.
-4. Subir para o storage o `Weper-Desktop-Setup-x64.exe`, o `.blockmap` e o `latest.yml`.
-5. Preencher `REACT_APP_DESKTOP_VERSION`, `REACT_APP_DESKTOP_DOWNLOAD_URL`, `REACT_APP_DESKTOP_SIZE_MB` e `REACT_APP_DESKTOP_SHA256` no build da web. Só então o botão de `/download` liga.
+- O app baixa em segundo plano e só instala com a autorização do operador.
+- Sem URL no build, ou em produção sem assinatura e sem aceite explícito, a atualização fica desligada.
+
+### Página de download
+Preencher `REACT_APP_DESKTOP_VERSION`, `REACT_APP_DESKTOP_DOWNLOAD_URL`, `REACT_APP_DESKTOP_SIZE_MB` e `REACT_APP_DESKTOP_SHA256` no build da web. Só então o botão de `/download` liga.
 
 ## Testes
 

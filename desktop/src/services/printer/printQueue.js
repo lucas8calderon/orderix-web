@@ -378,6 +378,8 @@ function createPrintQueue({
     start: () => kick(),
     kick,
     stop,
+    /** Ainda há comanda para sair (inclusive a que espera nova tentativa). */
+    hasWork: () => running || jobs.some((job) => job.status === STATUS.PENDING || job.status === STATUS.PROCESSING),
     idle: () => !running && !jobs.some((job) => job.status === STATUS.PROCESSING),
   };
 }
