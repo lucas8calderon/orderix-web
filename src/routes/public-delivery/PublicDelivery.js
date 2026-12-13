@@ -29,12 +29,14 @@ import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard'
 import { createDeliveryOrder, getDeliveryCatalog, quoteDeliveryDistance } from '../../services/deliveryService';
 import { getStoreWhatsAppChannel } from '../../services/whatsappService';
 import {
+  chargeWithFeeConfirmation,
   createDeliveryPixPayment,
   createInfinitePayCheckout,
   isInfinitePayCheckoutUrl,
-  isServiceFeeFallbackRequired,
 } from '../../services/deliveryPaymentService';
 import DeliveryCardCheckout from './components/DeliveryCardCheckout';
+import ServiceFeeLine from './components/ServiceFeeLine';
+import { useServiceFeeConfirm } from './components/useServiceFeeConfirm';
 import { listDeliveryCustomerAddresses, createDeliveryCustomerAddress } from '../../services/deliveryCustomerService';
 import { readDeliveryCustomerSession } from '../../services/deliveryCustomerSession';
 import { cepDigits, formatCepInput, isValidCep } from '../../utils/cepInput';
@@ -128,6 +130,10 @@ const emptyCheckout = {
   saveAddress: true,
 };
 
+function newIdempotencyKey() {
+  return window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+}
+
 export default function PublicDelivery() {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
@@ -188,6 +194,9 @@ export default function PublicDelivery() {
   const [cardOrder, setCardOrder] = useState(null);
   const [pixError, setPixError] = useState('');
   const [pixCreating, setPixCreating] = useState(false);
+  const [confirmServiceFee, serviceFeeDialog] = useServiceFeeConfirm();
+  // Taxa que o cliente viu ou aceitou no pedido atual; vale também para "Gerar novo Pix".
+  const pixFeeOptionsRef = useRef({});
   const [serviceAddress, setServiceAddress] = useState(() => readServiceAddress(slug));
   const [addressGateOpen, setAddressGateOpen] = useState(false);
   // Weper Fideliza: o brinde vai como loyaltyRewardId; preço e validade são conferidos no backend.
@@ -618,8 +627,24 @@ export default function PublicDelivery() {
   const platformFeeAmount = platformFeeEligible
     ? Number(catalog.platformServiceFee.amount)
     : 0;
-  const platformFeeLabel = 'Taxa de serviço';
   const checkoutChargeTotal = displayTotal + platformFeeAmount;
+  const chargePix = async (orderId, publicToken) => {
+    setPixCreating(true);
+    setPixError('');
+    try {
+      const { response, options } = await chargeWithFeeConfirmation(
+        (feeOptions) => createDeliveryPixPayment(slug, orderId, newIdempotencyKey(), feeOptions),
+        pixFeeOptionsRef.current,
+        confirmServiceFee
+      );
+      pixFeeOptionsRef.current = options;
+      setPixPayment({ ...response.data, publicToken });
+    } catch (pixErr) {
+      setPixError(pixErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
+    } finally {
+      setPixCreating(false);
+    }
+  };
   const fpCartLines = fpApplied ? [
     Number(fpPreview.discount) > 0 ? { label: 'Desconto primeira compra', amount: Number(fpPreview.discount) } : null,
     Number(fpPreview.deliveryDiscount) > 0 ? { label: 'Desconto na entrega', amount: Number(fpPreview.deliveryDiscount) } : null,
@@ -945,44 +970,10 @@ export default function PublicDelivery() {
       }
       if (payload.onlinePayment && response.data?.id) {
         setPixOpen(true);
-        setPixCreating(true);
-        setPixError('');
         // Mantém orderId/token mesmo se a cobrança falhar, para permitir "Gerar novo Pix".
         setPixPayment({ orderId: response.data.id, publicToken });
-        try {
-          const pixKey = (window.crypto && window.crypto.randomUUID)
-            ? window.crypto.randomUUID()
-            : `${Date.now()}-${Math.random()}`;
-          const pix = await createDeliveryPixPayment(slug, response.data.id, pixKey);
-          setPixPayment({ ...pix.data, publicToken });
-        } catch (pixErr) {
-          if (isServiceFeeFallbackRequired(pixErr)) {
-            const withoutFee = pixErr.response.data.totalWithoutFee;
-            const ok = window.confirm(
-              `${pixErr.response.data.message}\n\nTotal sem taxa: ${formatCurrency(withoutFee)}. Deseja continuar?`
-            );
-            if (ok) {
-              try {
-                const retryKey = (window.crypto && window.crypto.randomUUID)
-                  ? window.crypto.randomUUID()
-                  : `${Date.now()}-${Math.random()}`;
-                const pix = await createDeliveryPixPayment(slug, response.data.id, retryKey, {
-                  acceptServiceFeeFallback: true,
-                });
-                setPixPayment({ ...pix.data, publicToken });
-                setPixError('');
-              } catch (retryErr) {
-                setPixError(retryErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
-              }
-            } else {
-              setPixError(pixErr.response.data.message);
-            }
-          } else {
-            setPixError(pixErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
-          }
-        } finally {
-          setPixCreating(false);
-        }
+        pixFeeOptionsRef.current = { displayedServiceFee: platformFeeAmount };
+        await chargePix(response.data.id, publicToken);
         return;
       }
       clearCart(slug);
@@ -1657,10 +1648,7 @@ export default function PublicDelivery() {
               </span>
             </Box>
             {platformFeeEligible ? (
-              <Box className="delivery-line">
-                <span>{platformFeeLabel}</span>
-                <span>{formatCurrency(platformFeeAmount)}</span>
-              </Box>
+              <ServiceFeeLine amount={platformFeeAmount} />
             ) : null}
             <Box className="delivery-checkout-total-main">
               <span>Total</span>
@@ -1721,50 +1709,17 @@ export default function PublicDelivery() {
         }}
         onRetry={async () => {
           if (!pixPayment?.orderId) return;
-          setPixCreating(true);
-          setPixError('');
-          try {
-            const pixKey = (window.crypto && window.crypto.randomUUID)
-              ? window.crypto.randomUUID()
-              : `${Date.now()}-${Math.random()}`;
-            const pix = await createDeliveryPixPayment(slug, pixPayment.orderId, pixKey);
-            setPixPayment({ ...pix.data, publicToken: pixPayment.publicToken });
-          } catch (pixErr) {
-            if (isServiceFeeFallbackRequired(pixErr)) {
-              const withoutFee = pixErr.response.data.totalWithoutFee;
-              const ok = window.confirm(
-                `${pixErr.response.data.message}\n\nTotal sem taxa: ${formatCurrency(withoutFee)}. Deseja continuar?`
-              );
-              if (ok) {
-                try {
-                  const retryKey = (window.crypto && window.crypto.randomUUID)
-                    ? window.crypto.randomUUID()
-                    : `${Date.now()}-${Math.random()}`;
-                  const pix = await createDeliveryPixPayment(slug, pixPayment.orderId, retryKey, {
-                    acceptServiceFeeFallback: true,
-                  });
-                  setPixPayment({ ...pix.data, publicToken: pixPayment.publicToken });
-                  setPixError('');
-                } catch (retryErr) {
-                  setPixError(retryErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
-                }
-              } else {
-                setPixError(pixErr.response.data.message);
-              }
-            } else {
-              setPixError(pixErr?.response?.data?.message || 'Não foi possível gerar o Pix.');
-            }
-          } finally {
-            setPixCreating(false);
-          }
+          await chargePix(pixPayment.orderId, pixPayment.publicToken);
         }}
       />
+      {serviceFeeDialog}
       <DeliveryCardCheckout
         open={cardOpen}
         slug={slug}
         orderId={cardOrder?.orderId}
         orderCode={cardOrder?.orderCode}
         amount={cardOrder?.amount}
+        serviceFee={cardOrder?.platformFeeAmount}
         publicKey={
           catalog?.onlinePaymentProvider === 'PAGBANK'
             ? catalog?.pagbankPublicKey

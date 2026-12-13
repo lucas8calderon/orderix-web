@@ -757,6 +757,47 @@ describe('carrinho no pagamento online', () => {
     }
   });
 
+  it('cobra a taxa de serviço só no pagamento online e confirma o novo total se ela mudar', async () => {
+    getDeliveryCatalog.mockResolvedValue({
+      data: {
+        ...pickupBase,
+        onlinePixEnabled: true,
+        onlinePaymentProvider: 'MERCADOPAGO',
+        platformServiceFee: { eligible: true, amount: 0.5 },
+      },
+    });
+    createDeliveryOrder.mockResolvedValue({ data: { id: 77, publicToken: 'token-do-pedido-77', total: 1.5 } });
+    const post = axios.post;
+    post.mockReset();
+    post.mockRejectedValueOnce({
+        response: {
+          status: 409,
+          data: { code: 'SERVICE_FEE_CHANGED', message: 'O total do pedido mudou.', storeAmount: 1.5, feeAmount: 0.75, total: 2.25 },
+        },
+      })
+      .mockResolvedValue({ data: { id: 5, status: 'PENDING', amount: 2.25, qrCode: 'pix' } });
+
+    renderDelivery();
+    await openCheckoutFromMenu();
+
+    expect(await screen.findByDisplayValue('Ana Cliente')).toBeInTheDocument();
+    expect(await screen.findByText('Taxa de serviço')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /dinheiro/i }));
+    expect(screen.queryByText('Taxa de serviço')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: /aprovação rápida/i }));
+    expect(screen.getByText('Taxa de serviço')).toBeInTheDocument();
+
+    await userEvent.click(await screen.findByRole('button', { name: /confirmar pedido/i }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confira o novo total' });
+    expect(within(dialog).getByText(/R\$\s*2,25/)).toBeInTheDocument();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][1]).toEqual({ displayedServiceFee: 0.5 });
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Continuar' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post.mock.calls[1][1]).toEqual({ displayedServiceFee: 0.75 });
+  });
+
   it('limpa o carrinho só depois que o cartão é aprovado', async () => {
     const restorePaint = installInstantPaint();
     createDeliveryOrder.mockResolvedValue({

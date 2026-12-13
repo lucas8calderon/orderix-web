@@ -15,13 +15,14 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { formatCurrency } from '../../../services/accessControl';
 import {
+  chargeWithFeeConfirmation,
   createDeliveryCardPayment,
   getDeliveryPixPayment,
   isPixPaid,
-  isServiceFeeFallbackRequired,
   tokenizeDeliveryAsaasCard,
 } from '../../../services/deliveryPaymentService';
 import { loadMercadoPago } from '../../../services/mercadoPagoSdk';
+import { useServiceFeeConfirm } from './useServiceFeeConfirm';
 import './DeliveryCardCheckout.css';
 
 const PAGBANK_SDK_URL = 'https://assets.pagseguro.com.br/checkout-sdk-js/rc/dist/browser/pagseguro.min.js';
@@ -101,6 +102,7 @@ export default function DeliveryCardCheckout({
   orderId,
   orderCode,
   amount,
+  serviceFee = 0,
   publicKey,
   provider = 'MERCADOPAGO',
   asaasEnvironment = 'prod',
@@ -112,6 +114,9 @@ export default function DeliveryCardCheckout({
   const reactId = useId().replace(/:/g, '');
   const containerId = `card-brick-${reactId}`;
   const keyRef = useRef(newKey());
+  const feeOptionsRef = useRef({});
+  const [confirmServiceFee, serviceFeeDialog] = useServiceFeeConfirm();
+  const [confirmedTotal, setConfirmedTotal] = useState(null);
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState('form');
   const [error, setError] = useState('');
@@ -137,7 +142,9 @@ export default function DeliveryCardCheckout({
     setPayment(null);
     setProcessing(false);
     keyRef.current = newKey();
-  }, [open, orderId]);
+    feeOptionsRef.current = { displayedServiceFee: Number(serviceFee) || 0 };
+    setConfirmedTotal(null);
+  }, [open, orderId, serviceFee]);
 
   useEffect(() => {
     if (!open || phase !== 'form' || !publicKey || !orderId || manualCardForm) {
@@ -246,26 +253,25 @@ export default function DeliveryCardCheckout({
       return undefined;
     };
 
-    return createDeliveryCardPayment(slug, orderId, keyRef.current, payload)
-      .then(applyCardResponse)
+    return chargeWithFeeConfirmation(
+      (options) => createDeliveryCardPayment(slug, orderId, keyRef.current, { ...payload, ...options }),
+      feeOptionsRef.current,
+      (adjustment) => confirmServiceFee(adjustment).then((accepted) => {
+        if (accepted) {
+          keyRef.current = newKey();
+        }
+        return accepted;
+      })
+    )
+      .then(({ response, options, total }) => {
+        feeOptionsRef.current = options;
+        if (total != null) {
+          setConfirmedTotal(total);
+        }
+        return applyCardResponse(response);
+      })
       .catch((err) => {
         if (err?.message === 'declined') {
-          return Promise.reject(err);
-        }
-        if (isServiceFeeFallbackRequired(err)) {
-          const withoutFee = err.response.data.totalWithoutFee;
-          const ok = window.confirm(
-            `${err.response.data.message}\n\nTotal sem taxa: ${formatCurrency(withoutFee)}. Deseja continuar?`
-          );
-          if (ok) {
-            keyRef.current = newKey();
-            return createDeliveryCardPayment(slug, orderId, keyRef.current, {
-              ...payload,
-              acceptServiceFeeFallback: true,
-            }).then(applyCardResponse);
-          }
-          setPhase('failed');
-          setError(err.response.data.message);
           return Promise.reject(err);
         }
         if (!err?.response) {
@@ -353,6 +359,8 @@ export default function DeliveryCardCheckout({
   };
 
   return (
+    <>
+    {serviceFeeDialog}
     <Dialog open={open} onClose={phase === 'form' ? onClose : undefined} fullWidth maxWidth="sm" className="delivery-card-dialog">
       <DialogTitle className="delivery-card-title">
         <span>Cartão de crédito</span>
@@ -374,7 +382,7 @@ export default function DeliveryCardCheckout({
       <DialogContent className="delivery-card-content" inert={processing ? '' : undefined}>
         <p className="delivery-card-amount">
           <span className="delivery-card-amount-kicker">Total</span>
-          <span className="delivery-card-amount-value">{formatCurrency(amount)}</span>
+          <span className="delivery-card-amount-value">{formatCurrency(confirmedTotal ?? amount)}</span>
         </p>
         {error && phase !== 'approved' ? <Alert severity={phase === 'unknown' ? 'warning' : 'error'} sx={{ mb: 2 }}>{error}</Alert> : null}
         {phase === 'form' && manualCardForm ? (
@@ -449,5 +457,6 @@ export default function DeliveryCardCheckout({
         </Box>
       ) : null}
     </Dialog>
+    </>
   );
 }

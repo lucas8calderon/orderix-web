@@ -18,7 +18,17 @@ export async function updateStorePlatformServiceFee(storeId, payload) {
   return response.data;
 }
 
-export async function getPlatformServiceFeeDashboard(params = {}) {
-  const response = await axios.get(`${BASE}/dashboard`, { params });
+export async function getServiceFeeReport(params) {
+  const response = await axios.get(`${BASE}/report`, { params });
+  return response.data;
+}
+
+export async function getServiceFeeTransactions(params) {
+  const response = await axios.get(`${BASE}/transactions`, { params });
+  return response.data;
+}
+
+export async function downloadServiceFeeCsv(params) {
+  const response = await axios.get(`${BASE}/transactions/export`, { params, responseType: 'blob' });
   return response.data;
 }

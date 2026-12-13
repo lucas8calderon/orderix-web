@@ -988,6 +988,17 @@
   margin-bottom: 6px;
 }
 
+.delivery-fee-help {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
+.delivery-fee-confirm {
+  margin-top: 16px;
+}
+
 .delivery-pickup-address {
   display: flex;
   flex-direction: column;

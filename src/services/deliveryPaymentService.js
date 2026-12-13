@@ -41,10 +41,7 @@ export function reportManualPixPayment(slug, orderId, publicToken) {
 }
 
 export function createDeliveryPixPayment(slug, orderId, idempotencyKey, options = {}) {
-  const body = {};
-  if (options.acceptServiceFeeFallback) {
-    body.acceptServiceFeeFallback = true;
-  }
+  const body = serviceFeeFields(options);
   return withNormalizedPix(
     axios.post(
       `${API_BASE_URL}/api/public/delivery/${encodeURIComponent(slug)}/orders/${orderId}/payments/pix`,
@@ -54,9 +51,64 @@ export function createDeliveryPixPayment(slug, orderId, idempotencyKey, options 
   );
 }
 
-export function isServiceFeeFallbackRequired(error) {
-  return error?.response?.status === 409
-    && error?.response?.data?.code === 'SERVICE_FEE_FALLBACK_REQUIRED';
+/** Taxa que o cliente viu. O backend calcula o valor e só compara para avisar se mudou. */
+function serviceFeeFields(options) {
+  const fields = {};
+  if (options?.acceptServiceFeeFallback) {
+    fields.acceptServiceFeeFallback = true;
+  }
+  if (options?.displayedServiceFee != null) {
+    fields.displayedServiceFee = options.displayedServiceFee;
+  }
+  return fields;
+}
+
+/** Aviso do backend de que o total mudou. Nulo para qualquer outro erro. */
+export function serviceFeeAdjustment(error) {
+  const data = error?.response?.status === 409 ? error.response.data : null;
+  if (data?.code === 'SERVICE_FEE_CHANGED') {
+    return {
+      message: data.message,
+      storeAmount: Number(data.storeAmount),
+      feeAmount: Number(data.feeAmount),
+      total: Number(data.total),
+      options: { displayedServiceFee: Number(data.feeAmount) },
+    };
+  }
+  if (data?.code === 'SERVICE_FEE_FALLBACK_REQUIRED') {
+    return {
+      message: data.message,
+      storeAmount: Number(data.storeAmount),
+      feeAmount: 0,
+      total: Number(data.totalWithoutFee),
+      options: { acceptServiceFeeFallback: true },
+    };
+  }
+  return null;
+}
+
+/**
+ * Cobra e, se o total mudou, pede a confirmação do cliente antes de tentar de novo.
+ * Recusa ou qualquer outro erro sobe para quem chamou. Devolve as opções aceitas para a próxima tentativa.
+ */
+export async function chargeWithFeeConfirmation(charge, options, confirm) {
+  let current = options || {};
+  let total = null;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const response = await charge(current);
+      return { response, options: current, total };
+    } catch (error) {
+      const adjustment = serviceFeeAdjustment(error);
+      // eslint-disable-next-line no-await-in-loop
+      if (!adjustment || attempt >= 3 || !(await confirm(adjustment))) {
+        throw error;
+      }
+      current = adjustment.options;
+      total = adjustment.total;
+    }
+  }
 }
 
 export function getDeliveryPixPayment(slug, orderId, paymentId) {
@@ -89,9 +141,7 @@ export function createDeliveryCardPayment(slug, orderId, idempotencyKey, payload
     identificationNumber: payload?.identificationNumber,
     providerCustomerId: payload?.providerCustomerId,
   };
-  if (payload?.acceptServiceFeeFallback) {
-    body.acceptServiceFeeFallback = true;
-  }
+  Object.assign(body, serviceFeeFields(payload));
   return axios.post(
     `${API_BASE_URL}/api/public/delivery/${encodeURIComponent(slug)}/orders/${orderId}/payments/card`,
     body,

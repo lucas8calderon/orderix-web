@@ -42,6 +42,7 @@ import {
   STEP_STATE,
   TRACKING_STATUS,
 } from './orderTrackingConfig';
+import ServiceFeeLine from './components/ServiceFeeLine';
 
 function StatusIcon({ name, className }) {
   const props = { className, fontSize: 'inherit', 'aria-hidden': true };
@@ -287,8 +288,10 @@ export default function DeliveryTrackingView({
             </ul>
           </div>
           <div className="dt-summary-total">
-            <Typography className="dt-summary-total-label">Total</Typography>
-            <Typography className="dt-summary-total-value">{formatCurrency(order.total)}</Typography>
+            <Typography className="dt-summary-total-label">{Number(order.serviceFee) > 0 ? 'Total pago' : 'Total'}</Typography>
+            <Typography className="dt-summary-total-value">
+              {formatCurrency(Number(order.serviceFee) > 0 ? order.amountPaid : order.total)}
+            </Typography>
           </div>
         </div>
         <div className="dt-summary-meta">
@@ -407,9 +410,24 @@ export default function DeliveryTrackingView({
           ) : null}
           <Collapse in>
             <Box className="dt-details-total-row">
-              <span>Total</span>
+              <span>{Number(order.serviceFee) > 0 ? 'Pedido' : 'Total'}</span>
               <strong>{formatCurrency(order.total)}</strong>
             </Box>
+            {Number(order.serviceFee) > 0 ? (
+              <Box sx={{ mt: 1 }}>
+                <ServiceFeeLine amount={order.serviceFee} />
+                <Box className="dt-details-total-row">
+                  <span>Total pago</span>
+                  <strong>{formatCurrency(order.amountPaid)}</strong>
+                </Box>
+                {Number(order.amountRefunded) > 0 ? (
+                  <Box className="dt-details-total-row">
+                    <span>Valor devolvido</span>
+                    <strong>{formatCurrency(order.amountRefunded)}</strong>
+                  </Box>
+                ) : null}
+              </Box>
+            ) : null}
           </Collapse>
         </DialogContent>
       </Dialog>

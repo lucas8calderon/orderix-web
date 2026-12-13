@@ -3,6 +3,12 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
   MenuItem,
   Paper,
   Stack,
@@ -11,18 +17,21 @@ import {
   TableBody,
   TableCell,
   TableHead,
+  TablePagination,
   TableRow,
   TextField,
   Typography,
-  FormControlLabel,
 } from '@mui/material';
 import { formatCurrency } from '../../../services/accessControl';
 import {
-  getPlatformServiceFeeDashboard,
   getPlatformServiceFeeSettings,
   updatePlatformServiceFeeGlobal,
   updateStorePlatformServiceFee,
 } from '../service/platformServiceFeeAdminService';
+import MasterServiceFeeRevenue from './MasterServiceFeeRevenue';
+import { formatWhen, providerLabel, splitStatus } from './serviceFee';
+
+const PAGE_SIZE = 10;
 
 function messageOf(error, fallback) {
   return error?.response?.data?.message || fallback;
@@ -30,56 +39,48 @@ function messageOf(error, fallback) {
 
 export default function MasterPlatformServiceFee() {
   const [settings, setSettings] = useState(null);
-  const [dashboard, setDashboard] = useState(null);
-  const [storeId, setStoreId] = useState('');
-  const [storeEnabled, setStoreEnabled] = useState(false);
-  const [filter, setFilter] = useState('');
+  const [defaultFee, setDefaultFee] = useState('');
+  const [query, setQuery] = useState('');
+  const [chargeFilter, setChargeFilter] = useState('');
+  const [providerFilter, setProviderFilter] = useState('');
+  const [page, setPage] = useState(0);
+  const [confirmGlobal, setConfirmGlobal] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    setError('');
-    try {
-      const [cfg, dash] = await Promise.all([
-        getPlatformServiceFeeSettings(),
-        getPlatformServiceFeeDashboard(),
-      ]);
-      setSettings(cfg);
-      setDashboard(dash);
-    } catch (failure) {
-      setError(messageOf(failure, 'Não foi possível carregar a taxa de serviço.'));
-    }
+    const data = await getPlatformServiceFeeSettings();
+    setSettings(data);
+    setDefaultFee(Number(data.defaultFeeAmount ?? 0.5).toFixed(2).replace('.', ','));
   }, []);
 
   useEffect(() => {
-    load();
+    load().catch((failure) => setError(messageOf(failure, 'Não foi possível carregar as taxas de serviço.')));
   }, [load]);
 
   const stores = useMemo(() => {
-    const rows = Array.isArray(settings?.stores) ? settings.stores : [];
-    const query = filter.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter((row) => {
-      const hay = `${row.storeId} ${row.name || ''} ${row.slug || ''} ${row.gateway || ''}`.toLowerCase();
-      return hay.includes(query);
-    });
-  }, [settings, filter]);
+    const text = query.trim().toLowerCase();
+    return (settings?.stores || []).filter((row) => (
+      (!text || `${row.storeId} ${row.name || ''} ${row.slug || ''}`.toLowerCase().includes(text))
+      && (!chargeFilter || (chargeFilter === 'on') === Boolean(row.enabled))
+      && (!providerFilter || row.gateway === providerFilter)
+    ));
+  }, [settings, query, chargeFilter, providerFilter]);
 
-  const saveGlobal = async () => {
-    if (!settings) return;
+  const providers = useMemo(
+    () => [...new Set((settings?.stores || []).map((row) => row.gateway))].sort(),
+    [settings]
+  );
+
+  const run = async (action, success) => {
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const saved = await updatePlatformServiceFeeGlobal({
-        // Mantém o valor atual do banco; a cobrança é controlada só por loja.
-        globallyEnabled: Boolean(settings.globallyEnabled),
-        defaultFeeAmount: settings.defaultFeeAmount,
-      });
-      setSettings((current) => ({ ...current, ...saved }));
-      setNotice('Valor padrão salvo.');
+      await action();
       await load();
+      setNotice(success);
     } catch (failure) {
       setError(messageOf(failure, 'Não foi possível salvar.'));
     } finally {
@@ -87,183 +88,198 @@ export default function MasterPlatformServiceFee() {
     }
   };
 
-  const saveStore = async (explicitId, explicitEnabled) => {
-    const id = Number(explicitId ?? storeId);
-    if (!id) {
-      setError('Selecione a loja.');
-      return;
-    }
-    const enabled = explicitEnabled === undefined ? storeEnabled : Boolean(explicitEnabled);
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      await updateStorePlatformServiceFee(id, { enabled });
-      setNotice(`Loja ${id} atualizada.`);
-      await load();
-    } catch (failure) {
-      setError(messageOf(failure, 'Não foi possível atualizar a loja.'));
-    } finally {
-      setBusy(false);
-    }
+  const applyGlobal = () => {
+    const enabled = confirmGlobal;
+    setConfirmGlobal(null);
+    run(
+      () => updatePlatformServiceFeeGlobal({ globallyEnabled: enabled, defaultFeeAmount: settings.defaultFeeAmount }),
+      enabled ? 'Cobrança ligada para os estabelecimentos habilitados.' : 'Cobrança desligada em todos os estabelecimentos.'
+    );
   };
 
-  return (
-    <Paper sx={{ p: 3, borderRadius: 2.5 }}>
-      <Typography variant="h6" sx={{ mb: 1 }}>Taxa de serviço no Delivery (Split 1:1)</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Cobrança de R$ 0,50 via Payments API + application_fee no Mercado Pago com OAuth.
-        Asaas, InfinitePay e Orders API sem taxa continuam no fluxo atual. Credenciais SaaS não são usadas.
-      </Typography>
-      {error ? <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert> : null}
-      {notice ? <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert> : null}
-
-      {!settings ? (
-        <Typography variant="body2">Carregando…</Typography>
-      ) : (
-        <>
-          <Alert severity={settings.envEnabled ? 'info' : 'warning'} sx={{ mb: 2 }}>
-            Kill switch de ambiente (WEPER_PLATFORM_SERVICE_FEE_ENABLED): {settings.envEnabled ? 'ligado' : 'desligado'}
-          </Alert>
-          {!settings.envEnabled ? (
-            <Alert severity="warning" sx={{ mb: 2 }}>
-              Sem a variável de ambiente ligada no Render, a taxa não aparece no checkout mesmo com loja ativa.
-            </Alert>
-          ) : (
-            <Alert severity="info" sx={{ mb: 2 }}>
-              A cobrança é só por estabelecimento. Ative a loja desejada abaixo — as demais continuam sem taxa.
-            </Alert>
-          )}
-          <Stack spacing={2} sx={{ mb: 2 }}>
-            <TextField
-              label="Valor padrão (R$)"
-              type="number"
-              inputProps={{ step: '0.01', min: '0.01' }}
-              value={settings.defaultFeeAmount ?? '0.50'}
-              onChange={(event) => setSettings((current) => ({
-                ...current,
-                defaultFeeAmount: event.target.value,
-              }))}
-              disabled={busy}
-              sx={{ maxWidth: 220 }}
-            />
-            <Button
-              variant="contained"
-              disabled={busy || !settings.envEnabled}
-              onClick={saveGlobal}
-            >
-              Salvar valor padrão
-            </Button>
-          </Stack>
-
-          <Typography variant="subtitle1" sx={{ mt: 2, mb: 1 }}>Por estabelecimento</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Todos começam desativados. Ative só as lojas com OAuth Mercado Pago válido que devem cobrar a taxa.
-          </Typography>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
-            <TextField
-              select
-              label="Loja"
-              value={storeId}
-              onChange={(event) => {
-                const nextId = event.target.value;
-                setStoreId(nextId);
-                const selected = (settings.stores || []).find((row) => String(row.storeId) === String(nextId));
-                setStoreEnabled(Boolean(selected?.enabled));
-              }}
-              sx={{ minWidth: 280 }}
-            >
-              <MenuItem value="">Selecione…</MenuItem>
-              {(settings.stores || []).map((row) => (
-                <MenuItem key={row.storeId} value={String(row.storeId)}>
-                  #{row.storeId} · {row.name || 'Sem nome'}
-                  {row.oauthReady ? ' · OAuth ok' : ' · OAuth pendente'}
-                </MenuItem>
-              ))}
-            </TextField>
-            <FormControlLabel
-              control={(
-                <Switch
-                  checked={storeEnabled}
-                  onChange={(event) => setStoreEnabled(event.target.checked)}
-                />
-              )}
-              label="Cobrar taxa nesta loja"
-            />
-            <Button variant="outlined" disabled={busy || !storeId} onClick={() => saveStore()}>
-              Aplicar na loja
-            </Button>
-          </Stack>
-
-          <TextField
-            size="small"
-            label="Filtrar lojas"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-            placeholder="Nome, slug, id ou gateway"
-            sx={{ mb: 1.5, maxWidth: 360 }}
-          />
-
-          <Box sx={{ overflowX: 'auto', mb: 2 }}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>ID</TableCell>
-                  <TableCell>Nome</TableCell>
-                  <TableCell>Slug</TableCell>
-                  <TableCell>Taxa ativa</TableCell>
-                  <TableCell>Valor</TableCell>
-                  <TableCell>Gateway</TableCell>
-                  <TableCell>OAuth</TableCell>
-                  <TableCell align="right">Ação</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {stores.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8}>Nenhuma loja encontrada.</TableCell>
-                  </TableRow>
-                ) : stores.map((row) => (
-                  <TableRow key={row.storeId}>
-                    <TableCell>{row.storeId}</TableCell>
-                    <TableCell>{row.name || '—'}</TableCell>
-                    <TableCell>{row.slug || '—'}</TableCell>
-                    <TableCell>{row.enabled ? 'sim' : 'não'}</TableCell>
-                    <TableCell>{formatCurrency(row.feeAmount)}</TableCell>
-                    <TableCell>{row.gateway}</TableCell>
-                    <TableCell>{row.oauthReady ? 'ok' : 'pendente'}</TableCell>
-                    <TableCell align="right">
-                      <Button
-                        size="small"
-                        disabled={busy}
-                        onClick={() => saveStore(row.storeId, !row.enabled)}
-                      >
-                        {row.enabled ? 'Desativar' : 'Ativar'}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Box>
-
-          {dashboard ? (
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: '1fr 1fr 1fr' }, gap: 1.5 }}>
-              <Metric label="Cobranças aprovadas (30d)" value={dashboard.approvedCount ?? 0} />
-              <Metric label="Receita bruta Weper (taxa)" value={formatCurrency(dashboard.approvedFeeTotal)} />
-            </Box>
-          ) : null}
-        </>
-      )}
-    </Paper>
+  const saveDefaultFee = () => run(
+    () => updatePlatformServiceFeeGlobal({
+      globallyEnabled: Boolean(settings.globallyEnabled),
+      defaultFeeAmount: defaultFee.replace(',', '.'),
+    }),
+    'Valor padrão salvo. Pagamentos já criados mantêm o valor antigo.'
   );
-}
 
-function Metric({ label, value }) {
+  const toggleStore = (row) => run(
+    // Reenvia o valor próprio da loja: sem ele, o backend volta ao valor padrão.
+    () => updateStorePlatformServiceFee(row.storeId, {
+      enabled: !row.enabled,
+      feeAmount: row.customFee ? row.feeAmount : null,
+    }),
+    `${row.name || `Loja ${row.storeId}`}: cobrança ${row.enabled ? 'desativada' : 'ativada'}.`
+  );
+
+  const pending = (settings?.stores || []).filter((row) => row.enabled && row.splitStatus !== 'READY');
+  const safePage = Math.min(page, Math.max(0, Math.ceil(stores.length / PAGE_SIZE) - 1));
+  const visible = stores.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+
   return (
-    <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
-      <Typography variant="caption" color="text.secondary">{label}</Typography>
-      <Typography variant="h6">{value}</Typography>
-    </Paper>
+    <>
+      <Paper sx={{ p: 3, borderRadius: 2.5 }}>
+        <Typography variant="h6">Taxas de serviço</Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Valor pago pelo cliente no delivery próprio, com Pix ou cartão online pelo Mercado Pago. Vai para a conta da
+          Weper por split e não entra no faturamento da loja.
+        </Typography>
+        {error ? <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert> : null}
+        {notice ? <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice('')}>{notice}</Alert> : null}
+
+        {!settings ? (
+          error ? null : <Typography variant="body2">Carregando…</Typography>
+        ) : (
+          <>
+            {!settings.envEnabled ? (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                A taxa está bloqueada no servidor (WEPER_PLATFORM_SERVICE_FEE_ENABLED). Nenhuma loja cobra, mesmo com a chave ligada.
+              </Alert>
+            ) : null}
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={Boolean(settings.globallyEnabled)}
+                    disabled={busy}
+                    onChange={(event) => setConfirmGlobal(event.target.checked)}
+                  />
+                )}
+                label={settings.globallyEnabled ? 'Cobrança ligada' : 'Cobrança desligada em todas as lojas'}
+              />
+              <TextField
+                size="small"
+                label="Valor padrão (R$)"
+                value={defaultFee}
+                onChange={(event) => setDefaultFee(event.target.value)}
+                inputProps={{ inputMode: 'decimal' }}
+                disabled={busy}
+                sx={{ width: { xs: '100%', md: 160 } }}
+              />
+              <Button
+                variant="outlined"
+                disabled={busy || Number(defaultFee.replace(',', '.')) === Number(settings.defaultFeeAmount)}
+                onClick={saveDefaultFee}
+              >
+                Salvar valor
+              </Button>
+            </Stack>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+              Provedor: {(settings.eligibleProviders || []).map(providerLabel).join(', ')} · Formas: Pix e cartão online ·{' '}
+              {settings.enabledStores} habilitada(s) · {settings.readyStores} com conexão pronta
+              {settings.updatedByName ? ` · Última alteração: ${formatWhen(settings.updatedAt)}, por ${settings.updatedByName}` : ''}
+            </Typography>
+            {pending.length > 0 ? (
+              <Alert severity="warning" sx={{ mt: 2 }}>
+                {pending.length} estabelecimento(s) habilitado(s) ainda sem split disponível:{' '}
+                {pending.slice(0, 5).map((row) => row.name).join(', ')}{pending.length > 5 ? '…' : ''}. Os pedidos deles seguem sem a taxa.
+              </Alert>
+            ) : null}
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 3, mb: 1.5 }}>
+              <TextField
+                size="small"
+                label="Buscar estabelecimento"
+                value={query}
+                onChange={(event) => { setQuery(event.target.value); setPage(0); }}
+                sx={{ minWidth: { sm: 260 } }}
+              />
+              <TextField
+                select
+                size="small"
+                label="Cobrança"
+                value={chargeFilter}
+                onChange={(event) => { setChargeFilter(event.target.value); setPage(0); }}
+                sx={{ minWidth: 140 }}
+              >
+                <MenuItem value="">Todas</MenuItem>
+                <MenuItem value="on">Ativada</MenuItem>
+                <MenuItem value="off">Desativada</MenuItem>
+              </TextField>
+              <TextField
+                select
+                size="small"
+                label="Provedor"
+                value={providerFilter}
+                onChange={(event) => { setProviderFilter(event.target.value); setPage(0); }}
+                sx={{ minWidth: 160 }}
+              >
+                <MenuItem value="">Todos</MenuItem>
+                {providers.map((provider) => (
+                  <MenuItem key={provider} value={provider}>{providerLabel(provider)}</MenuItem>
+                ))}
+              </TextField>
+            </Stack>
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    {['Estabelecimento', 'Provedor', 'Status do split', 'Taxa', 'Última alteração', 'Cobrança'].map((title) => (
+                      <TableCell key={title}>{title}</TableCell>
+                    ))}
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {visible.length === 0 ? (
+                    <TableRow><TableCell colSpan={6}>Nenhum estabelecimento neste filtro.</TableCell></TableRow>
+                  ) : visible.map((row) => {
+                    const split = splitStatus(row);
+                    return (
+                      <TableRow key={row.storeId}>
+                        <TableCell>{row.name || 'Sem nome'}</TableCell>
+                        <TableCell>{providerLabel(row.gateway)}</TableCell>
+                        <TableCell><Chip size="small" variant="outlined" color={split.color} label={split.label} /></TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{formatCurrency(row.feeAmount)}</TableCell>
+                        <TableCell>
+                          {row.updatedAt ? formatWhen(row.updatedAt) : '—'}
+                          {row.updatedByName ? (
+                            <Typography variant="caption" color="text.secondary" display="block">{row.updatedByName}</Typography>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>
+                          <Switch
+                            checked={Boolean(row.enabled)}
+                            disabled={busy}
+                            onChange={() => toggleStore(row)}
+                            inputProps={{ 'aria-label': `Cobrar taxa em ${row.name || row.storeId}` }}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Box>
+            <TablePagination
+              component="div"
+              count={stores.length}
+              page={safePage}
+              rowsPerPage={PAGE_SIZE}
+              rowsPerPageOptions={[PAGE_SIZE]}
+              onPageChange={(_, next) => setPage(next)}
+              labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
+            />
+          </>
+        )}
+
+        <Dialog open={confirmGlobal !== null} onClose={() => setConfirmGlobal(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>{confirmGlobal ? 'Ligar a cobrança?' : 'Desligar a cobrança?'}</DialogTitle>
+          <DialogContent>
+            <Typography>
+              {confirmGlobal
+                ? `${settings?.enabledStores || 0} estabelecimento(s) habilitado(s) passam a cobrar a taxa nos próximos pagamentos.`
+                : 'Nenhum pagamento novo terá a taxa. Pagamentos já criados mantêm o valor.'}
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setConfirmGlobal(null)}>Cancelar</Button>
+            <Button variant="contained" onClick={applyGlobal}>{confirmGlobal ? 'Ligar' : 'Desligar'}</Button>
+          </DialogActions>
+        </Dialog>
+      </Paper>
+      <MasterServiceFeeRevenue stores={settings?.stores || []} />
+    </>
   );
 }
