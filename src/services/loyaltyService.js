@@ -37,8 +37,16 @@ export function getLoyaltyDashboard({ from, to } = {}) {
   return axios.get(`${ADMIN_URL}/dashboard`, { params: { from, to } });
 }
 
-export function getLoyaltyCustomers({ search, filter, page = 0, size = 20 } = {}) {
-  return axios.get(`${ADMIN_URL}/customers`, { params: { search: search || undefined, filter: filter || undefined, page, size } });
+export function getLoyaltyCustomers({ search, filter, sort = 'STAMPS_DESC', page = 0, size = 20 } = {}) {
+  return axios.get(`${ADMIN_URL}/customers`, {
+    params: {
+      search: search || undefined,
+      filter: filter || undefined,
+      sort: sort || undefined,
+      page,
+      size,
+    },
+  });
 }
 
 export function getLoyaltyCustomerHistory(customerId) {

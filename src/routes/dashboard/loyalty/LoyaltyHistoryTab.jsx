@@ -40,6 +40,7 @@ function useDebounced(value, delay = 350) {
 export default function LoyaltyHistoryTab() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState('STAMPS_DESC');
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(20);
   const [result, setResult] = useState(null);
@@ -52,17 +53,17 @@ export default function LoyaltyHistoryTab() {
   const [reason, setReason] = useState('');
   const term = useDebounced(search);
 
-  useEffect(() => { setPage(0); }, [term, filter]);
+  useEffect(() => { setPage(0); }, [term, filter, sort]);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    getLoyaltyCustomers({ search: term, filter, page, size })
+    getLoyaltyCustomers({ search: term, filter, sort, page, size })
       .then((response) => { if (!cancelled) { setResult(response.data); setError(''); } })
       .catch((err) => !cancelled && setError(err?.response?.data?.message || 'Não foi possível carregar o histórico.'))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, [term, filter, page, size]);
+  }, [term, filter, sort, page, size]);
 
   const openCustomer = useCallback((row) => {
     setSelected(row);
@@ -95,6 +96,19 @@ export default function LoyaltyHistoryTab() {
           <MenuItem value="">Todos</MenuItem>
           <MenuItem value="NEAR">Perto do brinde</MenuItem>
           <MenuItem value="READY">Brinde liberado</MenuItem>
+        </TextField>
+        <TextField
+          size="small"
+          select
+          label="Ordenar por"
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          sx={{ minWidth: 220 }}
+          inputProps={{ 'aria-label': 'Ordenar por' }}
+        >
+          <MenuItem value="STAMPS_DESC">Mais selos</MenuItem>
+          <MenuItem value="STAMPS_ASC">Menos selos</MenuItem>
+          <MenuItem value="RECENT">Última movimentação</MenuItem>
         </TextField>
       </Stack>
       {error ? <Alert severity="error">{error}</Alert> : null}
