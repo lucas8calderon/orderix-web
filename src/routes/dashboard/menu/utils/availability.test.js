@@ -66,3 +66,41 @@ describe('Cardápio Inteligente: formulário de disponibilidade', () => {
     expect(writableAvailability(undefined)).toBeUndefined();
   });
 });
+
+describe('Cardápio Inteligente: status e programação semanal', () => {
+  const { availabilityBadge, dayScheduleText, shortHour, buildWeeklySchedule } = jest.requireActual('./availability');
+
+  it('traduz a situação calculada no backend', () => {
+    expect(availabilityBadge({ isAvailable: true })).toBeNull();
+    expect(availabilityBadge({ isAvailable: false }).label).toBe('Inativo');
+    expect(availabilityBadge({ active: false }, 'category').label).toBe('Inativa');
+    expect(availabilityBadge({ availabilityNow: { status: 'OUT_OF_SCHEDULE', message: 'Disponível hoje a partir das 18h' } }))
+      .toEqual({ label: 'Fora do horário', tone: 'info', title: 'Disponível hoje a partir das 18h' });
+    expect(availabilityBadge({ availabilityNow: { status: 'SUSPENDED' } }, 'category').label).toBe('Temporariamente suspensa');
+    expect(availabilityBadge({ availabilityNow: { status: 'SUSPENDED', inherited: true } }).label).toBe('Categoria suspensa');
+    expect(availabilityBadge({ availabilityNow: { status: 'INACTIVE', inherited: true } }).label).toBe('Categoria inativa');
+    expect(availabilityBadge({ availabilityNow: { status: 'AVAILABLE', scheduled: true } }).label).toBe('Disponível agora');
+  });
+
+  it('escreve os horários do dia', () => {
+    expect(shortHour('11:00')).toBe('11h');
+    expect(shortHour('07:30')).toBe('7h30');
+    const schedule = { followStoreHours: false, days: [{ weekday: 5, enabled: true, intervals: [{ open: '11:00', close: '15:00' }, { open: '18:00', close: '02:00' }] }] };
+    expect(dayScheduleText(schedule, 5)).toBe('11h–15h · 18h–2h');
+    expect(dayScheduleText(schedule, 6)).toBe('');
+    expect(dayScheduleText({ followStoreHours: true, days: [{ weekday: 6, enabled: true, intervals: [] }] }, 6)).toBe('Horário da loja');
+  });
+
+  it('lista categorias e produtos programados ou suspensos', () => {
+    const rows = buildWeeklySchedule(
+      [{ id: 1, name: 'Pratos', availability: { mode: 'SCHEDULED', schedule: { days: [] } } }, { id: 2, name: 'Bebidas' }],
+      [
+        { id: 5, name: 'Pudim', categoryId: 2, availability: { mode: 'INHERIT', suspensionMode: 'MANUAL' } },
+        { id: 6, name: 'Arroz', categoryId: 1 },
+      ]
+    );
+    expect(rows.map((row) => row.key)).toEqual(['category-1', 'product-5']);
+    expect(rows[0].inheritedProducts).toBe(1);
+    expect(rows[1].schedule).toBeNull();
+  });
+});

@@ -3,7 +3,7 @@ import { Box, IconButton, Typography } from '@mui/material';
 import { formatCurrency } from '../../../../services/accessControl';
 import { resolveMenuImage } from '../../menu/utils/defaultMenuImage';
 import { formatProductPrice } from '../../menu/utils/productVariations';
-import { canAddProduct, productCode, productNeedsCustomization } from './catalogView';
+import { canAddProduct, productCode, productNeedsCustomization, scheduleTag } from './catalogView';
 
 function productSummary(product) {
   return String(product?.observation || product?.description || '').trim();
@@ -14,6 +14,7 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
   const code = productCode(product);
   const summary = productSummary(product);
   const custom = productNeedsCustomization(product);
+  const tag = sellable ? scheduleTag(product) : null;
   const actionLabel = sellable
     ? (custom ? `Personalizar ${product.name}` : `Adicionar ${product.name}`)
     : `${product.name} indisponível`;
@@ -90,6 +91,26 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
           <Typography sx={{ mt: 0.25, fontSize: 12, fontWeight: 700, lineHeight: 1.3, color: 'var(--status-danger-text)' }}>
             Indisponível
           </Typography>
+        ) : null}
+        {tag ? (
+          <Box
+            component="span"
+            title={tag.title}
+            sx={{
+              display: 'inline-block',
+              mt: 0.25,
+              px: 0.75,
+              py: 0.1,
+              borderRadius: '6px',
+              fontSize: 11,
+              fontWeight: 700,
+              lineHeight: 1.5,
+              color: 'var(--status-warning-text)',
+              bgcolor: 'var(--status-warning-bg)',
+            }}
+          >
+            {tag.label}
+          </Box>
         ) : null}
         {summary ? (
           <Typography

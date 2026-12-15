@@ -32,6 +32,8 @@ import { RowActions } from '../../../../commons/components/RowActions';
 import { StatusBadge } from '../../../../commons/components/StatusBadge';
 import { FilterBar } from '../../../../commons/components/FilterBar';
 import { resolveMenuImage } from '../utils/defaultMenuImage';
+import { AvailabilityStatusBadge, suspensionMenuItems } from '../components/AvailabilityStatus';
+import { resumeProduct, suspendProduct } from './service/productService';
 import {
   buildCategoryTree,
   categoryPathLabel,
@@ -116,7 +118,14 @@ export function ProductContainer({
       list = list.filter((p) => ids.has(String(p.categoryId)));
     }
 
-    if (statusFilter !== 'all') list = list.filter(p => (p.isAvailable !== false) === (statusFilter === 'active'));
+    if (statusFilter === 'active' || statusFilter === 'inactive') {
+      list = list.filter(p => (p.isAvailable !== false) === (statusFilter === 'active'));
+    } else if (statusFilter === 'scheduled') {
+      list = list.filter(p => Boolean(p.availabilityNow?.scheduled));
+    } else if (statusFilter === 'out_of_schedule' || statusFilter === 'suspended') {
+      const wanted = statusFilter === 'suspended' ? 'SUSPENDED' : 'OUT_OF_SCHEDULE';
+      list = list.filter(p => p.isAvailable !== false && p.availabilityNow?.status === wanted);
+    }
     return [...list].sort((a, b) => (sort.direction === 'asc' ? 1 : -1) * (sort.key === 'value' ? Number(a.value) - Number(b.value) : String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR')));
   }, [products, searchTerm, categoryFilter, categories, statusFilter, sort]);
   useEffect(() => { setPage(0); }, [searchTerm, categoryFilter, statusFilter, rowsPerPage, sort]);
@@ -157,6 +166,32 @@ export function ProductContainer({
     resetPostState();
     setEditingProduct(null);
     setFormOpen(true);
+  };
+
+  // Cardápio Inteligente: suspensão temporária pelo menu "…"; a linha troca pela resposta da API.
+  const suspensionHandlers = {
+    onSuspend: async (product, mode) => {
+      try {
+        const { data } = await suspendProduct(product.id, mode);
+        // Campos ausentes na resposta (item voltou ao padrão) não podem herdar o valor antigo.
+        if (!upsertProduct({ availability: undefined, availabilityNow: undefined, ...data })) setRefreshKey((k) => k + 1);
+        setToast({ open: true, message: 'Produto suspenso', severity: 'success' });
+        onProductsChanged?.();
+      } catch (err) {
+        setToast({ open: true, message: err?.response?.data?.message || 'Não foi possível suspender o produto', severity: 'error' });
+      }
+    },
+    onResume: async (product) => {
+      try {
+        const { data } = await resumeProduct(product.id);
+        // Campos ausentes na resposta (item voltou ao padrão) não podem herdar o valor antigo.
+        if (!upsertProduct({ availability: undefined, availabilityNow: undefined, ...data })) setRefreshKey((k) => k + 1);
+        setToast({ open: true, message: 'Produto reativado', severity: 'success' });
+        onProductsChanged?.();
+      } catch (err) {
+        setToast({ open: true, message: err?.response?.data?.message || 'Não foi possível reativar o produto', severity: 'error' });
+      }
+    },
   };
 
   const openEdit = (product) => {
@@ -251,6 +286,9 @@ export function ProductContainer({
           <MenuItem value="all">Todos os status</MenuItem>
           <MenuItem value="active">Ativo</MenuItem>
           <MenuItem value="inactive">Inativo</MenuItem>
+          <MenuItem value="scheduled">Programado</MenuItem>
+          <MenuItem value="out_of_schedule">Fora do horário</MenuItem>
+          <MenuItem value="suspended">Temporariamente suspenso</MenuItem>
         </TextField>
       </FilterBar>
 
@@ -316,10 +354,10 @@ export function ProductContainer({
                   </TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatProductPrice(product, formatPrice)}</TableCell>
                   <TableCell>
-                    <StatusBadge label={product.isAvailable !== false ? 'Ativo' : 'Inativo'} tone={product.isAvailable !== false ? 'success' : 'neutral'} />
+                    <AvailabilityStatusBadge item={product} kind="product" fallback={<StatusBadge label={product.isAvailable !== false ? 'Ativo' : 'Inativo'} tone={product.isAvailable !== false ? 'success' : 'neutral'} />} />
                   </TableCell>
                   <TableCell align="right">
-                    <RowActions name={product.name} onEdit={() => openEdit(product)} onDelete={() => setDeleteTarget(product)} />
+                    <RowActions name={product.name} onEdit={() => openEdit(product)} onDelete={() => setDeleteTarget(product)} extraItems={product.isAvailable !== false ? suspensionMenuItems(product, suspensionHandlers) : []} />
                   </TableCell>
                 </TableRow>
               ))
@@ -364,7 +402,7 @@ export function ProductContainer({
                     </Typography>
                   </Box>
                 </Box>
-                <StatusBadge label={product.isAvailable !== false ? 'Ativo' : 'Inativo'} tone={product.isAvailable !== false ? 'success' : 'neutral'} />
+                <AvailabilityStatusBadge item={product} kind="product" fallback={<StatusBadge label={product.isAvailable !== false ? 'Ativo' : 'Inativo'} tone={product.isAvailable !== false ? 'success' : 'neutral'} />} />
               </Box>
               {product.observation ? (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1, wordBreak: 'break-word' }}>
@@ -379,7 +417,7 @@ export function ProductContainer({
               <Box className="product-mobile-card-footer">
                 <Typography fontWeight={700}>{formatProductPrice(product, formatPrice)}</Typography>
                 <Box>
-                  <RowActions name={product.name} onEdit={() => openEdit(product)} onDelete={() => setDeleteTarget(product)} />
+                  <RowActions name={product.name} onEdit={() => openEdit(product)} onDelete={() => setDeleteTarget(product)} extraItems={product.isAvailable !== false ? suspensionMenuItems(product, suspensionHandlers) : []} />
                 </Box>
               </Box>
             </Paper>

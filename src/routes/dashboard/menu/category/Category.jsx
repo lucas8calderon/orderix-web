@@ -24,7 +24,8 @@ import { GenericError } from '../../../../commons/components/GenericError';
 import { CategoryFormDialog } from '../components/CategoryFormDialog';
 import { ConfirmDeleteDialog } from '../components/ConfirmDeleteDialog';
 import { useGetCategories, usePostCategory } from './hooks/useGetCategories';
-import { reorderCategories } from './service/categoryService';
+import { reorderCategories, resumeCategory, suspendCategory } from './service/categoryService';
+import { AvailabilityStatusBadge, SuspendMenuButton } from '../components/AvailabilityStatus';
 import { useDeleteCategory } from './hooks/useDeleteCategories';
 import { CategoryContext } from './providers/CategoryContext';
 import { resolveMenuImage } from '../utils/defaultMenuImage';
@@ -37,6 +38,7 @@ import './Category.css';
 export function CategoryContainer({
   onCategoriesChange,
   onCategoryDeleted,
+  onCategoryAvailabilityChanged,
   onAddProduct,
   refreshToken = 0,
   productCounts = {},
@@ -167,6 +169,7 @@ export function CategoryContainer({
         severity: 'success',
       });
       setRefreshKey((k) => k + 1);
+      if (form.id) onCategoryAvailabilityChanged?.();
     } catch (_) {
       // erro exibido no dialog
     }
@@ -222,8 +225,32 @@ export function CategoryContainer({
         severity: 'success',
       });
       setRefreshKey((k) => k + 1);
+      onCategoryAvailabilityChanged?.();
     } catch (_) {
       setToast({ open: true, message: 'Erro ao atualizar status', severity: 'error' });
+    }
+  };
+
+  // Cardápio Inteligente: suspensão temporária. Os produtos herdam, então a lista deles recarrega também.
+  const handleSuspend = async (category, mode) => {
+    try {
+      await suspendCategory(category.id, mode);
+      setToast({ open: true, message: 'Categoria suspensa', severity: 'success' });
+      setRefreshKey((k) => k + 1);
+      onCategoryAvailabilityChanged?.();
+    } catch (err) {
+      setToast({ open: true, message: err?.response?.data?.message || 'Não foi possível suspender a categoria', severity: 'error' });
+    }
+  };
+
+  const handleResume = async (category) => {
+    try {
+      await resumeCategory(category.id);
+      setToast({ open: true, message: 'Categoria reativada', severity: 'success' });
+      setRefreshKey((k) => k + 1);
+      onCategoryAvailabilityChanged?.();
+    } catch (err) {
+      setToast({ open: true, message: err?.response?.data?.message || 'Não foi possível reativar a categoria', severity: 'error' });
     }
   };
 
@@ -347,6 +374,8 @@ export function CategoryContainer({
                   onDropCategory={(draggedId) => dropRoot(draggedId, root.id)}
                   onSelect={() => setSelectedCategory(root)}
                   onToggle={() => handleToggleActive(root)}
+                  onSuspend={handleSuspend}
+                  onResume={handleResume}
                   onEdit={() => openEdit(root)}
                   onDelete={() => setDeleteTarget(root)}
                   onAddChild={() => openCreateSubcategory(root)}
@@ -394,6 +423,8 @@ function CategoryManageCard({
   onDropCategory,
   onSelect,
   onToggle,
+  onSuspend,
+  onResume,
   onEdit,
   onDelete,
   onAddChild,
@@ -442,6 +473,11 @@ function CategoryManageCard({
               <Typography variant="body2" color="text.secondary">
                 {details.join(' · ')}
               </Typography>
+              {isActive && category.availabilityNow ? (
+                <Box sx={{ mt: 0.5 }}>
+                  <AvailabilityStatusBadge item={category} kind="category" />
+                </Box>
+              ) : null}
             </Box>
           </Box>
           <Chip
@@ -531,6 +567,9 @@ function CategoryManageCard({
               />
             )}
           />
+          {isActive && onSuspend ? (
+            <SuspendMenuButton item={category} name={category.name} onSuspend={onSuspend} onResume={onResume} />
+          ) : null}
           <IconButton
             size="small"
             aria-label={'Editar ' + category.name}
@@ -562,6 +601,8 @@ function CategoryManageCard({
                   productCount={productCountForCategory(child, productCounts, categories)}
                   onEdit={() => onEditChild(child)}
                   onAddProduct={() => onAddProduct?.(child)}
+                  onSuspend={onSuspend}
+                  onResume={onResume}
                 />
               ))}
             </Box>
@@ -578,6 +619,8 @@ function SubcategoryCarouselCard({
   productCount = 0,
   onEdit,
   onAddProduct,
+  onSuspend,
+  onResume,
 }) {
   const isActive = category.active !== false;
 
@@ -594,9 +637,21 @@ function SubcategoryCarouselCard({
       />
       <Box className="subcategory-carousel-body">
         <Typography component="button" type="button" className="subcategory-carousel-name" onClick={onEdit} sx={{ border: 0, background: 'none', color: 'inherit', p: 0, cursor: 'pointer', textAlign: 'left' }}>{category.name}</Typography>
-        <Typography variant="caption" color="text.secondary">
-          {productCount} {productCount === 1 ? 'produto' : 'produtos'}
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 }}>
+          <Typography variant="caption" color="text.secondary">
+            {productCount} {productCount === 1 ? 'produto' : 'produtos'}
+          </Typography>
+          {isActive && onSuspend ? (
+            <Box onClick={(e) => e.stopPropagation()}>
+              <SuspendMenuButton item={category} name={category.name} onSuspend={onSuspend} onResume={onResume} />
+            </Box>
+          ) : null}
+        </Box>
+        {isActive && category.availabilityNow ? (
+          <Box sx={{ mt: 0.5 }}>
+            <AvailabilityStatusBadge item={category} kind="category" />
+          </Box>
+        ) : null}
         <Button
           size="small"
           fullWidth

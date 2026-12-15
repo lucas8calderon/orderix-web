@@ -5,6 +5,7 @@ import {
   markUnavailableCategoryProducts,
   productMatchesQuery,
   productNeedsCustomization,
+  scheduleTag,
 } from './catalogView';
 
 const cafe = { id: 4, name: 'Café', sku: 'CAF-1', value: 5, categoryId: 1, categoryName: 'Bebidas' };
@@ -75,5 +76,20 @@ describe('catálogo do PDV', () => {
     ]).chips).toEqual([
       expect.objectContaining({ name: 'Cremes', available: false }),
     ]);
+  });
+});
+
+describe('Cardápio Inteligente no PDV', () => {
+  it('avisa fora do horário sem bloquear a venda', () => {
+    const feijoada = { ...cafe, availabilityNow: { status: 'OUT_OF_SCHEDULE', message: 'Disponível amanhã a partir das 11h' } };
+    expect(scheduleTag(feijoada)).toEqual({ label: 'Fora do horário', title: 'Disponível amanhã a partir das 11h' });
+    expect(markUnavailableCategoryProducts([feijoada], [])[0].sellable).not.toBe(false);
+  });
+
+  it('avisa suspensão e não avisa item comum ou inativo', () => {
+    expect(scheduleTag({ ...cafe, availabilityNow: { status: 'SUSPENDED' } }).label).toBe('Suspenso');
+    expect(scheduleTag(cafe)).toBeNull();
+    expect(scheduleTag({ ...cafe, isAvailable: false, availabilityNow: { status: 'OUT_OF_SCHEDULE' } })).toBeNull();
+    expect(scheduleTag({ ...cafe, availabilityNow: { status: 'AVAILABLE', scheduled: true } })).toBeNull();
   });
 });

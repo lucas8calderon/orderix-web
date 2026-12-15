@@ -96,3 +96,109 @@ export function writableAvailability(availability) {
   const { mode, schedule, outsideBehavior } = availability;
   return { mode, schedule, outsideBehavior };
 }
+
+export const SUSPEND_END_OF_DAY = 'END_OF_DAY';
+export const SUSPEND_NEXT_OCCURRENCE = 'NEXT_OCCURRENCE';
+export const SUSPEND_MANUAL = 'MANUAL';
+
+/** A suspensão é do próprio item (a herdada da categoria se reativa na categoria). */
+export function isOwnSuspension(item) {
+  return Boolean(item?.availability?.suspensionMode);
+}
+
+/** O item ou a categoria dele tem programação: "até a próxima ocorrência" faz sentido. */
+export function hasSchedule(item) {
+  return item?.availability?.mode === MODE_SCHEDULED || Boolean(item?.availabilityNow?.scheduled);
+}
+
+/**
+ * Indicador da situação agora, calculado no backend (availabilityNow). Null quando não há nada a mostrar
+ * além do "Ativo" de sempre. `kind`: 'product' ou 'category' (concordância: suspenso/suspensa).
+ */
+export function availabilityBadge(item, kind = 'product') {
+  const feminine = kind === 'category';
+  const manualOff = kind === 'category' ? item?.active === false : item?.isAvailable === false;
+  if (manualOff) {
+    return { label: feminine ? 'Inativa' : 'Inativo', tone: 'neutral', title: '' };
+  }
+  const now = item?.availabilityNow;
+  if (!now?.status) return null;
+  const title = now.message || item?.availability?.summary || '';
+  switch (now.status) {
+    case 'SUSPENDED':
+      return {
+        label: now.inherited ? 'Categoria suspensa' : `Temporariamente ${feminine ? 'suspensa' : 'suspenso'}`,
+        tone: 'warning',
+        title,
+      };
+    case 'OUT_OF_SCHEDULE':
+      return { label: now.inherited ? 'Categoria fora do horário' : 'Fora do horário', tone: 'info', title };
+    case 'INACTIVE':
+      return now.inherited ? { label: 'Categoria inativa', tone: 'neutral', title: '' } : null;
+    case 'AVAILABLE':
+      return { label: 'Disponível agora', tone: 'success', title: item?.availability?.summary || '' };
+    default:
+      return null;
+  }
+}
+
+/** Programado: aparece junto do status quando o item (ou a categoria) tem programação. */
+export function isScheduled(item) {
+  return Boolean(item?.availabilityNow?.scheduled);
+}
+
+/** "11:00" → "11h", "11:30" → "11h30". */
+export function shortHour(value) {
+  const [h, m] = String(value || '').split(':');
+  if (!h) return '';
+  const hour = String(Number(h));
+  return !m || m === '00' ? `${hour}h` : `${hour}h${m}`;
+}
+
+/** Texto de um dia na visão semanal: "11h–15h · 18h–23h", "Horário da loja" ou '' (não disponível). */
+export function dayScheduleText(schedule, weekday) {
+  const day = (schedule?.days || []).find((item) => Number(item.weekday) === weekday);
+  if (!day?.enabled) return '';
+  if (schedule.followStoreHours) return 'Horário da loja';
+  return (day.intervals || [])
+    .map((interval) => `${shortHour(interval.open)}–${shortHour(interval.close)}`)
+    .join(' · ');
+}
+
+/**
+ * Linhas da visão "Programação do cardápio": categorias e produtos com programação própria ou
+ * suspensão. Produto que herda aparece na contagem da categoria. Ordem: categorias, depois produtos.
+ */
+export function buildWeeklySchedule(categories = [], products = []) {
+  const relevant = (item) => item?.availability?.mode === MODE_SCHEDULED || isOwnSuspension(item);
+  const inheritedCount = {};
+  products.forEach((product) => {
+    if (product?.categoryId == null || relevant(product)) return;
+    const key = String(product.categoryId);
+    inheritedCount[key] = (inheritedCount[key] || 0) + 1;
+  });
+  const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR');
+  const rows = [];
+  categories.filter(relevant).sort(byName).forEach((category) => {
+    rows.push({
+      key: `category-${category.id}`,
+      kind: 'category',
+      name: category.name,
+      item: category,
+      schedule: category.availability?.mode === MODE_SCHEDULED ? category.availability.schedule : null,
+      inheritedProducts: inheritedCount[String(category.id)] || 0,
+    });
+  });
+  products.filter(relevant).sort(byName).forEach((product) => {
+    rows.push({
+      key: `product-${product.id}`,
+      kind: 'product',
+      name: product.name,
+      item: product,
+      schedule: product.availability?.mode === MODE_SCHEDULED ? product.availability.schedule : null,
+      categoryName: product.categoryName || '',
+      inheritedProducts: 0,
+    });
+  });
+  return rows;
+}

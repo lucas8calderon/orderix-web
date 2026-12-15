@@ -154,3 +154,15 @@ export function productNeedsCustomization(product) {
 export function canAddProduct(product) {
   return isSellableProduct(product);
 }
+
+/**
+ * Cardápio Inteligente: no PDV o item fora do horário ou suspenso continua vendável (a equipe decide).
+ * Só avisa. Null quando não há aviso.
+ */
+export function scheduleTag(product) {
+  const now = product?.availabilityNow;
+  if (!now || product?.isAvailable === false) return null;
+  if (now.status === 'OUT_OF_SCHEDULE') return { label: 'Fora do horário', title: now.message || '' };
+  if (now.status === 'SUSPENDED') return { label: 'Suspenso', title: now.message || '' };
+  return null;
+}

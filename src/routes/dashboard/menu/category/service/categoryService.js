@@ -20,3 +20,12 @@ export function deleteCategories(categoryId) {
 export function reorderCategories(orderedIds, parentId = null) {
   return axios.put(`${API_BASE_URL}/category/reorder`, { parentId, orderedIds });
 }
+
+/** Cardápio Inteligente: END_OF_DAY, NEXT_OCCURRENCE ou MANUAL. Devolve a categoria atualizada. */
+export function suspendCategory(categoryId, mode) {
+  return axios.put(`${API_BASE_URL}/category/suspend?categoryId=${categoryId}`, { mode });
+}
+
+export function resumeCategory(categoryId) {
+  return axios.put(`${API_BASE_URL}/category/resume?categoryId=${categoryId}`);
+}
