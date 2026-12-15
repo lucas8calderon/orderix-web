@@ -61,7 +61,7 @@ export default function DeliveryProductCard({ product, disabled, onOpen, priorit
             </div>
           ) : null}
           {unavailable ? (
-            <span className="delivery-product-unavailable">Indisponível</span>
+            <span className="delivery-product-unavailable">{product.availabilityMessage || 'Indisponível'}</span>
           ) : null}
           <p className="delivery-product-price">{formatProductPrice(product, formatCurrency)}</p>
         </div>

@@ -1,0 +1,100 @@
+/* Cardápio Inteligente: seção de disponibilidade nos formulários de categoria e produto.
+   O editor semanal usa as mesmas classes do horário de funcionamento (Settings.css);
+   aqui elas recebem as cores do tema, porque as variáveis --settings-* só existem nas Configurações. */
+.smart-availability {
+  margin: 8px 0 16px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.smart-availability__title {
+  margin-bottom: 4px !important;
+  color: var(--color-text-primary);
+}
+
+.smart-availability__modes {
+  gap: 4px;
+}
+
+.smart-availability__mode {
+  align-items: flex-start !important;
+  margin-right: 0 !important;
+}
+
+.smart-availability__mode .MuiRadio-root {
+  padding-top: 4px;
+}
+
+.smart-availability__schedule {
+  margin-top: 8px;
+}
+
+.smart-availability__summary {
+  display: block;
+  margin-top: 8px;
+}
+
+.smart-availability .hours-day-list {
+  display: grid;
+  gap: 8px;
+}
+
+.smart-availability .hours-day-row {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--color-surface-muted, var(--color-surface));
+}
+
+.smart-availability .hours-day-row.is-disabled {
+  opacity: 0.72;
+}
+
+.smart-availability .hours-day-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.smart-availability .hours-day-row__toggle {
+  margin-right: 0 !important;
+}
+
+.smart-availability .hours-day-row__intervals {
+  margin-top: 8px;
+  display: grid;
+  gap: 8px;
+}
+
+.smart-availability .hours-interval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.smart-availability .hours-interval .MuiTextField-root {
+  width: 132px;
+}
+
+.smart-availability .hours-interval__sep {
+  color: var(--color-text-secondary);
+}
+
+.smart-availability .hours-add-interval {
+  justify-content: flex-start !important;
+  width: fit-content;
+  text-transform: none !important;
+  color: var(--color-primary) !important;
+  font-weight: 600 !important;
+}
+
+@media (max-width: 600px) {
+  .smart-availability .hours-interval .MuiTextField-root {
+    width: calc(50% - 20px);
+    min-width: 110px;
+  }
+}

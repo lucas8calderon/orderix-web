@@ -5,6 +5,7 @@ import {
   updateCategory,
 } from '../service/categoryService';
 import { imageForSave } from '../../utils/defaultMenuImage';
+import { writableAvailability } from '../../utils/availability';
 import { normalizeCategory } from '../../utils/categoryTree';
 
 export const useGetCategories = (refreshKey = 0) => {
@@ -62,6 +63,11 @@ export const usePostCategory = () => {
         ? Number(category.parentId)
         : null,
     };
+    // Cardápio Inteligente: sem o campo o backend mantém a programação atual.
+    const availability = writableAvailability(category?.availability);
+    if (availability) {
+      payload.availability = availability;
+    }
 
     setSaving(true);
     setErrorOnSaveCategory(false);

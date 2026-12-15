@@ -73,7 +73,7 @@ export default function PublicMenuProductCard({
           <p className="public-menu-product-obs">{product.observation}</p>
         ) : null}
         {unavailable ? (
-          <p className="public-menu-unavailable-label">Indisponível</p>
+          <p className="public-menu-unavailable-label">{product.availabilityMessage || 'Indisponível'}</p>
         ) : null}
 
         <div className="public-menu-product-actions">

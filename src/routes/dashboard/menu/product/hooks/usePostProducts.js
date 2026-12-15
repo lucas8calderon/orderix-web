@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { addNewProduct, updateProduct } from '../service/productService';
 import { imageForSave } from '../../utils/defaultMenuImage';
+import { writableAvailability } from '../../utils/availability';
 
 export const usePostProducts = () => {
   const [successSavingProduct, setSuccessSavingProduct] = useState(false);
@@ -21,6 +22,12 @@ export const usePostProducts = () => {
       trackInventory: product?.trackInventory === true,
       variations: Array.isArray(product?.variations) ? product.variations : [],
     };
+
+    // Cardápio Inteligente: sem o campo o backend mantém a programação atual.
+    const availability = writableAvailability(product?.availability);
+    if (availability) {
+      payload.availability = availability;
+    }
 
     // Lista vazia remove todas as escolhas no backend; sem o campo, ele mantém as atuais.
     if (Array.isArray(product?.mandatoryGroups)) {

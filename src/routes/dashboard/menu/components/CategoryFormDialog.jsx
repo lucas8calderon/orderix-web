@@ -7,12 +7,10 @@ import {
   Dialog,
   DialogContent,
   FormControl,
-  FormControlLabel,
   InputLabel,
   MenuItem,
   Select,
   Slide,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material';
@@ -21,6 +19,13 @@ import { styled } from '@mui/material/styles';
 import { useDialogResponsiveProps } from '../../../../commons/hooks/useResponsive';
 import { fileToCompressedDataUrl } from '../utils/compressImage';
 import { isUserProvidedImage } from '../utils/defaultMenuImage';
+import { AvailabilitySection } from './AvailabilitySection';
+import {
+  availabilityFormFromApi,
+  availabilityPayload,
+  MODE_INACTIVE,
+  validateAvailabilityForm,
+} from '../utils/availability';
 
 const VisuallyHiddenInput = styled('input')({
   clip: 'rect(0 0 0 0)',
@@ -44,6 +49,7 @@ const emptyForm = {
   image: '',
   active: true,
   parentId: '',
+  availabilityForm: availabilityFormFromApi(null, 'category', true),
 };
 
 export function CategoryFormDialog({
@@ -85,6 +91,7 @@ export function CategoryFormDialog({
         image: category.image || '',
         active: category.active !== false,
         parentId: category.parentId != null ? String(category.parentId) : '',
+        availabilityForm: availabilityFormFromApi(category.availability, 'category', category.active !== false),
       });
       setImagePreview(isUserProvidedImage(category.image) ? category.image : '');
     } else {
@@ -117,7 +124,17 @@ export function CategoryFormDialog({
     }
   };
 
-  const canSave = form.name.trim().length > 0 && !saving;
+  const availabilityError = validateAvailabilityForm(form.availabilityForm);
+  const canSave = form.name.trim().length > 0 && !saving && !availabilityError;
+
+  const handleSave = () => {
+    const { availabilityForm, ...rest } = form;
+    onSave({
+      ...rest,
+      active: availabilityForm.mode !== MODE_INACTIVE,
+      availability: availabilityPayload(availabilityForm, 'category'),
+    });
+  };
 
   return (
     <Dialog
@@ -188,18 +205,12 @@ export function CategoryFormDialog({
           sx={{ mb: 2 }}
         />
 
-        <FormControlLabel
-          control={
-            <Switch
-              checked={form.active}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, active: e.target.checked }))
-              }
-              color="primary"
-            />
-          }
-          label={form.active ? 'Ativa' : 'Inativa'}
-          sx={{ mb: 2 }}
+        <AvailabilitySection
+          kind="category"
+          value={form.availabilityForm}
+          onChange={(availabilityForm) => setForm((prev) => ({ ...prev, availabilityForm }))}
+          summary={category?.availability?.summary}
+          error={availabilityError}
         />
 
         <Box
@@ -287,7 +298,7 @@ export function CategoryFormDialog({
             <Button
               disabled={!canSave}
               variant="contained"
-              onClick={() => onSave(form)}
+              onClick={handleSave}
               sx={{ backgroundColor: 'var(--color-primary)', '&:hover': { backgroundColor: 'var(--color-primary-dark)' } }}
             >
               {saving ? 'Salvando...' : isSubcategory ? 'Salvar subcategoria' : 'Salvar categoria'}

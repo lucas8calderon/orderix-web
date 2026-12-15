@@ -14,7 +14,6 @@ import {
   MenuItem,
   Select,
   Slide,
-  Switch,
   TextField,
   Typography,
 } from '@mui/material';
@@ -26,6 +25,13 @@ import { fileToCompressedDataUrl } from '../utils/compressImage';
 import { isUserProvidedImage } from '../utils/defaultMenuImage';
 import { buildCategoryTree } from '../utils/categoryTree';
 import { PricingAssistantDialog } from './PricingAssistantDialog';
+import { AvailabilitySection } from './AvailabilitySection';
+import {
+  availabilityFormFromApi,
+  availabilityPayload,
+  MODE_INACTIVE,
+  validateAvailabilityForm,
+} from '../utils/availability';
 
 const VisuallyHiddenInput = styled('input')({
   clip: 'rect(0 0 0 0)',
@@ -55,6 +61,7 @@ const emptyForm = {
   stockQuantity: '',
   variations: [],
   choiceGroups: [],
+  availabilityForm: availabilityFormFromApi(null, 'product', true),
 };
 
 function newVariationKey() {
@@ -174,6 +181,7 @@ export function ProductFormDialog({
         stockQuantity: product.stockQuantity != null ? String(product.stockQuantity) : '',
         variations: toVariationRows(product.variations),
         choiceGroups: toChoiceRows(product.mandatoryGroups),
+        availabilityForm: availabilityFormFromApi(product.availability, 'product', product.isAvailable !== false),
       });
       setImagePreview(isUserProvidedImage(product.image) ? product.image : '');
     } else {
@@ -257,6 +265,7 @@ export function ProductFormDialog({
     && priceReady
     && choicesValid
     && inventoryReady
+    && !validateAvailabilityForm(form.availabilityForm)
     && !saving;
 
   const updateVariation = (key, patch) => {
@@ -267,8 +276,11 @@ export function ProductFormDialog({
   };
 
   const handleSave = () => {
+    const { availabilityForm, ...rest } = form;
     onSave({
-      ...form,
+      ...rest,
+      isAvailable: availabilityForm.mode !== MODE_INACTIVE,
+      availability: availabilityPayload(availabilityForm, 'product'),
       categoryId: Number(form.categoryId),
       value: !usingVariations && choicePrices.length ? Math.min(...choicePrices) : numericValue,
       trackInventory: Boolean(form.trackInventory),
@@ -732,20 +744,15 @@ export function ProductFormDialog({
           />
         ) : null}
 
-<Typography component="h3" variant="subtitle2" sx={{ mt: 1, mb: 1 }}>Disponibilidade e imagem</Typography>
-        <FormControlLabel
-          control={
-            <Switch
-              checked={form.isAvailable}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, isAvailable: e.target.checked }))
-              }
-              color="primary"
-            />
-          }
-          label={form.isAvailable ? 'Ativo' : 'Inativo'}
-          sx={{ mb: 2 }}
+        <AvailabilitySection
+          kind="product"
+          value={form.availabilityForm}
+          onChange={(availabilityForm) => setForm((prev) => ({ ...prev, availabilityForm }))}
+          summary={product?.availability?.summary}
+          error={validateAvailabilityForm(form.availabilityForm)}
         />
+
+        <Typography component="h3" variant="subtitle2" sx={{ mt: 1, mb: 1 }}>Imagem</Typography>
 
         <Box
           sx={{

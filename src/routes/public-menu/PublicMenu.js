@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Box,
@@ -16,6 +16,7 @@ import {
 } from '@mui/material';
 import { Search } from 'lucide-react';
 import { getPublicMenuBySlug } from '../../services/publicMenuService';
+import { useAvailabilityRefresh } from '../../commons/hooks/useAvailabilityRefresh';
 import { API_BASE_URL } from '../../services/apiConfig';
 import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
@@ -57,6 +58,16 @@ export default function PublicMenu() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectionOpen, setSelectionOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+
+  // Cardápio Inteligente: na virada do horário, troca o cardápio mantendo a navegação atual.
+  const refreshMenuSilently = useCallback(() => {
+    getPublicMenuBySlug(slug)
+      .then((response) => {
+        if (response?.status === 200 && response.data) setMenu(response.data);
+      })
+      .catch(() => {});
+  }, [slug]);
+  useAvailabilityRefresh(menu?.availabilityNextChangeAt, refreshMenuSilently);
 
   const storeKey = menu?.slug || slug;
   const selection = useMenuSelection(storeKey, menu?.categories || [], {

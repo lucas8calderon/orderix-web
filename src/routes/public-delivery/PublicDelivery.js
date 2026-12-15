@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Alert,
@@ -27,6 +27,8 @@ import { formatCurrency } from '../../services/accessControl';
 import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
 import { createDeliveryOrder, getDeliveryCatalog, quoteDeliveryDistance } from '../../services/deliveryService';
+import { useAvailabilityRefresh } from '../../commons/hooks/useAvailabilityRefresh';
+import { unavailableProductsMessage } from './utils/unavailableProducts';
 import { getStoreWhatsAppChannel } from '../../services/whatsappService';
 import {
   chargeWithFeeConfirmation,
@@ -253,6 +255,16 @@ export default function PublicDelivery() {
       });
     return () => { cancelled = true; };
   }, [slug, reloadToken]);
+
+  // Cardápio Inteligente: na virada do horário, troca o cardápio sem mostrar o carregamento de novo.
+  const refreshCatalogSilently = useCallback(() => {
+    getDeliveryCatalog(slug)
+      .then((response) => {
+        if (response?.data) setCatalog(response.data);
+      })
+      .catch(() => {});
+  }, [slug]);
+  useAvailabilityRefresh(catalog?.availabilityNextChangeAt, refreshCatalogSilently);
 
   const fulfillmentModes = useMemo(() => resolveFulfillmentModes(catalog), [catalog]);
 
@@ -980,7 +992,14 @@ export default function PublicDelivery() {
       setCart({ items: [] });
       navigate(`/delivery/pedido/${publicToken}`, { state: { order: response.data, slug } });
     } catch (err) {
-      setCheckoutError(err?.response?.data?.message || 'Não foi possível enviar o pedido.');
+      const unavailable = unavailableProductsMessage(err?.response?.data);
+      if (unavailable) {
+        // O carrinho fica como está: a loja remove só o que saiu do ar e envia de novo.
+        setCheckoutError(unavailable);
+        refreshCatalogSilently();
+      } else {
+        setCheckoutError(err?.response?.data?.message || 'Não foi possível enviar o pedido.');
+      }
     } finally {
       setSubmitting(false);
     }
