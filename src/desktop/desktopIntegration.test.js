@@ -73,4 +73,7 @@ test('botão de download só com versão e .exe em https', () => {
   expect(isDesktopReleaseAvailable({ version: '0.1.0', downloadUrl: 'https://x/Weper.zip' })).toBe(false);
   expect(isDesktopReleaseAvailable({ version: 'latest', downloadUrl: 'https://x/Weper.exe' })).toBe(false);
   expect(isDesktopReleaseAvailable({ version: '0.1.0', downloadUrl: 'https://downloads.weper.com.br/Weper-Desktop-Setup-x64.exe' })).toBe(true);
+  // Link fixo da última versão: a versão no texto é opcional.
+  expect(isDesktopReleaseAvailable({ version: '', downloadUrl: 'https://updates.weper.com.br/windows/stable/Weper-Desktop-Setup-x64.exe' })).toBe(true);
+  expect(isDesktopReleaseAvailable()).toBe(true);
 });

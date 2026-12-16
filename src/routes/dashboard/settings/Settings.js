@@ -41,6 +41,7 @@ import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsC
 import { OrderAutomationSection } from './components/OrderAutomationSection';
 import './Settings.css';
 import { isDesktop } from '../../../desktop/desktopBridge';
+import { DESKTOP_RELEASE, isDesktopReleaseAvailable } from '../../../config/desktopRelease';
 import { useOperationGuard } from '../../../desktop/operationGuard';
 import { SettingsFinder } from './components/SettingsFinder';
 import IntegrationsHub from '../connect/IntegrationsHub';
@@ -313,6 +314,16 @@ export function Settings() {
               actionLabel="Abrir"
               actionVariant="link"
               onAction={() => goToSection('desktop')}
+              compact
+              className="settings-card--nav"
+            />
+          ) : isDesktopReleaseAvailable() ? (
+            <SettingsSectionCard
+              title="Weper Desktop para Windows"
+              description="Impressão direto na térmica de cada setor e alarme de pedido novo mesmo minimizada. O botão baixa sempre a versão mais recente."
+              actionLabel="Baixar instalador"
+              actionVariant="link"
+              onAction={() => window.open(DESKTOP_RELEASE.downloadUrl, '_blank', 'noopener')}
               compact
               className="settings-card--nav"
             />
