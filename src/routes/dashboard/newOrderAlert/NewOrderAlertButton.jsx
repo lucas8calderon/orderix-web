@@ -1,11 +1,16 @@
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import { Alert, Badge, Fab, Snackbar, Tooltip } from '@mui/material';
+import { useDraggablePosition } from './useDraggablePosition';
 
 function ordersLabel(count) {
   return count === 1 ? '1 pedido novo' : `${count} pedidos novos`;
 }
 
 export function NewOrderAlertButton({ count, toastOpen, onOpen, onDismissToast }) {
+  const { position, consumeDrag, reset, handlers } = useDraggablePosition();
+  const handleClick = () => {
+    if (!consumeDrag()) onOpen();
+  };
   return (
     <>
       {count > 0 ? (
@@ -15,8 +20,8 @@ export function NewOrderAlertButton({ count, toastOpen, onOpen, onDismissToast }
           overlap="circular"
           sx={{
             position: 'fixed',
-            right: 24,
-            bottom: 96,
+            right: position.right,
+            bottom: position.bottom,
             zIndex: 1200,
             // O Fab tem z-index próprio (theme.zIndex.fab) e cobria o número.
             '& .MuiBadge-badge': {
@@ -25,11 +30,16 @@ export function NewOrderAlertButton({ count, toastOpen, onOpen, onDismissToast }
             },
           }}
         >
-          <Tooltip title="Pedidos novos">
+          <Tooltip title="Pedidos novos. Arraste para mudar de lugar; duplo clique volta ao canto.">
             <Fab
               aria-label={ordersLabel(count)}
-              onClick={onOpen}
+              onClick={handleClick}
+              onDoubleClick={reset}
+              {...handlers}
               sx={{
+                touchAction: 'none',
+                cursor: 'grab',
+                '&:active': { cursor: 'grabbing' },
                 bgcolor: 'var(--color-primary, #2563EB)',
                 color: '#fff',
                 '&:hover': { bgcolor: 'var(--color-primary-dark, #1D4ED8)' },
