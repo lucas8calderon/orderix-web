@@ -9,14 +9,15 @@
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
-const environments = require('../config/environments.json');
+const { readReleaseConfig } = require('./release-config');
 
 const desktopDir = path.join(__dirname, '..');
 const webDir = path.join(desktopDir, '..');
-const envName = process.env.WEPER_DESKTOP_ENV || 'homolog';
-const target = environments[envName];
-if (!target || envName === 'development') {
-  console.error(`Ambiente inválido para build: "${envName}". Use homolog ou production.`);
+let target;
+try {
+  target = readReleaseConfig(process.env);
+} catch (error) {
+  console.error(error.message);
   process.exit(1);
 }
 
@@ -25,6 +26,8 @@ fs.rmSync(outDir, { recursive: true, force: true });
 
 const env = {
   ...process.env,
+  // Igual ao build da web no Render: aviso de lint não derruba o build no CI.
+  CI: 'false',
   BUILD_PATH: outDir,
   PUBLIC_URL: '/',
   REACT_APP_API_BASE_URL: target.apiBaseUrl,
@@ -46,5 +49,13 @@ const build = spawnSync(process.execPath, [reactScripts, 'build'], { cwd: webDir
 if (build.status !== 0) process.exit(build.status || 1);
 
 fs.mkdirSync(path.join(desktopDir, 'config'), { recursive: true });
-fs.writeFileSync(path.join(desktopDir, 'config', 'app-config.json'), JSON.stringify({ environment: envName, builtAt: new Date().toISOString() }, null, 2));
+fs.writeFileSync(path.join(desktopDir, 'config', 'app-config.json'), JSON.stringify({
+  environment: target.name,
+  builtAt: new Date().toISOString(),
+  updates: { url: target.updateUrl, signed: target.signed, allowUnsigned: target.allowUnsigned },
+}, null, 2));
+if (!target.updateUrl) console.warn('Aviso: sem WEPER_DESKTOP_UPDATE_URL este instalador não se atualiza sozinho.');
+else if (!target.signed && target.name === 'production' && !target.allowUnsigned) {
+  console.warn('Aviso: sem certificado de assinatura este instalador de produção não se atualiza sozinho.');
+}
 console.log(`Pronto: ${outDir}`);

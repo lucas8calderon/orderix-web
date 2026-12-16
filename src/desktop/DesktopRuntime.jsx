@@ -12,6 +12,8 @@ import { openNewOrderDestination } from '../routes/dashboard/newOrderAlert/openN
 import { getDesktop, setDesktopPrintPrefs } from './desktopBridge';
 import { createAutoPrintEngine, orderNoticeFor, placeLabelFor } from './autoPrintEngine';
 import { OfflineNotice } from './OfflineNotice';
+import { startOperationReporter } from './operationReporter';
+import { DesktopUpdateNotice } from './updates/DesktopUpdateNotice';
 
 const FALLBACK_POLL_MS = 15000;
 const CONNECTED_POLL_MS = 60000;
@@ -101,6 +103,9 @@ export function DesktopRuntime() {
     });
     return () => { offNavigate(); offFocus(); };
   }, [desktop, navigate]);
+
+  // Cada janela informa o que não pode ser cortado por uma atualização.
+  useEffect(() => startOperationReporter(desktop), [desktop]);
 
   // Preferências desta loja neste computador (som, bobina, impressão silenciosa).
   const loadSettings = useCallback(async () => {
@@ -261,7 +266,12 @@ export function DesktopRuntime() {
 
   if (!desktop) return null;
   const blocked = !connection.online || connection.backend === 'down';
-  if (!blocked) return null;
+  if (!blocked) {
+    const onAbout = location.pathname.startsWith(`${PATHS.APP_CONFIGURACOES}/sobre`);
+    return isMain && desktop.updates && !onAbout
+      ? <DesktopUpdateNotice onOpenAbout={() => navigate(`${PATHS.APP_CONFIGURACOES}/sobre`)} />
+      : null;
+  }
   return (
     <OfflineNotice
       online={connection.online}

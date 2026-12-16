@@ -129,6 +129,8 @@ export default function Dashboard() {
         )
         : undefined}
     >
+      {/* Primeiro filho: o aviso de atualização entra no fluxo, acima da tela, sem cobrir a operação. */}
+      <DesktopRuntime />
       <GraceBillingNotice />
       {selectedItem.slug === 'dashboard' && <section className="workspace-launchpad" aria-label="Acessos rápidos">
         <div className="workspace-launchpad__links">{visibleItems.filter(item => ['atendimento', 'cozinha', 'produtos', 'configuracoes'].includes(item.slug)).map(item => <Link key={item.slug} to={item.path}>{item.icon}<span>{item.title}</span></Link>)}</div>
@@ -147,7 +149,6 @@ export default function Dashboard() {
         </React.Suspense>
       </ErrorBoundary>
       <NewOrderAlert />
-      <DesktopRuntime />
       {onboarding.eligible ? (
         <WelcomeOnboarding
           open={onboarding.welcomeOpen}

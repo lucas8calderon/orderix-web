@@ -18,6 +18,7 @@ import { formatCurrency } from '../../../../services/accessControl';
 import { addCashMovement, closeCash, newCashKey, openCash } from '../service/cashService';
 import { CashSummary } from './CashSummary';
 import { cashDifference, differenceLabel, parseMoney } from './cashView';
+import { useOperationGuard } from '../../../../desktop/operationGuard';
 
 function apiMessage(err, fallback) {
   return err?.response?.data?.message || fallback;
@@ -49,6 +50,7 @@ function useAttemptKey(open) {
 }
 
 export function OpenCashDialog({ open, onClose, onDone }) {
+  useOperationGuard('cash', open);
   const dialogProps = useDialogResponsiveProps({ fullScreenOnMobile: false, paperSx: { maxWidth: 440 } });
   const [amount, setAmount] = useState('');
   const [saving, setSaving] = useState(false);
@@ -101,6 +103,7 @@ export function OpenCashDialog({ open, onClose, onDone }) {
 }
 
 export function CashMovementDialog({ open, session, onClose, onDone }) {
+  useOperationGuard('cash', open);
   const dialogProps = useDialogResponsiveProps({ fullScreenOnMobile: false, paperSx: { maxWidth: 440 } });
   const [type, setType] = useState('WITHDRAWAL');
   const [amount, setAmount] = useState('');
@@ -179,6 +182,7 @@ export function CashMovementDialog({ open, session, onClose, onDone }) {
 }
 
 export function CloseCashDialog({ open, session, onClose, onDone }) {
+  useOperationGuard('cash', open);
   const dialogProps = useDialogResponsiveProps({ paperSx: { maxWidth: 520 } });
   const [counted, setCounted] = useState('');
   const [notes, setNotes] = useState('');

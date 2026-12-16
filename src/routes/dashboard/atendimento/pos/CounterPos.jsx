@@ -1,3 +1,4 @@
+import { useOperationGuard } from '../../../../desktop/operationGuard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Drawer, Typography } from '@mui/material';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -185,6 +186,7 @@ export function CounterPos({
   const currentCategoryName = selectedCategory?.name || '';
   const totals = useMemo(() => cartTotals(lines), [lines]);
   const hasDraft = Boolean((!customerLocked && customerName.trim()) || observation.trim() || lines.length);
+  useOperationGuard('cart', hasDraft || saving || Boolean(customize));
   const canSubmit = lines.length > 0 || (customerCreate && customerName.trim());
 
   const rememberAdded = (product) => {

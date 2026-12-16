@@ -41,10 +41,12 @@ import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsC
 import { OrderAutomationSection } from './components/OrderAutomationSection';
 import './Settings.css';
 import { isDesktop } from '../../../desktop/desktopBridge';
+import { useOperationGuard } from '../../../desktop/operationGuard';
 import { SettingsFinder } from './components/SettingsFinder';
 import IntegrationsHub from '../connect/IntegrationsHub';
 
 const DesktopSettingsSection = lazy(() => import('../../../desktop/DesktopSettingsSection'));
+const AboutDesktopSection = lazy(() => import('../../../desktop/updates/AboutDesktopSection'));
 
 // Seções com um único botão Salvar: a barra de alterações pendentes pode salvar por ele.
 const SECTION_SAVE_TARGET = {
@@ -111,6 +113,8 @@ export function Settings() {
     discardChanges();
     if (target) navigate(settingsSectionPath(target));
   };
+
+  useOperationGuard('form', isDirty);
 
   useEffect(() => {
     if (!isDirty) return undefined;
@@ -305,7 +309,7 @@ export function Settings() {
           {isDesktop() ? (
             <SettingsSectionCard
               title="Weper Desktop"
-              description="Impressoras por setor, impressão automática, bandeja e atualizações deste computador."
+              description="Impressoras por setor, impressão automática, bandeja e janelas deste computador."
               actionLabel="Abrir"
               actionVariant="link"
               onAction={() => goToSection('desktop')}
@@ -320,6 +324,13 @@ export function Settings() {
       sectionContent = isDesktop() ? (
         <Suspense fallback={null}>
           <DesktopSettingsSection onToast={showToast} />
+        </Suspense>
+      ) : null;
+      break;
+    case 'sobre':
+      sectionContent = isDesktop() ? (
+        <Suspense fallback={null}>
+          <AboutDesktopSection onToast={showToast} />
         </Suspense>
       ) : null;
       break;

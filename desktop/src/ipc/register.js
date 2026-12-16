@@ -13,7 +13,7 @@ const { printerForSector, SECTORS } = require('../services/settings/schema');
  * 2. valida os argumentos;
  * 3. devolve só dados simples (nada de objetos do Electron).
  */
-function registerIpc({ env, settings, queue, printers, windows, notifications, updates, tray, logger, sessionState }) {
+function registerIpc({ env, settings, queue, printers, windows, notifications, updates, operations, tray, logger, sessionState }) {
   function guard(handler) {
     return async (event, ...args) => {
       const frame = event.senderFrame;
@@ -132,6 +132,12 @@ function registerIpc({ env, settings, queue, printers, windows, notifications, u
   ipcMain.handle(INVOKE.UPDATES_STATUS, guard(() => updates.status()));
   ipcMain.handle(INVOKE.UPDATES_CHECK, guard(() => updates.check()));
   ipcMain.handle(INVOKE.UPDATES_INSTALL, guard(() => updates.install()));
+  ipcMain.handle(INVOKE.UPDATES_DOWNLOAD, guard(() => updates.download()));
+  ipcMain.handle(INVOKE.UPDATES_POSTPONE, guard(() => updates.postpone()));
+  ipcMain.handle(INVOKE.OPERATIONS_REPORT, guard((event, kinds) => {
+    operations.report(event.sender.id, v.operationKinds(kinds));
+    return true;
+  }));
 
   ipcMain.handle(INVOKE.LOGS_EXPORT, guard(async (event) => {
     const win = windows.getMainWindow();

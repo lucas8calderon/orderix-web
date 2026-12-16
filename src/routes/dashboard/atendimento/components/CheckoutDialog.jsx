@@ -44,6 +44,7 @@ import {
 } from '../service/customerOrderService';
 import { listDeliveryOrders } from '../service/deliveryOrderService';
 import { counterPaymentLabel } from '../pos/counterOrders';
+import { useOperationGuard } from '../../../../desktop/operationGuard';
 import { orderNumberLabel } from '../../../../services/salesChannel';
 import { deliveryChargeParts, promoDiscountLabel } from '../utils/deliveryOrderView';
 import {
@@ -166,6 +167,7 @@ function CounterPaymentBadge({ order }) {
 }
 
 export function CheckoutDialog({ open, target, refreshKey = 0, onClose, onPaid, onAddProducts }) {
+  useOperationGuard('payment', open);
   const dialogProps = useDialogResponsiveProps({
     paperSx: {
       maxWidth: 640,

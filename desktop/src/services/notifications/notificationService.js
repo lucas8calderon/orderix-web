@@ -68,8 +68,8 @@ function createNotificationService({ windows, settings, logger }) {
       if (!dedupe.firstTime(`update:${version}`)) return false;
       return show({
         title: 'Atualização da Weper Desktop',
-        body: `A versão ${version} está pronta. Ela é instalada quando você fechar o app ou quando autorizar.`,
-        onClick: () => windows.showMain('/app/configuracoes/desktop'),
+        body: `A versão ${version} está pronta. Você escolhe quando reiniciar.`,
+        onClick: () => windows.showMain('/app/configuracoes/sobre'),
       });
     },
   };
