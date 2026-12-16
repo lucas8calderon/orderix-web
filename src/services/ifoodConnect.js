@@ -258,6 +258,18 @@ export async function updateIfoodAutoConfirm(autoConfirm) {
   return response.data;
 }
 
+/** A loja já imprime pelo Gestor de Pedidos do iFood: a Weper Desktop não imprime os pedidos do iFood. */
+export async function updateIfoodMarketplacePrints(marketplacePrints) {
+  const response = await axios.put('/api/connect/ifood/receiving', { marketplacePrints: marketplacePrints === true });
+  return response.data;
+}
+
+/** Marketplaces que já imprimem sozinhos: { ifood: true|false }. */
+export async function fetchMarketplacePrinting() {
+  const response = await axios.get('/api/connect/printing');
+  return response.data || {};
+}
+
 /** Passo 1 da autorização por loja: código de vínculo para digitar no Portal do Parceiro. */
 export async function startIfoodAuthorization() {
   const response = await axios.post('/api/connect/ifood/authorization/start');

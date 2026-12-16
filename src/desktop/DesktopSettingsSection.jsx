@@ -32,6 +32,7 @@ import { SettingsSectionCard } from '../routes/dashboard/settings/components/Set
 import { getCurrentUser } from '../services/session';
 import { receiptHtml, TEST_ACCOUNT, writeThermalPaper } from '../printing/thermalPrint';
 import { DESKTOP_CHANNELS, DESKTOP_SECTORS, getDesktop } from './desktopBridge';
+import { fetchMarketplacePrinting } from '../services/ifoodConnect';
 
 const STATUS_LABEL = {
   pending: 'Pendente',
@@ -72,6 +73,22 @@ export function DesktopSettingsSection({ onToast }) {
   const [printers, setPrinters] = useState([]);
   const [loadingPrinters, setLoadingPrinters] = useState(false);
   const [jobs, setJobs] = useState([]);
+  const [marketplacePrinting, setMarketplacePrinting] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    fetchMarketplacePrinting()
+      .then((value) => { if (active) setMarketplacePrinting(value || {}); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  // Canal que o próprio marketplace já imprime fica travado, para ninguém marcar e imprimir duas vezes.
+  const channels = useMemo(() => DESKTOP_CHANNELS.map((channel) => (
+    marketplacePrinting[channel.id] === true
+      ? { ...channel, unavailable: `O ${channel.label} já imprime esses pedidos (Integrações → ${channel.label}).` }
+      : channel
+  )), [marketplacePrinting]);
   const [error, setError] = useState('');
 
   const toast = useCallback((message, tone = 'success') => onToast?.(message, tone), [onToast]);
@@ -278,7 +295,7 @@ export function DesktopSettingsSection({ onToast }) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {DESKTOP_CHANNELS.map((channel) => (
+                {channels.map((channel) => (
                   <TableRow key={channel.id}>
                     <TableCell>
                       {channel.label}
@@ -291,7 +308,7 @@ export function DesktopSettingsSection({ onToast }) {
                           <Checkbox
                             size="small"
                             inputProps={{ 'aria-label': `${channel.label} na ${sector.label}` }}
-                            checked={(printing.auto.channels[channel.id] || []).includes(sector.id)}
+                            checked={!channel.unavailable && (printing.auto.channels[channel.id] || []).includes(sector.id)}
                             disabled={!autoActive || Boolean(channel.unavailable) || onlyDelivery}
                             onChange={(event) => toggleChannelSector(channel.id, sector.id, event.target.checked)}
                           />

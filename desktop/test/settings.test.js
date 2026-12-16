@@ -28,8 +28,9 @@ test('impressão: valores estranhos caem no padrão seguro', () => {
   assert.deepEqual(out.copies, { caixa: 1, cozinha: 5, expedicao: 1, delivery: 1 });
   assert.deepEqual(out.auto.channels.delivery, ['cozinha']);
   assert.deepEqual(out.auto.channels.cardapio_digital, []);
-  // Marketplaces entram com o padrão (cozinha e expedição) quando a configuração antiga não os conhece.
-  assert.deepEqual(out.auto.channels.ifood, ['cozinha', 'expedicao']);
+  // Marketplaces entram com o padrão quando a configuração antiga não os conhece. iFood desmarcado:
+  // muitas lojas já imprimem pelo Gestor de Pedidos.
+  assert.deepEqual(out.auto.channels.ifood, []);
   assert.deepEqual(out.auto.channels.keeta, ['cozinha', 'expedicao']);
   assert.equal(out.auto.sectors.bar, undefined);
   assert.equal(out.extra, undefined);

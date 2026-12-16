@@ -50,7 +50,7 @@ function fakeDesktop() {
   };
 }
 
-function setup({ lists, prefs = printing(), claim = async () => 'granted', buildHtml = async () => '<p>ok</p>' } = {}) {
+function setup({ lists, prefs = printing(), claim = async () => 'granted', buildHtml = async () => '<p>ok</p>', marketplacePrints } = {}) {
   const desktop = fakeDesktop();
   let call = 0;
   const engine = createAutoPrintEngine({
@@ -60,6 +60,7 @@ function setup({ lists, prefs = printing(), claim = async () => 'granted', build
     fetchOrders: async () => lists[Math.min(call++, lists.length - 1)],
     claim: jest.fn(claim),
     buildHtml: jest.fn(buildHtml),
+    marketplacePrints,
     now: () => NOW,
   });
   return { engine, desktop };
@@ -189,4 +190,21 @@ test('aviso do Windows não leva nome nem telefone do cliente', () => {
   expect(JSON.stringify(notice)).not.toMatch(/Maria|9999/);
   expect(notice).toMatchObject({ orderId: '1042', code: '#1042', channelLabel: 'Delivery' });
   expect(notice.total).toMatch(/58,90/);
+});
+
+test('iFood que já imprime pelo Gestor de Pedidos não sai na Weper; balcão continua saindo', async () => {
+  const ifood = order(20, { origin: 'IFOOD', orderSource: 'IFOOD', tableId: null });
+  const balcao = order(21);
+  const { engine, desktop } = setup({ lists: [[], [ifood, balcao]], marketplacePrints: async () => ({ ifood: true }) });
+  await engine.run();
+  await engine.run();
+  expect(desktop.enqueued.map((job) => job.orderId)).toEqual(['21']);
+});
+
+test('iFood sem a chave imprime nos setores marcados; falha ao consultar a chave não trava a impressão', async () => {
+  const ifood = order(22, { origin: 'IFOOD', orderSource: 'IFOOD', tableId: null });
+  const { engine, desktop } = setup({ lists: [[], [ifood]], marketplacePrints: async () => { throw new Error('offline'); } });
+  await engine.run();
+  await engine.run();
+  expect(desktop.enqueued.map((job) => job.sector).sort()).toEqual(['cozinha', 'expedicao']);
 });

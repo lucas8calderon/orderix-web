@@ -93,18 +93,20 @@ function createdAtMillis(order) {
  * @param deps.fetchOrders    () => Promise<OrderDTO[]> (GET /kitchen/orders)
  * @param deps.claim          (orderId, sector) => Promise<'granted'|'denied'|'local'|'error'>
  * @param deps.buildHtml      (order, sector, plan, printing) => Promise<string>
+ * @param deps.marketplacePrints () => Promise<{ifood?: boolean}> marketplaces que já imprimem sozinhos
  * @param deps.now            relógio (testes)
  */
-export function createAutoPrintEngine({ desktop, storeId, getPrinting, fetchOrders, claim, buildHtml, now = () => Date.now(), onError = () => {} }) {
+export function createAutoPrintEngine({ desktop, storeId, getPrinting, fetchOrders, claim, buildHtml, marketplacePrints = async () => ({}), now = () => Date.now(), onError = () => {} }) {
   let primed = false;
   let running = null;
   const seen = new Set();
   const fresh = new Set();
 
-  async function handleOrder(order, printing, summary) {
+  async function handleOrder(order, printing, summary, skipMarketplace) {
     const orderId = String(order.id);
     const channel = desktopChannelOf(order);
-    const sectors = autoSectorsFor(printing, channel);
+    // A loja avisou que o próprio marketplace já imprime (ex.: Gestor de Pedidos do iFood): não imprime de novo.
+    const sectors = skipMarketplace[channel] === true ? [] : autoSectorsFor(printing, channel);
     let pending = false;
     for (const sector of sectors) {
       const plan = receiptPlanFor(order, sector);
@@ -172,11 +174,17 @@ export function createAutoPrintEngine({ desktop, storeId, getPrinting, fetchOrde
 
     const printing = getPrinting();
     if (autoSectorsEnabled(printing)) {
+      let skipMarketplace = {};
+      try {
+        skipMarketplace = (await marketplacePrints()) || {};
+      } catch (error) {
+        skipMarketplace = {};
+      }
       for (const order of active) {
         const id = String(order.id);
         if (!fresh.has(id)) continue;
         // eslint-disable-next-line no-await-in-loop
-        const pending = await handleOrder(order, printing, summary);
+        const pending = await handleOrder(order, printing, summary, skipMarketplace);
         if (!pending) fresh.delete(id);
       }
     } else {

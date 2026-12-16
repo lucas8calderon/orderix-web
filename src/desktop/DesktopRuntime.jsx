@@ -66,6 +66,25 @@ function createEstimateCache() {
  * Na janela principal: impressão automática, notificação de pedido, status de conexão.
  * Em qualquer janela: navegação pedida pela bandeja ou por uma notificação.
  */
+/**
+ * Marketplaces que já imprimem sozinhos (chave "O iFood já imprime meus pedidos"). Consulta a cada minuto;
+ * se o servidor não responder, mantém o último valor conhecido.
+ */
+const MARKETPLACE_PRINTS_TTL_MS = 60 * 1000;
+let marketplacePrintsCache = { value: {}, at: 0 };
+async function readMarketplacePrints(now = Date.now()) {
+  if (marketplacePrintsCache.at && now - marketplacePrintsCache.at < MARKETPLACE_PRINTS_TTL_MS) {
+    return marketplacePrintsCache.value;
+  }
+  try {
+    const response = await axios.get('/api/connect/printing');
+    marketplacePrintsCache = { value: response.data || {}, at: now };
+  } catch (error) {
+    marketplacePrintsCache = { ...marketplacePrintsCache, at: now };
+  }
+  return marketplacePrintsCache.value;
+}
+
 export function DesktopRuntime() {
   const desktop = getDesktop();
   const navigate = useNavigate();
@@ -227,6 +246,8 @@ export function DesktopRuntime() {
         }
       },
       claim: createClaimer({ deviceId: info.deviceId, deviceLabel: info.deviceLabel }),
+      marketplacePrints: readMarketplacePrints,
+      marketplacePrints: readMarketplacePrints,
       buildHtml: async (order, _sector, plan, printing) => {
         const account = { orders: [order] };
         const options = { paper: printing.paper, placeLabel: placeLabelFor(order) };

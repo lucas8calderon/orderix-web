@@ -22,6 +22,7 @@ import {
   testIfoodConnection,
   updateIfoodMerchant,
   updateIfoodAutoConfirm,
+  updateIfoodMarketplacePrints,
   updateIfoodReceiving,
 } from '../../../services/ifoodConnect';
 import { IfoodMark, IfoodTestNotice } from './ifoodUi';
@@ -129,6 +130,17 @@ export function IfoodIntegrationPanel() {
     });
   }, 'Não foi possível alterar o aceite automático.');
 
+  const changeMarketplacePrints = (marketplacePrints) => run(async () => {
+    await updateIfoodMarketplacePrints(marketplacePrints);
+    await reload();
+    setFeedback({
+      severity: 'success',
+      text: marketplacePrints
+        ? 'Pronto: a Weper Desktop não imprime mais os pedidos do iFood.'
+        : 'Pronto: a Weper Desktop volta a imprimir os pedidos do iFood nos setores marcados.',
+    });
+  }, 'Não foi possível alterar a impressão.');
+
   const saveMerchant = () => run(async () => {
     await updateIfoodMerchant({
       merchantId: merchantId.trim(),
@@ -227,6 +239,22 @@ export function IfoodIntegrationPanel() {
                 O pedido é confirmado no iFood assim que chega e vai direto para a cozinha e para a impressão
                 automática do Weper Desktop. Desligue o aceite automático no Gestor de Pedidos do iFood para o
                 pedido não ser aceito e impresso duas vezes.
+              </Typography>
+              <FormControlLabel
+                sx={{ mt: 1 }}
+                control={(
+                  <Switch
+                    checked={connection.marketplacePrints === true}
+                    onChange={(event) => changeMarketplacePrints(event.target.checked)}
+                    disabled={busy}
+                  />
+                )}
+                label="O iFood já imprime meus pedidos"
+              />
+              <Typography variant="body2" color="text.secondary">
+                Ligue se a impressão automática do Gestor de Pedidos do iFood está ativa. A Weper Desktop deixa de
+                imprimir os pedidos do iFood, em todos os computadores da loja, e continua avisando quando chegam.
+                Balcão, mesas, comandas e delivery continuam imprimindo pela Weper.
               </Typography>
             </Box>
           ) : null}
