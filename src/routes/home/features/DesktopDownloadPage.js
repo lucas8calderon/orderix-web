@@ -1,5 +1,6 @@
-import { Bell, Download, MonitorSmartphone, MonitorUp, PlugZap, Printer, RefreshCw, ShieldCheck, Wifi } from 'lucide-react';
-import { DESKTOP_RELEASE, isDesktopReleaseAvailable } from '../../../config/desktopRelease';
+import { Bell, Download, LogIn, MonitorSmartphone, MonitorUp, PlugZap, Printer, RefreshCw, ShieldCheck, Wifi } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { PATHS } from '../../../services/accessControl';
 import { openWhatsApp } from '../landingAssets';
 import FeaturePageLayout, { FeatureList, FeatureNotes } from './FeaturePageLayout';
 import '../styles/DesktopDownload.css';
@@ -17,7 +18,7 @@ const STEPS = {
   highlight: 'use todo dia.',
   text: 'O instalador coloca a Weper no menu Iniciar e na área de trabalho. Não precisa de administrador.',
   items: [
-    { Icon: Download, title: 'Baixe o instalador', text: 'Clique em "Baixar para Windows" e abra o arquivo Weper-Desktop-Setup-x64.exe que foi baixado.' },
+    { Icon: Download, title: 'Baixe o instalador', text: 'Entre no painel da Weper, abra Configurações → Operação e clique em "Baixar instalador".' },
     { Icon: MonitorUp, title: 'Siga o instalador', text: 'Escolha a pasta (ou deixe a sugerida) e conclua. A Weper Desktop abre no final.' },
     { Icon: ShieldCheck, title: 'Entre com a sua conta', text: 'Use o mesmo e-mail e senha do painel da Weper. As permissões da equipe são as mesmas.' },
     { Icon: Printer, title: 'Configure as impressoras', text: 'Em Configurações → Weper Desktop, escolha a impressora de cada setor e faça um teste.' },
@@ -51,24 +52,17 @@ const FAQS = {
   ],
 };
 
+// O instalador é só para clientes: a página pública não leva link direto, só ao login.
+// Logado, o botão fica em Configurações → Operação.
 function DownloadActions() {
-  const available = isDesktopReleaseAvailable(DESKTOP_RELEASE);
-  if (available) {
-    return <>
-      <a className="wp-button wp-button--primary" href={DESKTOP_RELEASE.downloadUrl} rel="noopener">
-        <Download size={18} aria-hidden="true" /> Baixar para Windows
-      </a>
-      <span className="wp-download-meta">{DESKTOP_RELEASE.version ? `Versão ${DESKTOP_RELEASE.version}` : 'Versão mais recente'}{DESKTOP_RELEASE.sizeMb ? ` · ${DESKTOP_RELEASE.sizeMb} MB` : ''} · Windows 10 e 11 (64 bits)</span>
-    </>;
-  }
   return <>
-    <button type="button" className="wp-button wp-button--primary" disabled aria-disabled="true" title="O instalador ainda não foi publicado">
-      <Download size={18} aria-hidden="true" /> Baixar para Windows
-    </button>
+    <Link className="wp-button wp-button--primary" to={PATHS.LOGIN}>
+      <LogIn size={18} aria-hidden="true" /> Entrar para baixar
+    </Link>
     <button type="button" className="wp-button wp-button--outline" onClick={() => openWhatsApp(WHATSAPP_MESSAGE)}>
-      <Bell size={18} aria-hidden="true" /> Quero ser avisado
+      <Bell size={18} aria-hidden="true" /> Ainda não sou cliente
     </button>
-    <span className="wp-download-meta">Versão em preparação. O download abre aqui assim que o instalador for publicado.</span>
+    <span className="wp-download-meta">Exclusivo para clientes Weper · Windows 10 e 11 (64 bits)</span>
   </>;
 }
 
