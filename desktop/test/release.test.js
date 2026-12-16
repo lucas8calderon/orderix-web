@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { readArtifacts, createPublisher, assertCredentials, IMMUTABLE, NO_CACHE } = require('../scripts/publish-r2');
+const { readArtifacts, createPublisher, assertCredentials, stableInstallerName, IMMUTABLE, NO_CACHE } = require('../scripts/publish-r2');
 
 const URL_BASE = 'https://updates.test/windows/stable';
 
@@ -34,6 +34,10 @@ function bucket({ range = 206 } = {}) {
         order.push(input.key);
         objects.set(input.key, { body: fs.readFileSync(input.file), Metadata: { sha512: input.sha512 }, cacheControl: input.cacheControl });
       },
+      copy(input) {
+        order.push(input.key);
+        objects.set(input.key, { ...objects.get(input.from), cacheControl: input.cacheControl });
+      },
     },
     async fetchImpl(url, options = {}) {
       const object = objects.get(new URL(url).pathname.slice(1));
@@ -52,12 +56,13 @@ function publisher(version, store, content) {
 
 test('publica o latest.yml por último, com cache certo em cada arquivo', async () => {
   const store = bucket();
-  assert.deepEqual(await publisher('1.0.0', store).publish(), { previous: null, published: '1.0.0' });
+  assert.deepEqual(await publisher('1.0.0', store).publish(), { previous: null, published: '1.0.0', download: `${URL_BASE}/Weper-Desktop-Setup-x64.exe` });
   assert.deepEqual(store.order, [
     'windows/stable/Weper-Desktop-Setup-1.0.0-x64.exe',
     'windows/stable/Weper-Desktop-Setup-1.0.0-x64.exe.blockmap',
     'windows/stable/metadata/latest-1.0.0.yml',
     'windows/stable/latest.yml',
+    'windows/stable/Weper-Desktop-Setup-x64.exe',
   ]);
   assert.equal(store.objects.get('windows/stable/latest.yml').cacheControl, NO_CACHE);
   assert.equal(store.objects.get(store.order[0]).cacheControl, IMMUTABLE);
@@ -105,4 +110,14 @@ test('chave mal colada é apontada pelo nome, sem mostrar o valor', () => {
   assert.doesNotThrow(() => assertCredentials(good));
   assert.throws(() => assertCredentials({ ...good, AWS_ACCESS_KEY_ID: '\u0016' }), /R2_ACCESS_KEY_ID.*recebidos 1\./);
   assert.throws(() => assertCredentials({ ...good, AWS_SECRET_ACCESS_KEY: 'segredo' }), (error) => /R2_SECRET_ACCESS_KEY/.test(error.message) && !error.message.includes('segredo'));
+});
+
+test('o link fixo do site recebe o instalador da versão publicada, com cache curto', async () => {
+  const store = bucket();
+  await publisher('1.0.0', store, 'um').publish();
+  await publisher('1.0.1', store, 'dois').publish();
+  const fixed = store.objects.get('windows/stable/Weper-Desktop-Setup-x64.exe');
+  assert.equal(String(fixed.body), String(store.objects.get('windows/stable/Weper-Desktop-Setup-1.0.1-x64.exe').body));
+  assert.equal(fixed.cacheControl, 'public, max-age=300');
+  assert.equal(stableInstallerName('Weper-Desktop-Homolog-Setup-0.2.3-x64.exe', '0.2.3'), 'Weper-Desktop-Homolog-Setup-x64.exe');
 });

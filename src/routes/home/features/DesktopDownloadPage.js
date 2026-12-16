@@ -17,7 +17,7 @@ const STEPS = {
   highlight: 'use todo dia.',
   text: 'O instalador coloca a Weper no menu Iniciar e na área de trabalho. Não precisa de administrador.',
   items: [
-    { Icon: Download, title: 'Baixe o instalador', text: 'Clique em "Baixar para Windows" e abra o arquivo Weper-Desktop-Setup-x64.exe.' },
+    { Icon: Download, title: 'Baixe o instalador', text: 'Clique em "Baixar para Windows" e abra o arquivo Weper-Desktop-Setup-x64.exe que foi baixado.' },
     { Icon: MonitorUp, title: 'Siga o instalador', text: 'Escolha a pasta (ou deixe a sugerida) e conclua. A Weper Desktop abre no final.' },
     { Icon: ShieldCheck, title: 'Entre com a sua conta', text: 'Use o mesmo e-mail e senha do painel da Weper. As permissões da equipe são as mesmas.' },
     { Icon: Printer, title: 'Configure as impressoras', text: 'Em Configurações → Weper Desktop, escolha a impressora de cada setor e faça um teste.' },
@@ -58,7 +58,7 @@ function DownloadActions() {
       <a className="wp-button wp-button--primary" href={DESKTOP_RELEASE.downloadUrl} rel="noopener">
         <Download size={18} aria-hidden="true" /> Baixar para Windows
       </a>
-      <span className="wp-download-meta">Versão {DESKTOP_RELEASE.version}{DESKTOP_RELEASE.sizeMb ? ` · ${DESKTOP_RELEASE.sizeMb} MB` : ''} · Windows 10 e 11 (64 bits)</span>
+      <span className="wp-download-meta">{DESKTOP_RELEASE.version ? `Versão ${DESKTOP_RELEASE.version}` : 'Versão mais recente'}{DESKTOP_RELEASE.sizeMb ? ` · ${DESKTOP_RELEASE.sizeMb} MB` : ''} · Windows 10 e 11 (64 bits)</span>
     </>;
   }
   return <>

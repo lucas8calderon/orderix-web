@@ -21,6 +21,15 @@ const semver = require('semver');
 const { readReleaseConfig } = require('./release-config');
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
+// O link fixo muda a cada versão: cache curto para o site entregar a nova em minutos.
+const STABLE_LINK_CACHE = 'public, max-age=300';
+
+/** Weper-Desktop-Setup-0.2.3-x64.exe → Weper-Desktop-Setup-x64.exe */
+function stableInstallerName(name, version) {
+  const fixed = name.replace(`-${version}-`, '-');
+  ensure(fixed !== name, `O nome ${name} não traz a versão ${version}.`);
+  return fixed;
+}
 const NO_CACHE = 'no-cache, max-age=0, must-revalidate';
 
 class ReleaseError extends Error {}
@@ -122,7 +131,10 @@ function createPublisher({ config, artifacts, aws, fetchImpl = fetch, log = cons
       aws.put({ key: key('latest.yml'), file: artifacts.metadataFile, contentType: 'text/yaml', cacheControl: NO_CACHE });
       const now = await remoteVersion();
       ensure(now === artifacts.version, `O latest.yml foi enviado, mas a URL pública ainda responde ${now}. Confira o cache do domínio.`);
-      return { previous, published: now };
+      // Endereço fixo do botão "Baixar" do site: sempre a última versão publicada neste canal.
+      const fixed = stableInstallerName(artifacts.name, artifacts.version);
+      aws.copy({ from: key(artifacts.name), key: key(fixed), contentType: 'application/vnd.microsoft.portable-executable', cacheControl: STABLE_LINK_CACHE });
+      return { previous, published: now, download: publicUrl(fixed) };
     },
   };
 }
@@ -156,6 +168,13 @@ function createAws({ accountId, bucket }) {
         throw new ReleaseError(`Falha ao consultar ${key} no R2: ${String(error.stderr || error.message).trim().slice(0, 300)}`);
       }
     },
+    copy({ from, key, contentType, cacheControl }) {
+      try {
+        run(['copy-object', '--key', key, '--copy-source', `${bucket}/${from}`, '--metadata-directive', 'REPLACE', '--content-type', contentType, '--cache-control', cacheControl]);
+      } catch (error) {
+        throw new ReleaseError(`Falha ao copiar ${from} para ${key} no R2: ${String(error.stderr || error.message).trim().slice(0, 300)}`);
+      }
+    },
     put({ key, file, contentType, cacheControl, sha512: hash, onlyIfAbsent }) {
       const args = ['put-object', '--key', key, '--body', file, '--content-type', contentType, '--cache-control', cacheControl];
       if (hash) args.push('--metadata', `sha512=${hash}`);
@@ -183,6 +202,7 @@ async function main() {
   const result = await createPublisher({ config, artifacts, aws }).publish();
   const summary = `Weper Desktop ${result.published} publicada em ${config.label} (antes: ${result.previous || 'nenhuma'}).`;
   console.log(summary);
+  console.log(`Link fixo do site: ${result.download}`);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n\nsha512: \`${artifacts.sha512}\`\n`);
 }
 
@@ -193,4 +213,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { readArtifacts, createPublisher, assertCredentials, ReleaseError, IMMUTABLE, NO_CACHE };
+module.exports = { readArtifacts, createPublisher, assertCredentials, stableInstallerName, ReleaseError, IMMUTABLE, NO_CACHE };
