@@ -50,9 +50,10 @@ module.exports = {
     artifactName: `${identity.productName.replace(/ /g, '-')}-Setup-\${version}-x64.\${ext}`,
     executableName: identity.executableName,
     requestedExecutionLevel: 'asInvoker',
-    // Sem Modo de Desenvolvedor o winCodeSign falha nos symlinks do macOS; sem certificado
-    // também não há o que assinar. Com CSC_LINK, ligue de novo e ative o Modo de Desenvolvedor.
-    signAndEditExecutable: release.signed,
+    // Esta etapa grava o ícone e o nome da Weper no .exe; sem ela o atalho mostra o ícone do Electron.
+    // No CI (GitHub) ela roda sempre: sem certificado, só edita, não assina. Na máquina local, sem
+    // Modo de Desenvolvedor, o winCodeSign falha nos symlinks do macOS, então só roda com certificado.
+    signAndEditExecutable: release.signed || process.env.GITHUB_ACTIONS === 'true',
     // Sem nome informado, o electron-builder usa o do próprio certificado.
     ...(release.publisher ? { signtoolOptions: { publisherName: [release.publisher] } } : {}),
   },
