@@ -1,6 +1,6 @@
 import CheckIcon from '@mui/icons-material/Check';
 import { Box, ButtonBase, Typography } from '@mui/material';
-import { resolveMenuImage } from '../../menu/utils/defaultMenuImage';
+import MenuImage from '../../../../commons/menuPlaceholder/MenuImage';
 
 /** Fileira horizontal de categorias: foto, nome e quantidade. */
 export function CategoryGrid({ categories, counts, value, onSelect, dimmed = false }) {
@@ -53,10 +53,9 @@ export function CategoryGrid({ categories, counts, value, onSelect, dimmed = fal
               }}
             >
               <Box sx={{ position: 'relative' }}>
-                <Box
-                  component="img"
-                  src={resolveMenuImage(category.image)}
-                  alt=""
+                <MenuImage
+                  image={category.image}
+                  categoryName={category.name}
                   sx={{
                     display: 'block',
                     width: '100%',

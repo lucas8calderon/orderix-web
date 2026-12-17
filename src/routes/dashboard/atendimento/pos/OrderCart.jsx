@@ -16,7 +16,7 @@ import {
   Typography,
 } from '@mui/material';
 import { formatCurrency } from '../../../../services/accessControl';
-import { resolveMenuImage } from '../../menu/utils/defaultMenuImage';
+import MenuImage from '../../../../commons/menuPlaceholder/MenuImage';
 import { productNeedsCustomization } from './catalogView';
 import { lineDetails, lineTotal, lineUnitPrice } from './cartMath';
 
@@ -131,10 +131,10 @@ export function OrderCart({
               const name = line.product?.name || 'Item';
               return (
                 <Box component="li" key={line.key} sx={{ display: 'flex', gap: 1.25, py: 1.25, borderBottom: '1px solid var(--color-border)' }}>
-                  <Box
-                    component="img"
-                    src={resolveMenuImage(line.product?.image)}
-                    alt=""
+                  <MenuImage
+                    image={line.product?.image}
+                    categoryName={line.product?.categoryName}
+                    productName={name}
                     sx={{ width: 48, height: 48, borderRadius: '10px', objectFit: 'cover', bgcolor: 'var(--color-surface-muted, #f8fafc)' }}
                   />
                   <Box sx={{ flex: 1, minWidth: 0 }}>

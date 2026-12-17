@@ -10,6 +10,6 @@
 }
 
 .menu-item-placeholder__icon {
-  width: clamp(28px, 42cqmin, 72px);
-  height: clamp(28px, 42cqmin, 72px);
+  width: clamp(18px, 42cqmin, 72px);
+  height: clamp(18px, 42cqmin, 72px);
 }

@@ -31,7 +31,7 @@ import { EmptyState } from '../../../../commons/components/EmptyState';
 import { RowActions } from '../../../../commons/components/RowActions';
 import { StatusBadge } from '../../../../commons/components/StatusBadge';
 import { FilterBar } from '../../../../commons/components/FilterBar';
-import { resolveMenuImage } from '../utils/defaultMenuImage';
+import MenuImage from '../../../../commons/menuPlaceholder/MenuImage';
 import { AvailabilityStatusBadge, suspensionMenuItems } from '../components/AvailabilityStatus';
 import { resumeProduct, suspendProduct } from './service/productService';
 import {
@@ -315,10 +315,10 @@ export function ProductContainer({
                 <TableRow key={product.id} hover>
                   <TableCell>
                     <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-                      <Box
-                        component="img"
-                        src={resolveMenuImage(product.image)}
-                        alt=""
+                      <MenuImage
+                        image={product.image}
+                        categoryName={product.categoryName}
+                        productName={product.name}
                         sx={{
                           width: 40,
                           height: 40,
@@ -374,10 +374,10 @@ export function ProductContainer({
             <Paper key={product.id} className="product-mobile-card" elevation={0}>
               <Box className="product-mobile-card-header">
                 <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', minWidth: 0, flex: 1 }}>
-                  <Box
-                    component="img"
-                    src={resolveMenuImage(product.image)}
-                    alt=""
+                  <MenuImage
+                    image={product.image}
+                    categoryName={product.categoryName}
+                    productName={product.name}
                     sx={{
                       width: 40,
                       height: 40,

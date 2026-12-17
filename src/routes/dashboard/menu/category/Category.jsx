@@ -28,7 +28,7 @@ import { reorderCategories, resumeCategory, suspendCategory } from './service/ca
 import { AvailabilityStatusBadge, SuspendMenuButton } from '../components/AvailabilityStatus';
 import { useDeleteCategory } from './hooks/useDeleteCategories';
 import { CategoryContext } from './providers/CategoryContext';
-import { resolveMenuImage } from '../utils/defaultMenuImage';
+import MenuImage from '../../../../commons/menuPlaceholder/MenuImage';
 import {
   buildCategoryTree,
   productCountForCategory,
@@ -452,10 +452,9 @@ function CategoryManageCard({
       <CardContent>
         <Box className="category-card-top">
           <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', minWidth: 0, flex: 1 }}>
-            <Box
-              component="img"
-              src={resolveMenuImage(category.image)}
-              alt=""
+            <MenuImage
+              image={category.image}
+              categoryName={category.name}
               sx={{
                 width: 48,
                 height: 48,
@@ -629,10 +628,9 @@ function SubcategoryCarouselCard({
       className={`subcategory-carousel-card ${isSelected ? 'selected' : ''} ${!isActive ? 'inactive' : ''}`}
       onClick={onEdit}
     >
-      <Box
-        component="img"
-        src={resolveMenuImage(category.image)}
-        alt=""
+      <MenuImage
+        image={category.image}
+        categoryName={category.name}
         className="subcategory-carousel-image"
       />
       <Box className="subcategory-carousel-body">

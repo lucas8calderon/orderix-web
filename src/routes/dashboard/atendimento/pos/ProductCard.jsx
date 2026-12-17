@@ -1,7 +1,7 @@
 import AddIcon from '@mui/icons-material/Add';
 import { Box, IconButton, Typography } from '@mui/material';
 import { formatCurrency } from '../../../../services/accessControl';
-import { resolveMenuImage } from '../../menu/utils/defaultMenuImage';
+import MenuImage from '../../../../commons/menuPlaceholder/MenuImage';
 import { formatProductPrice } from '../../menu/utils/productVariations';
 import { canAddProduct, productCode, productNeedsCustomization, scheduleTag } from './catalogView';
 
@@ -39,10 +39,10 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
       }}
     >
       <Box sx={{ position: 'relative', flex: '0 0 auto', width: 80, height: 80 }}>
-        <Box
-          component="img"
-          src={resolveMenuImage(product.image)}
-          alt=""
+        <MenuImage
+          image={product.image}
+          categoryName={product.categoryName}
+          productName={product.name}
           sx={{
             display: 'block',
             width: 80,
