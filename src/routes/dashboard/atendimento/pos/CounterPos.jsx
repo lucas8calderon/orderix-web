@@ -6,7 +6,14 @@ import { EmptyState } from '../../../../commons/components/EmptyState';
 import { Loading } from '../../../../commons/components/Loading';
 import { formatCurrency } from '../../../../services/accessControl';
 import { orderNumberLabel } from '../../../../services/salesChannel';
-import { channelPaymentMode, getStorePaymentConfig, toPaymentUi } from '../../../../services/paymentConfigService';
+import {
+  channelPaymentMode,
+  confirmExternalPayment,
+  getStorePaymentConfig,
+  PAYMENT_METHOD_LABELS,
+  paymentMethodsFromConfig,
+  toPaymentUi,
+} from '../../../../services/paymentConfigService';
 import { createFloorOrder, resolveOperatorWaiterId } from '../service/accountService';
 import { addCustomerOrderItems, createCustomerOrder } from '../service/customerOrderService';
 import { buildFloorOrderBody, defaultCustomerName } from '../utils/floorOrder';
@@ -38,6 +45,8 @@ import {
   writePdvCategoryLayout,
 } from './CategoryViewSwitch';
 import { clearCounterDraft, readCounterDraft, writeCounterDraft } from './counterDraft';
+import { CounterPaymentDialog } from './CounterPaymentDialog';
+import { canRecordCounterPayment, COUNTER_FALLBACK_METHODS, newPaymentId } from './counterPayment';
 import { OrderCart } from './OrderCart';
 import { ProductCategoryFilter } from './ProductCategoryFilter';
 import { ProductCustomizeDialog } from './ProductCustomizeDialog';
@@ -103,7 +112,11 @@ export function CounterPos({
   const [highlightedId, setHighlightedId] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [lastOrder, setLastOrder] = useState(null);
-  const [holdsKitchen, setHoldsKitchen] = useState(false);
+  // Venda balcão: forma de pagamento obrigatória antes de criar o pedido.
+  const [payment, setPayment] = useState({ open: false, error: '' });
+  const [paymentSetup, setPaymentSetup] = useState({ methods: COUNTER_FALLBACK_METHODS, record: true });
+  // Pedido já criado cujo pagamento falhou: a nova tentativa só registra o pagamento.
+  const pendingRef = useRef(null);
   const { products, categories, loading, loaded, error: catalogError, reload } = useProductCatalog({
     enabled: active,
     floorVersion,
@@ -133,7 +146,7 @@ export function CounterPos({
     return undefined;
   }, [ready, isCounter, customerName, observation, lines]);
 
-  // Com cobrança antes da cozinha, o pedido enviado sem pagar fica retido (HELD) até ser pago.
+  // Formas de pagamento da loja e se o balcão consegue registrar o pagamento na hora.
   useEffect(() => {
     if (!isCounter || !active) return undefined;
     let cancelled = false;
@@ -141,11 +154,15 @@ export function CounterPos({
       .then((response) => {
         if (cancelled) return;
         const dto = response?.data || {};
-        const charges = channelPaymentMode(dto, 'counter') !== 'ORDER_ONLY';
-        setHoldsKitchen(charges && toPaymentUi(dto).counterTiming === 'BEFORE_KITCHEN');
+        const ui = toPaymentUi(dto);
+        const methods = paymentMethodsFromConfig(dto);
+        setPaymentSetup({
+          methods: methods.length ? methods : COUNTER_FALLBACK_METHODS,
+          record: canRecordCounterPayment(channelPaymentMode(dto, 'counter'), ui.counterFallbackMode),
+        });
       })
       .catch(() => {
-        if (!cancelled) setHoldsKitchen(false);
+        // Sem a configuração, usa as formas padrão e tenta registrar (confirmação manual é o padrão).
       });
     return () => {
       cancelled = true;
@@ -237,11 +254,71 @@ export function CounterPos({
     if (value.trim()) setNameError('');
   };
 
-  const submit = async () => {
-    if (submitRef.current || !canSubmit || launchBlocked) return;
+  const validCounterDraft = () => {
     if (target?.kind === 'counter' && !customerName.trim()) {
       setNameError('Informe o nome do cliente');
       nameInputRef.current?.focus();
+      return false;
+    }
+    return true;
+  };
+
+  const methodLabel = (method) => paymentSetup.methods.find((entry) => entry.id === method)?.label
+    || PAYMENT_METHOD_LABELS[method]
+    || method;
+
+  /** Registra o pagamento do pedido criado. Sem cobrança registrável na loja, só guarda a escolha. */
+  const recordPayment = async (order, choice) => {
+    if (!paymentSetup.record || !order?.id) return;
+    await confirmExternalPayment({
+      clientPaymentId: choice.clientPaymentId,
+      paymentMethod: choice.method,
+      orderId: order.id,
+      applyServiceTax: false,
+      discount: 0,
+    }, choice.clientPaymentId);
+  };
+
+  const announcePaid = (order, choice) => {
+    const number = order?.id ? ` ${orderNumberLabel(order)}` : '';
+    const change = choice.change > 0 ? ` Troco ${formatCurrency(choice.change)}.` : '';
+    const recorded = paymentSetup.record;
+    setLastOrder(order?.id ? { ...order, paidWith: methodLabel(choice.method), change: choice.change, recorded } : null);
+    setLive(recorded
+      ? `Pedido${number} pago em ${methodLabel(choice.method)} e enviado.${change}`
+      : `Pedido${number} enviado. Forma de pagamento: ${methodLabel(choice.method)}.${change}`);
+  };
+
+  const submit = async (choice = null) => {
+    if (submitRef.current || launchBlocked) return;
+    if (isCounter && pendingRef.current) {
+      // O pedido já existe: tenta de novo só o pagamento, sem criar outro.
+      const pending = pendingRef.current;
+      submitRef.current = true;
+      setSaving(true);
+      setPayment((current) => ({ ...current, error: '' }));
+      try {
+        const next = { ...choice, clientPaymentId: pending.clientPaymentId };
+        await recordPayment(pending.order, next);
+        pendingRef.current = null;
+        setPayment({ open: false, error: '' });
+        onSent?.(pending.order);
+        announcePaid(pending.order, next);
+      } catch (err) {
+        setPayment((current) => ({
+          ...current,
+          error: err?.response?.data?.message || 'Não foi possível registrar o pagamento. Tente de novo.',
+        }));
+      } finally {
+        submitRef.current = false;
+        setSaving(false);
+      }
+      return;
+    }
+    if (!canSubmit) return;
+    if (!validCounterDraft()) return;
+    if (isCounter && !choice?.method) {
+      setPayment({ open: true, error: '' });
       return;
     }
     const signature = draftSignature(customerName, observation, lines);
@@ -267,6 +344,7 @@ export function CounterPos({
       });
       if (built.error) {
         setError(built.error);
+        if (isCounter) setPayment({ open: false, error: '' });
         return;
       }
       let created = null;
@@ -286,13 +364,28 @@ export function CounterPos({
         onPlaced?.(created);
         return;
       }
+      // Balcão: a forma de pagamento já foi escolhida; registra o pagamento antes de avisar.
+      const paid = { ...choice, clientPaymentId: newPaymentId() };
+      const pendingTotal = choice.total;
+      try {
+        await recordPayment(created, paid);
+      } catch (payErr) {
+        pendingRef.current = { order: created, clientPaymentId: paid.clientPaymentId };
+        setPayment({
+          open: true,
+          total: pendingTotal,
+          error: `Pedido ${orderNumberLabel(created)} criado, mas o pagamento não foi registrado. `
+            + (payErr?.response?.data?.message || 'Confirme de novo para registrar.'),
+        });
+        return;
+      }
+      setPayment({ open: false, error: '' });
       onSent?.(created);
-      const number = created?.id ? ` ${orderNumberLabel(created)}` : '';
-      // Um botão só, como em mesas e comandas: cobrar agora pelo aviso ou depois em Pedidos abertos.
-      setLastOrder(created?.id ? created : null);
-      setLive(`Pedido${number} enviado.`);
+      announcePaid(created, paid);
     } catch (err) {
-      setError(err?.response?.data?.message || 'Não foi possível lançar o pedido. O carrinho foi mantido.');
+      const message = err?.response?.data?.message || 'Não foi possível lançar o pedido. O carrinho foi mantido.';
+      setError(message);
+      if (isCounter) setPayment((current) => (current.open ? { ...current, error: message } : current));
     } finally {
       submitRef.current = false;
       setSaving(false);
@@ -319,9 +412,21 @@ export function CounterPos({
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const cancelPayment = () => {
+    if (saving) return;
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    setPayment({ open: false, error: '' });
+    if (pending?.order?.id) {
+      // Pedido criado sem pagamento registrado: fica em Pedidos abertos para cobrar.
+      onSent?.(pending.order);
+      setLastOrder({ ...pending.order, unpaid: true });
+    }
+  };
+
   const notice = lastOrder ? (
     <Alert
-      severity="success"
+      severity={lastOrder.unpaid ? 'warning' : 'success'}
       onClose={() => setLastOrder(null)}
       sx={{ mb: 1.5, alignItems: 'center' }}
       action={(
@@ -334,11 +439,16 @@ export function CounterPos({
           }}
           sx={{ textTransform: 'none', fontWeight: 700 }}
         >
-          Cobrar / imprimir
+          {lastOrder.unpaid ? 'Cobrar' : 'Imprimir'}
         </Button>
       )}
     >
-      Pedido {orderNumberLabel(lastOrder)} enviado{holdsKitchen ? ', aguardando pagamento' : ''}.
+      {lastOrder.unpaid
+        ? `Pedido ${orderNumberLabel(lastOrder)} sem pagamento registrado. Cobre em Pedidos abertos.`
+        : (lastOrder.recorded
+          ? `Pedido ${orderNumberLabel(lastOrder)} pago em ${lastOrder.paidWith} e enviado.`
+          : `Pedido ${orderNumberLabel(lastOrder)} enviado. Forma de pagamento: ${lastOrder.paidWith}.`)
+          + (lastOrder.change > 0 ? ` Troco ${formatCurrency(lastOrder.change)}.` : '')}
     </Alert>
   ) : null;
 
@@ -357,9 +467,7 @@ export function CounterPos({
     ? {
         label: `Enviar pedido · ${totalLabel}`,
         disabled: lines.length === 0,
-        hint: holdsKitchen
-          ? 'Fica em Pedidos abertos e só vai para a cozinha depois do pagamento.'
-          : 'Vai para a cozinha agora. Cobre na hora pelo aviso ou depois em Pedidos abertos.',
+        hint: 'Pede a forma de pagamento antes de enviar. O pedido vai pago para a cozinha.',
       }
     : {
         label: customerCreate && lines.length === 0 ? 'Criar pedido' : `Enviar pedido · ${totalLabel}`,
@@ -539,6 +647,17 @@ export function CounterPos({
         <Box className="counter-pos__cart">{cart}</Box>
       )}
 
+      {isCounter ? (
+        <CounterPaymentDialog
+          open={payment.open}
+          total={payment.total ?? totals.total}
+          methods={paymentSetup.methods}
+          saving={saving}
+          error={payment.error}
+          onCancel={cancelPayment}
+          onConfirm={(choice) => submit({ ...choice, total: payment.total ?? totals.total })}
+        />
+      ) : null}
       <ProductCustomizeDialog
         open={Boolean(customize)}
         product={customize?.product}

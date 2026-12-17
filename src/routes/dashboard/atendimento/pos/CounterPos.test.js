@@ -4,7 +4,7 @@ import { PDV_CATEGORY_LAYOUT_KEY } from './CategoryViewSwitch';
 import { getAllCategories } from '../../menu/category/service/categoryService';
 import { getAllProducts } from '../../menu/product/service/productService';
 import { createFloorOrder } from '../service/accountService';
-import { getStorePaymentConfig } from '../../../../services/paymentConfigService';
+import { confirmExternalPayment, getStorePaymentConfig } from '../../../../services/paymentConfigService';
 
 jest.mock('../../menu/product/service/productService', () => ({
   getAllProducts: jest.fn(),
@@ -22,6 +22,7 @@ jest.mock('../service/accountService', () => ({
 jest.mock('../../../../services/paymentConfigService', () => ({
   ...jest.requireActual('../../../../services/paymentConfigService'),
   getStorePaymentConfig: jest.fn(() => Promise.resolve({ data: {} })),
+  confirmExternalPayment: jest.fn(),
 }));
 
 const cafe = {
@@ -86,6 +87,18 @@ async function openCategory(name) {
   fireEvent.click(await screen.findByRole('button', { name: `Ver produtos de ${name}` }));
 }
 
+/** Venda balcão: escolhe a forma no modal obrigatório e confirma. */
+function payWith(label) {
+  const dialog = screen.getByRole('dialog', { name: 'Forma de pagamento' });
+  fireEvent.click(within(dialog).getByRole('button', { name: label }));
+  fireEvent.click(within(dialog).getByRole('button', { name: /^Confirmar e enviar/ }));
+}
+
+function findNotice(text) {
+  // O modal deixa o resto da tela oculto para leitor de tela enquanto fecha.
+  return within(screen.getByRole('region', { name: 'Pedido balcão', hidden: true })).findByText(text);
+}
+
 function renderPos(props = {}) {
   return render(<CounterPos onOpenAccount={jest.fn()} {...props} />);
 }
@@ -116,6 +129,7 @@ describe('PDV de balcão', () => {
     });
     createFloorOrder.mockResolvedValue({ data: { orders: [{ id: 55 }] } });
     getStorePaymentConfig.mockResolvedValue({ data: {} });
+    confirmExternalPayment.mockResolvedValue({ data: { status: 'PAID_EXTERNALLY' } });
   });
 
   it('adiciona produto simples, mantém o carrinho ao filtrar e altera a quantidade', async () => {
@@ -196,7 +210,7 @@ describe('PDV de balcão', () => {
     expect(within(cart).getByText('Grande')).toBeInTheDocument();
   });
 
-  it('finaliza uma vez, envia o pedido real e mantém o carrinho se a rede falhar', async () => {
+  it('pede a forma de pagamento antes de criar, envia uma vez e mantém o carrinho se a rede falhar', async () => {
     const onOpenAccount = jest.fn();
     let resolveRequest;
     createFloorOrder.mockImplementation(() => new Promise((resolve) => {
@@ -207,13 +221,26 @@ describe('PDV de balcão', () => {
     await openCategory('Bebidas');
     fireEvent.click(await screen.findByRole('button', { name: 'Adicionar Café' }));
     fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
-    const finish = screen.getByRole('button', { name: /^Enviar pedido/ });
-    fireEvent.click(finish);
-    fireEvent.click(finish);
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
+
+    // Sem forma de pagamento nada é criado.
+    const dialog = await screen.findByRole('dialog', { name: 'Forma de pagamento' });
+    expect(createFloorOrder).not.toHaveBeenCalled();
+    const confirm = within(dialog).getByRole('button', { name: /^Confirmar e enviar/ });
+    expect(confirm).toBeDisabled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'PIX' }));
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
     expect(createFloorOrder).toHaveBeenCalledTimes(1);
 
     resolveRequest({ data: { orders: [{ id: 55 }] } });
-    expect(await screen.findByRole('button', { name: 'Cobrar / imprimir' })).toBeInTheDocument();
+    expect(await findNotice('Pedido 55 pago em PIX e enviado.')).toBeInTheDocument();
+    expect(confirmExternalPayment).toHaveBeenCalledWith(expect.objectContaining({
+      orderId: 55,
+      paymentMethod: 'PIX',
+      clientPaymentId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    }), expect.any(String));
     expect(onOpenAccount).not.toHaveBeenCalled();
     expect(createFloorOrder).toHaveBeenCalledWith(999, expect.objectContaining({
       tableId: 999,
@@ -222,14 +249,78 @@ describe('PDV de balcão', () => {
       products: [expect.objectContaining({ id: 4, quantity: 1, observation: null })],
     }), expect.any(String));
     expect(screen.queryByLabelText('Quantidade de Café')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Forma de pagamento' })).not.toBeInTheDocument();
+    });
 
     createFloorOrder.mockRejectedValue({ response: { data: { message: 'Sem estoque' } } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar Café' }));
     fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
     fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
-    expect(await screen.findByText('Sem estoque')).toBeInTheDocument();
+    payWith('PIX');
+    const failed = await screen.findByRole('dialog', { name: 'Forma de pagamento' });
+    expect(await within(failed).findByText('Sem estoque')).toBeInTheDocument();
     expect(screen.getByLabelText('Quantidade de Café')).toBeInTheDocument();
+    expect(confirmExternalPayment).toHaveBeenCalledTimes(1);
     expect(onOpenAccount).not.toHaveBeenCalled();
+  });
+
+  it('se o pagamento falhar, tenta de novo só o pagamento, sem criar outro pedido', async () => {
+    confirmExternalPayment
+      .mockRejectedValueOnce({ response: { data: { message: 'Falha de rede' } } })
+      .mockResolvedValueOnce({ data: { status: 'PAID_EXTERNALLY' } });
+    renderPos();
+    await openCategory('Bebidas');
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar Café' }));
+    fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
+    payWith('PIX');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Forma de pagamento' });
+    expect(await within(dialog).findByText(/Pedido 55 criado, mas o pagamento não foi registrado/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /^Confirmar e enviar · R\$\s5,00/ })).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Confirmar e enviar/ }));
+    expect(await findNotice('Pedido 55 pago em PIX e enviado.')).toBeInTheDocument();
+    expect(createFloorOrder).toHaveBeenCalledTimes(1);
+    expect(confirmExternalPayment).toHaveBeenCalledTimes(2);
+    const [first] = confirmExternalPayment.mock.calls[0];
+    const [second] = confirmExternalPayment.mock.calls[1];
+    expect(second.clientPaymentId).toBe(first.clientPaymentId);
+  });
+
+  it('ao desistir depois da falha do pagamento, avisa que o pedido ficou para cobrar', async () => {
+    const onOpenAccount = jest.fn();
+    confirmExternalPayment.mockRejectedValue({ response: { data: { message: 'Falha de rede' } } });
+    renderPos({ onOpenAccount });
+    await openCategory('Bebidas');
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar Café' }));
+    fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
+    payWith('PIX');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Forma de pagamento' });
+    await within(dialog).findByText(/Pedido 55 criado/);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Voltar' }));
+    expect(await findNotice('Pedido 55 sem pagamento registrado. Cobre em Pedidos abertos.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Forma de pagamento' })).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Cobrar' }));
+    expect(onOpenAccount).toHaveBeenCalledWith({ kind: 'counter', id: 55, number: '55' });
+  });
+
+  it('em loja só de lançamento, guarda a forma escolhida sem registrar pagamento', async () => {
+    getStorePaymentConfig.mockResolvedValue({ data: { counterPaymentMode: 'ORDER_ONLY' } });
+    renderPos();
+    await openCategory('Bebidas');
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar Café' }));
+    fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
+    await waitFor(() => expect(getStorePaymentConfig).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
+    payWith('PIX');
+    expect(await findNotice('Pedido 55 enviado. Forma de pagamento: PIX.')).toBeInTheDocument();
+    expect(confirmExternalPayment).not.toHaveBeenCalled();
   });
 
   it('recupera o rascunho da loja e não mistura com outro estabelecimento', async () => {
@@ -252,7 +343,7 @@ describe('PDV de balcão', () => {
     expect(await screen.findByLabelText('Quantidade de Café')).toHaveTextContent('1');
   });
 
-  it('tem um botão só: envia e mostra o número do pedido com atalho para cobrar', async () => {
+  it('tem um botão só: pede o pagamento, mostra o troco e o atalho para imprimir', async () => {
     const onOpenAccount = jest.fn();
     renderPos({ onOpenAccount });
     await openCategory('Bebidas');
@@ -261,10 +352,23 @@ describe('PDV de balcão', () => {
     expect(screen.queryByRole('button', { name: 'Enviar sem cobrar' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Cobrar ·/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
-    const cart = screen.getByRole('region', { name: 'Pedido balcão' });
-    expect(await within(cart).findByText('Pedido 55 enviado.')).toBeInTheDocument();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Forma de pagamento' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dinheiro' }));
+    fireEvent.change(within(dialog).getByLabelText('Valor recebido (opcional)'), { target: { value: '2' } });
+    expect(within(dialog).getByText(/Faltam R\$\s3,00/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /^Confirmar e enviar/ })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Valor recebido (opcional)'), { target: { value: '50' } });
+    expect(within(dialog).getByText(/Troco: R\$\s45,00/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Confirmar e enviar/ }));
+
+    expect(await findNotice(/Pedido 55 pago em Dinheiro e enviado\. Troco R\$\s45,00\./)).toBeInTheDocument();
+    expect(confirmExternalPayment).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'CASH', orderId: 55 }), expect.any(String));
     expect(onOpenAccount).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cobrar / imprimir' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Forma de pagamento' })).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimir' }));
     expect(onOpenAccount).toHaveBeenCalledWith({ kind: 'counter', id: 55, number: '55' });
   });
 
@@ -355,6 +459,8 @@ describe('PDV de balcão', () => {
     fireEvent.change(name, { target: { value: 'Ana' } });
     expect(screen.queryByText('Informe o nome do cliente')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
+    expect(createFloorOrder).not.toHaveBeenCalled();
+    payWith('PIX');
     await waitFor(() => {
       expect(createFloorOrder).toHaveBeenCalledWith(999, expect.objectContaining({
         customerName: 'Ana',
