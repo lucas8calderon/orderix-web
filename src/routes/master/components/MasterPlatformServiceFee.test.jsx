@@ -70,9 +70,9 @@ describe('MasterPlatformServiceFee', () => {
     expect(await screen.findByText(/Cobrança ligada nas lojas habilitadas/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Chave geral da cobrança'));
-    expect(updatePlatformServiceFeeGlobal).toHaveBeenCalledTimes(1);
-    expect(updatePlatformServiceFeeGlobal).not.toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(updatePlatformServiceFeeGlobal).toHaveBeenLastCalledWith({
       globallyEnabled: false,
+      defaultFeeAmount: 0.5,
     }));
   });
 

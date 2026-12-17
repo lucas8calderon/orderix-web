@@ -177,14 +177,7 @@ export default function MasterPlatformServiceFee() {
                   <Switch
                     checked={Boolean(settings.globallyEnabled)}
                     disabled={busy}
-                    onChange={(event) => {
-                      // Um segundo clique no seletor não pode desligar: era isso que apagava a chave segundos depois.
-                      if (!event.target.checked) {
-                        setSettings((current) => (current ? { ...current } : current));
-                        return;
-                      }
-                      applyGlobal(true);
-                    }}
+                    onChange={(event) => applyGlobal(event.target.checked)}
                     inputProps={{ 'aria-label': 'Chave geral da cobrança' }}
                   />
                 )}

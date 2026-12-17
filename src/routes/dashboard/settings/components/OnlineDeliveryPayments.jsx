@@ -115,6 +115,22 @@ export function OnlineDeliveryPayments({
   const publicKeyStored = Boolean(settings.pagbankCardPublicKeyConfigured);
 
   useEffect(() => {
+    if (mercadoPago) {
+      // Sem conta conectada (ex.: depois de desconectar), Pix e cartão online ligados impedem
+      // qualquer salvamento desta tela: o servidor recusa ligar sem credencial.
+      if (accessConfigured) {
+        setPixPausedForMissingToken(false);
+        return;
+      }
+      if (settings.onlinePixEnabled) {
+        onSettingChange('onlinePixEnabled', null, false);
+        setPixPausedForMissingToken(true);
+      }
+      if (settings.onlineCardEnabled) {
+        onSettingChange('onlineCardEnabled', null, false);
+      }
+      return;
+    }
     if (!pagbank && !asaas) {
       setPixPausedForMissingToken(false);
       return;
@@ -141,6 +157,8 @@ export function OnlineDeliveryPayments({
       onSettingChange('onlineCardEnabled', null, false);
     }
   }, [
+    mercadoPago,
+    accessConfigured,
     pagbank,
     asaas,
     tokenStored,

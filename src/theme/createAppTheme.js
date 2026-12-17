@@ -330,6 +330,11 @@ export function createAppTheme(mode = 'light') {
           color: 'primary',
         },
         styleOverrides: {
+          // index.css limita input a max-width: 100%; no Switch isso encolhe a área clicável (300% da base)
+          // e, com o seletor desligado, ela fica fora dele: o clique para ligar não chega ao input.
+          input: {
+            maxWidth: 'none',
+          },
           switchBase: {
             '&.Mui-checked': {
               color: 'var(--color-primary)',

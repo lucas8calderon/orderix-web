@@ -88,6 +88,33 @@ describe('OnlineDeliveryPayments', () => {
     expect(screen.getByText(/Conectar pelo botão substitui essas chaves/)).toBeInTheDocument();
   });
 
+  it('Mercado Pago desconectado com Pix e cartão ligados desliga os dois para a loja conseguir salvar', () => {
+    const onSettingChange = jest.fn();
+    renderSection({
+      mercadoPagoOauthAvailable: true,
+      deliveryOnlineProvider: 'MERCADOPAGO',
+      onlinePixEnabled: true,
+      onlineCardEnabled: true,
+    }, onSettingChange);
+    expect(onSettingChange).toHaveBeenCalledWith('onlinePixEnabled', null, false);
+    expect(onSettingChange).toHaveBeenCalledWith('onlineCardEnabled', null, false);
+  });
+
+  it('Mercado Pago conectado mantém Pix e cartão ligados', () => {
+    const onSettingChange = jest.fn();
+    renderSection({
+      mercadoPagoOauthAvailable: true,
+      deliveryOnlineProvider: 'MERCADOPAGO',
+      mercadoPagoConnectionType: 'OAUTH',
+      mercadoPagoStoreAccessTokenConfigured: true,
+      mercadoPagoPublicKeyConfigured: true,
+      onlinePixEnabled: true,
+      onlineCardEnabled: true,
+    }, onSettingChange);
+    expect(onSettingChange).not.toHaveBeenCalledWith('onlinePixEnabled', null, false);
+    expect(onSettingChange).not.toHaveBeenCalledWith('onlineCardEnabled', null, false);
+  });
+
   it('loja conectada vê a conta e o botão Desconectar, sem campos de chave', () => {
     renderSection({
       mercadoPagoOauthAvailable: true,
