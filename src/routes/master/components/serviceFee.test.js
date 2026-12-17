@@ -17,6 +17,7 @@ describe('taxas de serviço', () => {
     expect(splitStatus({ splitStatus: 'READY', splitProven: false }).label).toContain('sem pagamento confirmado');
     expect(splitStatus({ splitStatus: 'READY', splitProven: true }).label).toBe('Confirmado');
     expect(splitStatus({ splitStatus: 'OAUTH_EXPIRED', splitProven: true }).label).toBe('Conexão vencida');
+    expect(splitStatus({ splitStatus: 'RECONNECT_REQUIRED', splitProven: true }).label).toBe('Reconectar no aplicativo atual');
   });
 
   it('mostra os dias sem receita', () => {

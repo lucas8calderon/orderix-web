@@ -47,7 +47,7 @@ describe('MasterPlatformServiceFee', () => {
     updateStorePlatformServiceFee.mockResolvedValue({ storeId: 7, enabled: true, feeAmount: null });
   });
 
-  it('grava a chave geral e a loja conectada no clique, sem diálogo', async () => {
+  it('grava só a chave geral no clique, sem ligar as lojas', async () => {
     getPlatformServiceFeeSettings
       .mockResolvedValueOnce({ ...baseSettings, stores: [{ ...baseSettings.stores[0] }] })
       .mockResolvedValueOnce({
@@ -65,12 +65,9 @@ describe('MasterPlatformServiceFee', () => {
         globallyEnabled: true,
         defaultFeeAmount: 0.5,
       });
-      expect(updateStorePlatformServiceFee).toHaveBeenCalledWith(7, {
-        enabled: true,
-        feeAmount: null,
-      });
     });
-    expect(await screen.findByText(/Cobrança ligada em todas as lojas/)).toBeInTheDocument();
+    expect(updateStorePlatformServiceFee).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Cobrança ligada nas lojas habilitadas/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText('Chave geral da cobrança'));
     expect(updatePlatformServiceFeeGlobal).toHaveBeenCalledTimes(1);

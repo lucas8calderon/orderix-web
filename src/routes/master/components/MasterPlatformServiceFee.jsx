@@ -92,35 +92,16 @@ export default function MasterPlatformServiceFee() {
   const applyGlobal = (enabled) => {
     if (saving.current) return;
     const previous = settings;
-    const turnOn = enabled
-      ? (previous?.stores || []).filter((row) => !row.enabled)
-      : [];
-    setSettings((current) => {
-      if (!current) return current;
-      if (!enabled) return { ...current, globallyEnabled: false };
-      const ids = new Set(turnOn.map((row) => row.storeId));
-      const stores = (current.stores || []).map((row) => (
-        ids.has(row.storeId) ? { ...row, enabled: true, configured: true } : row
-      ));
-      return {
-        ...current,
-        globallyEnabled: true,
-        stores,
-        enabledStores: stores.filter((row) => row.enabled).length,
-      };
-    });
-    run(async () => {
-      await updatePlatformServiceFeeGlobal({
+    // A chave geral não liga lojas: cada loja entra pela própria chave, uma de cada vez.
+    setSettings((current) => (current ? { ...current, globallyEnabled: enabled } : current));
+    run(
+      () => updatePlatformServiceFeeGlobal({
         globallyEnabled: enabled,
         defaultFeeAmount: previous.defaultFeeAmount,
-      });
-      await Promise.all(turnOn.map((row) => updateStorePlatformServiceFee(row.storeId, {
-        enabled: true,
-        feeAmount: row.customFee ? row.feeAmount : null,
-      })));
-    }, enabled
-      ? 'Cobrança ligada em todas as lojas.'
-      : 'Cobrança desligada em todos os estabelecimentos.'
+      }),
+      enabled
+        ? 'Cobrança ligada nas lojas habilitadas.'
+        : 'Cobrança desligada em todos os estabelecimentos.'
     ).then((ok) => {
       if (!ok) setSettings(previous);
     });

@@ -15,6 +15,7 @@ const SPLIT_STATUS = {
   READY: { label: 'Conectado, sem pagamento confirmado', color: 'info' },
   OAUTH_MISSING: { label: 'Falta conectar o Mercado Pago', color: 'warning' },
   OAUTH_EXPIRED: { label: 'Conexão vencida', color: 'warning' },
+  RECONNECT_REQUIRED: { label: 'Reconectar no aplicativo atual', color: 'warning' },
   SELLER_IS_APP_OWNER: { label: 'Conectado na conta da Weper', color: 'warning' },
   PROVIDER_NOT_SUPPORTED: { label: 'Provedor sem split', color: 'default' },
 };
