@@ -17,6 +17,7 @@ import {
 } from '../../../../services/deliveryRouteApi';
 import { readRouteSecret } from '../../../../services/deliveryRouteSecrets';
 import { openRouteSheetPrint } from '../../../../printing/routeSheetPrint';
+import { copyText } from '../../../../commons/clipboard';
 
 const STATUS_LABEL = {
   DRAFT: 'Rascunho',
@@ -89,10 +90,9 @@ export function DeliveryRoutesPanel({ open, onClose, onChanged }) {
 
   const copyLink = async () => {
     if (!secret?.publicUrl) return;
-    try {
-      await navigator.clipboard.writeText(secret.publicUrl);
+    if (await copyText(secret.publicUrl)) {
       setError('');
-    } catch {
+    } else {
       setError('Não foi possível copiar o link.');
     }
   };

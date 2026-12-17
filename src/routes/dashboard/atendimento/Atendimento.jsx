@@ -40,13 +40,18 @@ export function Atendimento() {
   const [accountRefresh, setAccountRefresh] = useState(0);
   const [floorVersion, setFloorVersion] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [cashState, setCashState] = useState({ known: false, open: false, version: 0 });
+  const [cashState, setCashState] = useState({ known: false, open: false, openedAt: null, version: 0 });
   const [openOrdersToken, setOpenOrdersToken] = useState(0);
   const refreshTimerRef = useRef(null);
   // Usuário de caixa só lança produtos com o caixa aberto (o backend também valida).
   const cashBlocked = isCashier(getCurrentUser()) && cashState.known && !cashState.open;
   const handleCashChange = useCallback((session) => {
-    setCashState((current) => ({ known: true, open: Boolean(session), version: current.version + 1 }));
+    setCashState((current) => ({
+      known: true,
+      open: Boolean(session),
+      openedAt: session?.openedAt || null,
+      version: current.version + 1,
+    }));
   }, []);
 
   useEffect(() => () => {
@@ -135,7 +140,7 @@ export function Atendimento() {
         </div>
 
         <div role="tabpanel" id="service-panel-counter" aria-labelledby="service-tab-counter" hidden={tab !== 'counter'} className="atendimento-section atendimento-section--pos">
-          <CounterSales active={tab === 'counter'} cashClosed={cashState.known && !cashState.open} cashBlocked={cashBlocked} onOpenAccount={setAccountTarget} onCountChange={countSetter('counter')} floorVersion={floorVersion} openOrdersToken={openOrdersToken} />
+          <CounterSales active={tab === 'counter'} cashClosed={cashState.known && !cashState.open} cashBlocked={cashBlocked} cashOpenedAt={cashState.openedAt} onOpenAccount={setAccountTarget} onCountChange={countSetter('counter')} floorVersion={floorVersion} openOrdersToken={openOrdersToken} />
         </div>
 
         <div role="tabpanel" id="service-panel-customer" aria-labelledby="service-tab-customer" hidden={tab !== 'customer'} className="atendimento-section">

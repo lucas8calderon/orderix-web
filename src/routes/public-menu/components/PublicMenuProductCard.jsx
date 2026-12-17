@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
-import { defaultMenuImage } from '../../dashboard/menu/utils/defaultMenuImage';
+import MenuItemPlaceholder from '../../../commons/menuPlaceholder/MenuItemPlaceholder';
 import { activeVariations, formatProductPrice } from '../../dashboard/menu/utils/productVariations';
 import { fromPrice, highestPrices } from '../../dashboard/menu/utils/mandatoryChoices';
 
@@ -13,6 +13,7 @@ function formatPrice(value) {
 export default function PublicMenuProductCard({
   product,
   imageSrc,
+  categoryName,
   selected,
   quantity,
   onSelect,
@@ -32,10 +33,10 @@ export default function PublicMenuProductCard({
   const variations = activeVariations(product);
   const groups = product.mandatoryGroups || [];
   const pricedFrom = highestPrices(product).length ? fromPrice(product) : null;
-  const [photoSrc, setPhotoSrc] = useState(imageSrc);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setPhotoSrc(imageSrc);
+    setFailed(false);
   }, [imageSrc]);
 
   return (
@@ -47,17 +48,19 @@ export default function PublicMenuProductCard({
       ].filter(Boolean).join(' ')}
     >
       <div className="public-menu-product-media">
-        <img
-          src={photoSrc}
-          alt=""
-          className="public-menu-product-image"
-          loading={priority ? 'eager' : 'lazy'}
-          decoding="async"
-          fetchPriority={priority ? 'high' : 'auto'}
-          onError={() => {
-            setPhotoSrc((current) => (current === defaultMenuImage ? current : defaultMenuImage));
-          }}
-        />
+        {imageSrc && !failed ? (
+          <img
+            src={imageSrc}
+            alt=""
+            className="public-menu-product-image"
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : 'auto'}
+            onError={() => setFailed(true)}
+          />
+        ) : (
+          <MenuItemPlaceholder categoryName={categoryName} productName={name} />
+        )}
       </div>
       <div className="public-menu-product-body">
         <div className="public-menu-product-top">

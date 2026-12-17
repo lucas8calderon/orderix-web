@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import { formatCurrency } from '../../../services/accessControl';
-import { defaultMenuImage } from '../../dashboard/menu/utils/defaultMenuImage';
+import MenuItemPlaceholder from '../../../commons/menuPlaceholder/MenuItemPlaceholder';
+import { isUserProvidedImage } from '../../dashboard/menu/utils/defaultMenuImage';
 import { formatProductPrice } from '../../dashboard/menu/utils/productVariations';
 import {
   productHighlightBadge,
@@ -9,17 +10,24 @@ import {
   resolveDeliveryImage,
 } from '../utils/resolveDeliveryImage';
 
-export default function DeliveryProductCard({ product, disabled, onOpen, priority = false }) {
+export default function DeliveryProductCard({
+  product,
+  categoryName,
+  disabled,
+  onOpen,
+  priority = false,
+}) {
   const unavailable = product.isAvailable === false || product.sellable === false;
   const blocked = unavailable || disabled;
   const tags = productTags(product);
   const badge = productHighlightBadge(product);
-  const resolvedImage = resolveDeliveryImage(product.image);
-  const [imageSrc, setImageSrc] = useState(resolvedImage);
+  const hasPhoto = isUserProvidedImage(product.image);
+  const imageSrc = hasPhoto ? resolveDeliveryImage(product.image) : null;
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setImageSrc(resolvedImage);
-  }, [resolvedImage]);
+    setFailed(false);
+  }, [imageSrc]);
 
   return (
     <article
@@ -33,17 +41,19 @@ export default function DeliveryProductCard({ product, disabled, onOpen, priorit
         aria-label={unavailable ? `${product.name} indisponível` : `Ver ${product.name}`}
       >
         <div className="delivery-product-media">
-          <img
-            src={imageSrc}
-            alt=""
-            className="delivery-product-image"
-            loading={priority ? 'eager' : 'lazy'}
-            decoding="async"
-            fetchPriority={priority ? 'high' : 'auto'}
-            onError={() => {
-              setImageSrc((current) => (current === defaultMenuImage ? current : defaultMenuImage));
-            }}
-          />
+          {imageSrc && !failed ? (
+            <img
+              src={imageSrc}
+              alt=""
+              className="delivery-product-image"
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+              fetchPriority={priority ? 'high' : 'auto'}
+              onError={() => setFailed(true)}
+            />
+          ) : (
+            <MenuItemPlaceholder categoryName={categoryName} productName={product.name} />
+          )}
           {unavailable ? <span className="delivery-product-media-overlay" aria-hidden="true" /> : null}
           {badge ? <span className="delivery-product-badge">{badge}</span> : null}
         </div>

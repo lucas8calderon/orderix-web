@@ -43,6 +43,7 @@ import {
   TRACKING_STATUS,
 } from './orderTrackingConfig';
 import ServiceFeeLine from './components/ServiceFeeLine';
+import { copyText } from '../../commons/clipboard';
 
 function StatusIcon({ name, className }) {
   const props = { className, fontSize: 'inherit', 'aria-hidden': true };
@@ -108,11 +109,7 @@ export default function DeliveryTrackingView({
 
   const handleCopyAddress = async () => {
     if (!storeAddress) return;
-    try {
-      await navigator.clipboard.writeText(storeAddress);
-    } catch {
-      /* ignore */
-    }
+    await copyText(storeAddress);
     setCopyToast(true);
   };
 

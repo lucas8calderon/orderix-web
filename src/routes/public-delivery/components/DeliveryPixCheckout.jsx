@@ -20,6 +20,7 @@ import {
   isPixTerminal,
 } from '../../../services/deliveryPaymentService';
 import './DeliveryPixCheckout.css';
+import { copyText } from '../../../commons/clipboard';
 
 const TICK_MS = 1000;
 
@@ -130,11 +131,10 @@ export default function DeliveryPixCheckout({
 
   const copy = async () => {
     if (!copyCode) return;
-    try {
-      await navigator.clipboard.writeText(copyCode);
+    if (await copyText(copyCode)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       setCopied(false);
     }
   };

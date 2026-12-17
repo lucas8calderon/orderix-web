@@ -3,6 +3,7 @@ import { Alert, Box, Button, Dialog, DialogContent, TextField, Typography } from
 import { formatCurrency } from '../../../services/accessControl';
 import { reportManualPixPayment } from '../../../services/deliveryPaymentService';
 import { buildWhatsAppUrl } from '../orderTrackingConfig';
+import { copyText } from '../../../commons/clipboard';
 import './ManualPixCheckout.css';
 
 const STEPS = [
@@ -39,30 +40,7 @@ export function pixAmountToCopy(amount) {
   return number.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-export async function copyText(value) {
-  const text = String(value || '');
-  if (!text) return false;
-  if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      /* segue para o campo temporário */
-    }
-  }
-  const input = document.createElement('textarea');
-  input.value = text;
-  input.setAttribute('readonly', '');
-  input.style.position = 'fixed';
-  input.style.top = '0';
-  input.style.left = '-9999px';
-  document.body.appendChild(input);
-  input.focus();
-  input.select();
-  const copied = document.execCommand('copy');
-  document.body.removeChild(input);
-  return copied;
-}
+export { copyText };
 
 export default function ManualPixCheckout({
   open = true,

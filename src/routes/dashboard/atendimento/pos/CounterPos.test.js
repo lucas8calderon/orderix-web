@@ -132,12 +132,12 @@ describe('PDV de balcão', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Aumentar Café' }));
     expect(screen.getByLabelText('Quantidade de Café')).toHaveTextContent('2');
-    expect(screen.getByRole('button', { name: /^Cobrar/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Enviar pedido/ })).toBeEnabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Diminuir Café' }));
     fireEvent.click(screen.getByRole('button', { name: 'Diminuir Café' }));
     expect(screen.queryByLabelText('Quantidade de Café')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Cobrar/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Enviar pedido/ })).toBeDisabled();
   });
 
   it('mostra categoria inativa com tag e não deixa adicionar os produtos', async () => {
@@ -207,15 +207,14 @@ describe('PDV de balcão', () => {
     await openCategory('Bebidas');
     fireEvent.click(await screen.findByRole('button', { name: 'Adicionar Café' }));
     fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
-    const finish = screen.getByRole('button', { name: /^Cobrar/ });
+    const finish = screen.getByRole('button', { name: /^Enviar pedido/ });
     fireEvent.click(finish);
     fireEvent.click(finish);
     expect(createFloorOrder).toHaveBeenCalledTimes(1);
 
     resolveRequest({ data: { orders: [{ id: 55 }] } });
-    await waitFor(() => {
-      expect(onOpenAccount).toHaveBeenCalledWith({ kind: 'counter', id: 55, number: '55' });
-    });
+    expect(await screen.findByRole('button', { name: 'Cobrar / imprimir' })).toBeInTheDocument();
+    expect(onOpenAccount).not.toHaveBeenCalled();
     expect(createFloorOrder).toHaveBeenCalledWith(999, expect.objectContaining({
       tableId: 999,
       waiterId: 999,
@@ -227,10 +226,10 @@ describe('PDV de balcão', () => {
     createFloorOrder.mockRejectedValue({ response: { data: { message: 'Sem estoque' } } });
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar Café' }));
     fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar sem cobrar' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sem estoque');
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
+    expect(await screen.findByText('Sem estoque')).toBeInTheDocument();
     expect(screen.getByLabelText('Quantidade de Café')).toBeInTheDocument();
-    expect(onOpenAccount).toHaveBeenCalledTimes(1);
+    expect(onOpenAccount).not.toHaveBeenCalled();
   });
 
   it('recupera o rascunho da loja e não mistura com outro estabelecimento', async () => {
@@ -253,13 +252,15 @@ describe('PDV de balcão', () => {
     expect(await screen.findByLabelText('Quantidade de Café')).toHaveTextContent('1');
   });
 
-  it('envia sem cobrar e mostra o número do pedido com atalho para cobrar', async () => {
+  it('tem um botão só: envia e mostra o número do pedido com atalho para cobrar', async () => {
     const onOpenAccount = jest.fn();
     renderPos({ onOpenAccount });
     await openCategory('Bebidas');
     fireEvent.click(await screen.findByRole('button', { name: 'Adicionar Café' }));
     fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar sem cobrar' }));
+    expect(screen.queryByRole('button', { name: 'Enviar sem cobrar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Cobrar ·/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
     const cart = screen.getByRole('region', { name: 'Pedido balcão' });
     expect(await within(cart).findByText('Pedido 55 enviado.')).toBeInTheDocument();
     expect(onOpenAccount).not.toHaveBeenCalled();
@@ -331,7 +332,7 @@ describe('PDV de balcão', () => {
     expect(name.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(note.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Cobrar/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
     expect(createFloorOrder).not.toHaveBeenCalled();
     expect(screen.getByText('Informe o nome do cliente')).toBeInTheDocument();
     expect(screen.getByLabelText('Quantidade de Café')).toHaveTextContent('1');
@@ -346,14 +347,14 @@ describe('PDV de balcão', () => {
     });
 
     fireEvent.change(name, { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar sem cobrar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     expect(createFloorOrder).not.toHaveBeenCalled();
     expect(screen.getByText('Informe o nome do cliente')).toBeInTheDocument();
 
     fireEvent.change(name, { target: { value: 'Ana' } });
     expect(screen.queryByText('Informe o nome do cliente')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Enviar sem cobrar' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Enviar pedido/ }));
     await waitFor(() => {
       expect(createFloorOrder).toHaveBeenCalledWith(999, expect.objectContaining({
         customerName: 'Ana',
@@ -367,8 +368,7 @@ describe('PDV de balcão', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('O caixa está fechado');
     await openCategory('Bebidas');
     fireEvent.click(await screen.findByRole('button', { name: 'Adicionar Café' }));
-    expect(screen.getByRole('button', { name: /^Cobrar/ })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Enviar sem cobrar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Enviar pedido/ })).toBeDisabled();
     fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
     expect(createFloorOrder).not.toHaveBeenCalled();
   });

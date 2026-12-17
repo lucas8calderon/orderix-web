@@ -96,6 +96,47 @@ describe('pedidos abertos do balcão', () => {
     expect(onOpenAccount).toHaveBeenCalledWith({ kind: 'counter', id: 10, number: '10' });
   });
 
+  it('mostra em Pagos os pedidos cobrados e finalizados desde a abertura do caixa', async () => {
+    const cashOpenedAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    getTableAccount.mockResolvedValue({
+      data: {
+        orders: [
+          ...orders,
+          {
+            id: 20,
+            status: 'CLOSED',
+            customerName: 'Eva',
+            closedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+            products: [{ id: 6, name: 'Açaí', quantity: 1, value: 20 }],
+          },
+          {
+            id: 21,
+            status: 'CLOSED',
+            customerName: 'Caixa anterior',
+            closedAt: new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString(),
+            products: [{ id: 7, name: 'Água', quantity: 1, value: 4 }],
+          },
+        ],
+      },
+    });
+    const onCountChange = jest.fn();
+    render(<OpenCounterOrders visible cashOpenedAt={cashOpenedAt} onCountChange={onCountChange} />);
+
+    expect(await screen.findByText('Ana')).toBeInTheDocument();
+    expect(screen.queryByText('Eva')).not.toBeInTheDocument();
+    expect(onCountChange).toHaveBeenLastCalledWith(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pagos' }));
+    expect(screen.getByText('Eva')).toBeInTheDocument();
+    expect(screen.getByText('Carla')).toBeInTheDocument();
+    expect(screen.getByText('Finalizado')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pedido 20 finalizado' })).toBeDisabled();
+    expect(screen.queryByText('Caixa anterior')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Não pagos' }));
+    expect(screen.queryByText('Eva')).not.toBeInTheDocument();
+  });
+
   it('lista o pedido mais novo antes do mais velho', async () => {
     getTableAccount.mockResolvedValue({
       data: {

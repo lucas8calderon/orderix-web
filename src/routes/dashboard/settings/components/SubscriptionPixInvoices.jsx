@@ -5,6 +5,7 @@ import axios from 'axios';
 import '../../../../services/apiConfig';
 import { getCurrentUser } from '../../../../services/authService';
 import { formatPrice } from '../../../../config/pricingTiers';
+import { copyText } from '../../../../commons/clipboard';
 
 const STORE_ADMIN_ROLES = new Set(['ADMIN', 'STORE_ADMIN']);
 export const PIX_INVOICE_POLL_MS = 10000;
@@ -110,11 +111,10 @@ export function SubscriptionPixInvoices() {
 
   async function copyCode() {
     if (!open?.pix?.qrCode) return;
-    try {
-      await navigator.clipboard.writeText(open.pix.qrCode);
+    if (await copyText(open.pix.qrCode)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       setCopied(false);
     }
   }

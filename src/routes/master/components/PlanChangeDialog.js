@@ -15,6 +15,7 @@ import axios from 'axios';
 import '../../../services/apiConfig';
 import { formatCurrency } from '../../../services/accessControl';
 import { formatPlanDate, planChangeMessage, planLabel } from '../planChangeMessage';
+import { copyText } from '../../../commons/clipboard';
 
 function messageOf(error, fallback) {
   const text = error?.response?.data?.message;
@@ -75,13 +76,9 @@ export default function PlanChangeDialog({ storeId, onClose, onChanged }) {
       setError('Escolha o plano e a data para gerar a mensagem.');
       return;
     }
-    try {
-      if (!navigator.clipboard?.writeText) {
-        throw new Error('clipboard');
-      }
-      await navigator.clipboard.writeText(preview);
+    if (await copyText(preview)) {
       setCopied(true);
-    } catch (failure) {
+    } else {
       setError('Não foi possível copiar. Selecione o texto da mensagem e copie manualmente.');
     }
   }

@@ -53,6 +53,7 @@ import {
   transferAdminPayoutBatch,
   updateAdminPartnerStatus,
 } from '../service/partnersAdminService';
+import { copyText } from '../../../commons/clipboard';
 
 const STATUS_ACTIONS = [
   { status: 'ACTIVE', label: 'Ativar', variant: 'contained' },
@@ -232,10 +233,9 @@ function PartnerDetailDialog({ partnerId, onClose, onChanged, notify }) {
     : '';
 
   const copy = async (text) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       notify('Copiado para a área de transferência.');
-    } catch {
+    } else {
       notify('Não foi possível copiar automaticamente.', 'error');
     }
   };

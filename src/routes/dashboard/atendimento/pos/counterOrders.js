@@ -77,8 +77,31 @@ export function counterStatusLabel(order) {
 
 const SETTLED_PAYMENT_STATUSES = new Set(['APPROVED', 'PAID', 'PAID_EXTERNALLY']);
 
+/** Pedido de balcão finalizado: o fechamento da conta é a cobrança. */
+export function isClosedCounterOrder(order) {
+  return String(order?.status || '').toUpperCase() === 'CLOSED';
+}
+
 export function isCounterOrderPaid(order) {
+  if (isClosedCounterOrder(order)) return true;
   return SETTLED_PAYMENT_STATUSES.has(String(order?.paymentStatus || '').toUpperCase());
+}
+
+function startOfToday(now) {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  return today;
+}
+
+/**
+ * Finalizado desde a abertura do caixa (sem caixa aberto, desde o começo do dia).
+ * Sem data de fechamento, vale a data de criação.
+ */
+export function isClosedCounterOrderSince(order, since, now = Date.now()) {
+  if (!isClosedCounterOrder(order)) return false;
+  const start = parseApiDateTime(since) || startOfToday(now);
+  const closedAt = parseApiDateTime(order?.closedAt) || parseApiDateTime(order?.createdAt);
+  return Boolean(closedAt) && closedAt.getTime() >= start.getTime();
 }
 
 export function counterPaymentLabel(order) {

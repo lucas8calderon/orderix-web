@@ -20,7 +20,7 @@ import { useAvailabilityRefresh } from '../../commons/hooks/useAvailabilityRefre
 import { API_BASE_URL } from '../../services/apiConfig';
 import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
-import { defaultMenuImage, DEFAULT_MENU_IMAGE_PATH } from '../dashboard/menu/utils/defaultMenuImage';
+import { DEFAULT_MENU_IMAGE_PATH } from '../dashboard/menu/utils/defaultMenuImage';
 import PublicMenuProductCard from './components/PublicMenuProductCard';
 import SelectionStateFilter from './components/SelectionStateFilter';
 import SelectionBottomBar from './components/SelectionBottomBar';
@@ -34,7 +34,7 @@ import './PublicMenu.css';
 
 function resolvePublicImage(image) {
   if (!image || !String(image).trim() || image === DEFAULT_MENU_IMAGE_PATH) {
-    return defaultMenuImage;
+    return null;
   }
   const value = String(image).trim();
   if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('data:')) {
@@ -318,6 +318,7 @@ export default function PublicMenu() {
                     key={product.id}
                     product={product}
                     imageSrc={resolvePublicImage(product.image)}
+                    categoryName={category.name}
                     priority={categoryIndex === 0 && productIndex < 3}
                     selected={selection.isSelected(product.id)}
                     quantity={selection.quantityOf(product.id)}

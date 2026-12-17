@@ -1,6 +1,7 @@
 import { WeperMark } from '../../home/components/WeperMark';
 import { Check, MessageCircle, Share2 } from 'lucide-react';
 import { WHATSAPP_NUMBER } from '../../home/landingAssets';
+import { copyText } from '../../../commons/clipboard';
 
 /**
  * Cabeçalho do Hub: logo, slogan, introdução e ícones de segmentos
@@ -23,8 +24,7 @@ export default function HubHeader() {
       if (navigator.share) {
         await navigator.share(shareData);
       } else {
-        await navigator.clipboard.writeText(shareData.url);
-        alert('Link copiado para a área de transferência!');
+        if (await copyText(shareData.url)) alert('Link copiado para a área de transferência!');
       }
     } catch (error) {
       // Usuário cancelou ou erro - não fazer nada

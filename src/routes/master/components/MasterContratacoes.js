@@ -24,6 +24,7 @@ import '../../../services/apiConfig';
 import { PageHeader } from '../../../commons/components/PageHeader';
 import { PLANS, formatCurrency, formatPlanSummary } from '../../../services/accessControl';
 import { operationalWhatsAppLink } from '../../../services/subscriptionLead';
+import { copyText } from '../../../commons/clipboard';
 
 const STATUS_LABEL = {
   CAPTURED: 'Lead capturado',
@@ -115,10 +116,9 @@ export function MasterContratacoes() {
   }
 
   async function copyWhatsApp(row) {
-    try {
-      await navigator.clipboard.writeText(row.whatsapp);
+    if (await copyText(row.whatsapp)) {
       setNotice('WhatsApp copiado.');
-    } catch {
+    } else {
       setNotice('Não foi possível copiar o WhatsApp.');
     }
   }

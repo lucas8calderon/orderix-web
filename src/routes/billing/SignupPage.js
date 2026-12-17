@@ -26,6 +26,7 @@ import {
 import '../home/styles/Rebrand.css';
 import '../../commons/commercial/commercial.css';
 import './SignupPage.css';
+import { copyText } from '../../commons/clipboard';
 
 export const SIGNUP_PIX_POLL_MS = 5000;
 const SIGNUP_RESULT_STORAGE_KEY = 'weper.signupResult';
@@ -506,11 +507,10 @@ export default function SignupPage() {
   }
 
   async function copyPix() {
-    try {
-      await navigator.clipboard.writeText(pixFields.pixPayload);
+    if (await copyText(pixFields.pixPayload)) {
       setCopyState('done');
       window.setTimeout(() => setCopyState(''), 4000);
-    } catch {
+    } else {
       setCopyState('failed');
     }
   }

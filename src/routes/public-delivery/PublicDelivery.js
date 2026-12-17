@@ -88,6 +88,8 @@ import {
 import { deliveryChangeForError, deliveryChangeForPayload } from './utils/deliveryChange';
 import { orderItemPayload, prepareCartForCheckout } from './utils/checkoutItems';
 import { productTags, resolveDeliveryImage } from './utils/resolveDeliveryImage';
+import MenuItemPlaceholder from '../../commons/menuPlaceholder/MenuItemPlaceholder';
+import { isUserProvidedImage } from '../dashboard/menu/utils/defaultMenuImage';
 import DeliveryAddressGate from './components/DeliveryAddressGate';
 import { listPublicNeighborhoods } from '../../services/deliveryNeighborhoodService';
 import {
@@ -110,6 +112,10 @@ import LoyaltyCartSection from './loyalty/LoyaltyCartSection';
 import { readSelectedReward, useDeliveryLoyalty, writeSelectedReward } from './loyalty/useDeliveryLoyalty';
 import './PublicDelivery.css';
 import './components/DeliveryCheckout.css';
+
+function categoryLabelForIcon(category) {
+  return [category?.parentName, category?.name].filter(Boolean).join(' ');
+}
 
 const emptyCheckout = {
   customerName: '',
@@ -592,6 +598,17 @@ export default function PublicDelivery() {
   const { activeId, scrollToCategory } = useCategoryScrollSpy(categoryIds, {
     enabled: !loading && !query.trim() && categoryIds.length > 0,
   });
+
+  const categoryNameByProduct = useMemo(() => {
+    const names = new Map();
+    (catalog?.categories || []).forEach((category) => {
+      const name = categoryLabelForIcon(category);
+      (category.products || []).forEach((product) => {
+        if (!names.has(product.id)) names.set(product.id, name);
+      });
+    });
+    return names;
+  }, [catalog]);
 
   const featuredProducts = useMemo(() => collectFeaturedProducts(catalog), [catalog]);
   const promoBanners = useMemo(() => collectPromoBanners(catalog), [catalog]);
@@ -1098,7 +1115,7 @@ export default function PublicDelivery() {
               />
             ) : null}
 
-            {!query.trim() ? <DeliveryFeaturedRow products={featuredProducts} disabled={Boolean(closed)} onOpen={openProduct} /> : null}
+            {!query.trim() ? <DeliveryFeaturedRow products={featuredProducts} categoryNameByProduct={categoryNameByProduct} disabled={Boolean(closed)} onOpen={openProduct} /> : null}
             {!query.trim() ? <DeliveryPromoBanners banners={promoBanners} /> : null}
 
             <main className="delivery-menu-content">
@@ -1136,6 +1153,7 @@ export default function PublicDelivery() {
                         <DeliveryProductCard
                           key={product.id}
                           product={product}
+                          categoryName={categoryLabelForIcon(category)}
                           disabled={Boolean(closed)}
                           onOpen={openProduct}
                           priority={categoryIndex === 0 && productIndex < 3}
@@ -1242,7 +1260,14 @@ export default function PublicDelivery() {
         {selected ? (
           <>
             <div className="delivery-sheet-media">
-              <img src={resolveDeliveryImage(selected.image)} alt={selected.name} loading="lazy" />
+              {isUserProvidedImage(selected.image) ? (
+                <img src={resolveDeliveryImage(selected.image)} alt={selected.name} loading="lazy" />
+              ) : (
+                <MenuItemPlaceholder
+                  categoryName={categoryNameByProduct.get(selected.id)}
+                  productName={selected.name}
+                />
+              )}
             </div>
             <DialogTitle className="delivery-sheet-title">{selected.name}</DialogTitle>
             <DialogContent className="delivery-sheet-content">

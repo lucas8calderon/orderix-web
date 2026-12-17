@@ -25,6 +25,7 @@ import { CLEARED_STORE_PHONE, formatStoreWhatsAppInput } from '../../../../utils
 import { SettingsSectionCard } from './SettingsSectionCard';
 import { DeliveryNeighborhoodsSection } from './DeliveryNeighborhoodsSection';
 import { DeliveryDistanceSection } from './DeliveryDistanceSection';
+import { copyText } from '../../../../commons/clipboard';
 
 function ChannelPaymentOptions({
   title,
@@ -130,11 +131,10 @@ export const DeliverySettingsCard = React.memo(function DeliverySettingsCard({
 
   const handleCopy = async () => {
     if (!publicUrl) return;
-    try {
-      await navigator.clipboard.writeText(publicUrl);
+    if (await copyText(publicUrl)) {
       setCopyHint('Link copiado');
       onToast?.('Link do Delivery copiado.', 'success');
-    } catch {
+    } else {
       setCopyHint('Não foi possível copiar');
       onToast?.('Não foi possível copiar o link do Delivery.', 'error');
     }

@@ -70,7 +70,7 @@ test('teste apresenta instruções, falha de impressão e relatório copiável s
   expect(screen.getByRole('alert')).toHaveTextContent(/Não foi possível enviar a comanda/);
   fireEvent.click(screen.getByRole('button', { name: 'Copiar relatório de teste' }));
   expect((await screen.findByLabelText('Relatório para suporte')).value).toContain('"state": "error"');
-  expect(screen.getByRole('status')).toHaveTextContent(/copie o relatório/i);
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/copie o relatório/i));
 });
 test('a bobina 58 mm fica neste navegador e a comanda sai em 58 mm', () => {
   saveSession('test', { storeId: 3 });

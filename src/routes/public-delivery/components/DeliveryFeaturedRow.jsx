@@ -1,7 +1,9 @@
 import { formatCurrency } from '../../../services/accessControl';
+import MenuItemPlaceholder from '../../../commons/menuPlaceholder/MenuItemPlaceholder';
+import { isUserProvidedImage } from '../../dashboard/menu/utils/defaultMenuImage';
 import { productHighlightBadge, resolveDeliveryImage } from '../utils/resolveDeliveryImage';
 
-export default function DeliveryFeaturedRow({ products, disabled, onOpen }) {
+export default function DeliveryFeaturedRow({ products, categoryNameByProduct, disabled, onOpen }) {
   if (!products?.length) return null;
 
   return (
@@ -22,7 +24,14 @@ export default function DeliveryFeaturedRow({ products, disabled, onOpen }) {
               disabled={blocked}
             >
               <div className="delivery-featured-media">
-                <img src={resolveDeliveryImage(product.image)} alt="" loading="lazy" decoding="async" />
+                {isUserProvidedImage(product.image) ? (
+                  <img src={resolveDeliveryImage(product.image)} alt="" loading="lazy" decoding="async" />
+                ) : (
+                  <MenuItemPlaceholder
+                    categoryName={categoryNameByProduct?.get(product.id)}
+                    productName={product.name}
+                  />
+                )}
                 {badge ? <span className="delivery-product-badge">{badge}</span> : null}
               </div>
               <strong className="delivery-featured-name">{product.name}</strong>

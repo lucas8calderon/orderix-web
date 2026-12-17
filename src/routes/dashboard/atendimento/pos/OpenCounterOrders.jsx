@@ -13,13 +13,14 @@ import {
   counterStatusLabel,
   elapsedLabel,
   isActiveCounterSale,
+  isClosedCounterOrderSince,
   isDeliveryChannelOrder,
   isOpenCounterOrder,
   matchesCounterPaymentFilter,
   sortCounterOrdersNewestFirst,
 } from './counterOrders';
 
-export function OpenCounterOrders({ visible = true, floorVersion = 0, onCountChange, onOpenAccount }) {
+export function OpenCounterOrders({ visible = true, floorVersion = 0, cashOpenedAt = null, onCountChange, onOpenAccount }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,7 +36,8 @@ export function OpenCounterOrders({ visible = true, floorVersion = 0, onCountCha
       .then((response) => {
         if (cancelled) return;
         const list = response.data?.orders || [];
-        setOrders(list.filter((order) => isOpenCounterOrder(order) && !isDeliveryChannelOrder(order)));
+        // Finalizados ficam guardados para o filtro Pagos: cobrar o balcão fecha o pedido.
+        setOrders(list.filter((order) => !isDeliveryChannelOrder(order)));
         setError('');
       })
       .catch((err) => {
@@ -56,19 +58,27 @@ export function OpenCounterOrders({ visible = true, floorVersion = 0, onCountCha
     };
   }, [visible, floorVersion]);
 
-  const activeCount = useMemo(() => orders.filter(isActiveCounterSale).length, [orders]);
+  const listed = useMemo(() => orders.filter(isOpenCounterOrder), [orders]);
+  const activeCount = useMemo(() => listed.filter(isActiveCounterSale).length, [listed]);
   useEffect(() => {
     onCountChange?.(activeCount);
   }, [activeCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered = useMemo(() => {
-    const source = filter === 'cancelled'
-      ? orders.filter((order) => String(order?.status || '').toUpperCase() === 'CANCELLED')
-      : orders.filter(isActiveCounterSale);
+    let source;
+    if (filter === 'cancelled') {
+      source = listed.filter((order) => String(order?.status || '').toUpperCase() === 'CANCELLED');
+    } else {
+      source = listed.filter(isActiveCounterSale);
+      // Em Pagos entram também os cobrados e finalizados desde a abertura do caixa.
+      if (paymentFilter === 'paid') {
+        source = source.concat(orders.filter((order) => isClosedCounterOrderSince(order, cashOpenedAt)));
+      }
+    }
     return sortCounterOrdersNewestFirst(source
       .filter((order) => matchesCounterPaymentFilter(order, paymentFilter))
       .filter((order) => counterOrderMatches(order, query)));
-  }, [orders, filter, paymentFilter, query]);
+  }, [orders, listed, filter, paymentFilter, query, cashOpenedAt]);
 
   const emptyCopy = paymentFilter === 'paid'
     ? (filter === 'cancelled'
@@ -77,8 +87,10 @@ export function OpenCounterOrders({ visible = true, floorVersion = 0, onCountCha
         description: 'Cancelamentos das últimas 24 horas que já tinham sido cobrados aparecem aqui.',
       }
       : {
-        title: 'Nenhum pedido pago em aberto',
-        description: 'Pedidos em aberto que já foram cobrados aparecem aqui. Os fechados continuam fora desta lista.',
+        title: 'Nenhum pedido pago',
+        description: cashOpenedAt
+          ? 'Pedidos cobrados desde a abertura do caixa aparecem aqui.'
+          : 'Pedidos cobrados hoje aparecem aqui.',
       })
     : paymentFilter === 'unpaid'
       ? (filter === 'cancelled'
@@ -146,16 +158,21 @@ export function OpenCounterOrders({ visible = true, floorVersion = 0, onCountCha
             const status = counterStatusLabel(order);
             const payment = counterPaymentLabel(order);
             const cancelled = String(order.status || '').toUpperCase() === 'CANCELLED';
+            const closed = String(order.status || '').toUpperCase() === 'CLOSED';
             const total = accountSubtotal({ orders: [order] });
             const items = countAccountItems({ orders: [order] });
-            const elapsed = elapsedLabel(order.createdAt || order.openedAt);
+            const elapsed = closed ? '' : elapsedLabel(order.createdAt || order.openedAt);
             return (
               <Grid item key={order.id} xs={12} sm={6} md={4} lg={3}>
                 <Card elevation={0} sx={{ borderRadius: '16px', border: '1px solid var(--color-border)', height: '100%' }}>
                   <CardActionArea
-                    disabled={cancelled}
+                    disabled={cancelled || closed}
                     onClick={() => onOpenAccount?.({ kind: 'counter', id: order.id, number: orderNumberLabel(order) })}
-                    aria-label={cancelled ? `Pedido ${orderNumberLabel(order)} cancelado` : `Abrir pedido ${orderNumberLabel(order)}`}
+                    aria-label={cancelled
+                      ? `Pedido ${orderNumberLabel(order)} cancelado`
+                      : closed
+                        ? `Pedido ${orderNumberLabel(order)} finalizado`
+                        : `Abrir pedido ${orderNumberLabel(order)}`}
                     sx={{ height: '100%', alignItems: 'stretch' }}
                   >
                     <CardContent>

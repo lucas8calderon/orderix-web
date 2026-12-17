@@ -17,6 +17,7 @@ import {
   thermalEnabled,
   writeThermalPaper,
 } from './thermalPrint';
+import { copyText } from '../commons/clipboard';
 
 function receiptEstimateOptions() {
   return getDeliverySettings()
@@ -110,8 +111,8 @@ export function ThermalPrintPanel({ account, placeLabel = '' }) {
     const text = diagnosticReport({ result, notes, attempt, paper });
     setReport(text);
     setTone('info');
-    try { await navigator.clipboard.writeText(text); setMessage('Relatório copiado. Envie para o suporte Weper.'); }
-    catch { setMessage('Selecione e copie o relatório abaixo para enviar ao suporte.'); }
+    if (await copyText(text)) setMessage('Relatório copiado. Envie para o suporte Weper.');
+    else setMessage('Selecione e copie o relatório abaixo para enviar ao suporte.');
   };
   const narrow = paper === THERMAL_PAPER_58;
   const choosePaper = (value) => {

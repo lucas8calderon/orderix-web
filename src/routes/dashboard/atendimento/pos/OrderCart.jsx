@@ -222,6 +222,11 @@ export function OrderCart({
         >
           {saving ? 'Enviando...' : primary.label}
         </Button>
+        {primary.hint ? (
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, textAlign: 'center' }}>
+            {primary.hint}
+          </Typography>
+        ) : null}
         {secondary ? (
           <>
             <Button

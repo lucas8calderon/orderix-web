@@ -9,15 +9,9 @@ import {
 } from '../../../commons/marketing/promoArt';
 import { buildDeliveryUrl } from '../../../services/deliveryService';
 import { getLoyaltyProducts } from '../../../services/loyaltyService';
+import { copyText } from '../../../commons/clipboard';
 
-async function copy(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch (error) {
-    return false;
-  }
-}
+const copy = copyText;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const backgroundKey = (slug) => `weper.firstPurchase.artBackground.${slug || 'loja'}`;

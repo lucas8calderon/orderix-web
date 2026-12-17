@@ -21,6 +21,7 @@ import {
   registerCrmInstagramResponse,
   scheduleCrmInstagramFollowUp,
 } from '../service/crmService';
+import { copyText } from '../../../../commons/clipboard';
 
 export function CrmInstagramOutreachDialog({ open, lead, onClose, onUpdated }) {
   const dialogProps = useDialogResponsiveProps();
@@ -72,8 +73,7 @@ export function CrmInstagramOutreachDialog({ open, lead, onClose, onUpdated }) {
     setError('');
     setNotice('');
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('Não foi possível copiar automaticamente.');
-      await navigator.clipboard.writeText(message);
+      if (!(await copyText(message))) throw new Error('Não foi possível copiar automaticamente.');
       const { data } = await recordCrmInstagramEvent(lead.id, 'COPIED');
       applyLead(data);
       setNotice('Mensagem copiada. Cole no Instagram. Isso ainda não é envio.');

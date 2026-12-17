@@ -2,6 +2,7 @@ import {
   counterPaymentLabel,
   elapsedLabel,
   isActiveCounterSale,
+  isClosedCounterOrderSince,
   isCounterOrderPaid,
   isOpenCounterOrder,
   sortCounterOrdersNewestFirst,
@@ -32,8 +33,25 @@ describe('pedidos de balcão', () => {
     expect(isCounterOrderPaid({ paymentStatus: 'FAILED' })).toBe(false);
     expect(isCounterOrderPaid({ paymentStatus: 'PENDING_CONFIRMATION' })).toBe(false);
     expect(isCounterOrderPaid({})).toBe(false);
+    expect(isCounterOrderPaid({ status: 'CLOSED' })).toBe(true);
     expect(counterPaymentLabel({ paymentStatus: 'PAID' }).label).toBe('Pago');
     expect(counterPaymentLabel({ status: 'ACTIVE' }).label).toBe('Não pago');
+  });
+
+  it('separa os finalizados desde a abertura do caixa ou do começo do dia', () => {
+    const now = new Date(2026, 11, 17, 15, 0, 0).getTime();
+    const cashOpenedAt = new Date(2026, 11, 17, 11, 51, 0).toISOString();
+    const at = (hour) => new Date(2026, 11, 17, hour, 0, 0).toISOString();
+    expect(isClosedCounterOrderSince({ status: 'CLOSED', closedAt: at(12) }, cashOpenedAt, now)).toBe(true);
+    expect(isClosedCounterOrderSince({ status: 'CLOSED', closedAt: at(10) }, cashOpenedAt, now)).toBe(false);
+    expect(isClosedCounterOrderSince({ status: 'CLOSED', createdAt: at(13) }, cashOpenedAt, now)).toBe(true);
+    expect(isClosedCounterOrderSince({ status: 'ACTIVE', closedAt: at(12) }, cashOpenedAt, now)).toBe(false);
+    expect(isClosedCounterOrderSince({ status: 'CLOSED' }, cashOpenedAt, now)).toBe(false);
+    expect(isClosedCounterOrderSince({ status: 'CLOSED', closedAt: at(1) }, null, now)).toBe(true);
+    expect(isClosedCounterOrderSince({
+      status: 'CLOSED',
+      closedAt: new Date(2026, 11, 16, 23, 0, 0).toISOString(),
+    }, null, now)).toBe(false);
   });
 
   it('ordena do pedido mais novo para o mais velho', () => {

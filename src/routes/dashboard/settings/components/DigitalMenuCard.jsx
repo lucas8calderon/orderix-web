@@ -17,6 +17,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { buildPublicMenuUrl } from '../../../../services/publicMenuService';
 import { QrDownloadControls } from '../../../../commons/qr/QrDownloadControls';
 import { SettingsSectionCard } from './SettingsSectionCard';
+import { copyText } from '../../../../commons/clipboard';
 
 export const DigitalMenuCard = React.memo(function DigitalMenuCard({
   settings,
@@ -35,11 +36,10 @@ export const DigitalMenuCard = React.memo(function DigitalMenuCard({
 
   const handleCopy = async () => {
     if (!publicUrl) return;
-    try {
-      await navigator.clipboard.writeText(publicUrl);
+    if (await copyText(publicUrl)) {
       setCopyHint('Link copiado');
       onToast?.('Link do cardápio copiado.', 'success');
-    } catch {
+    } else {
       setCopyHint('Não foi possível copiar');
       onToast?.('Não foi possível copiar o link do cardápio.', 'error');
     }

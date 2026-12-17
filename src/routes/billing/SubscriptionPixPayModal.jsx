@@ -5,6 +5,7 @@ import axios from 'axios';
 import '../../services/apiConfig';
 import { formatDateTime, formatMoney } from './subscriptionBillingModel';
 import './SubscriptionPixPayModal.css';
+import { copyText } from '../../commons/clipboard';
 
 export const PIX_POLL_MS = 10000;
 
@@ -156,11 +157,10 @@ export function SubscriptionPixPayModal({
 
   async function copyCode() {
     if (!pix?.qrCode || busy) return;
-    try {
-      await navigator.clipboard.writeText(pix.qrCode);
+    if (await copyText(pix.qrCode)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       setCopied(false);
     }
   }

@@ -5,7 +5,7 @@ import { OpenCounterOrders } from '../pos/OpenCounterOrders';
 
 export { isOpenCounterOrder } from '../pos/counterOrders';
 
-export function CounterSales({ onOpenAccount, onCountChange, floorVersion = 0, active = true, cashClosed = false, cashBlocked = false, openOrdersToken = 0 }) {
+export function CounterSales({ onOpenAccount, onCountChange, floorVersion = 0, active = true, cashClosed = false, cashBlocked = false, cashOpenedAt = null, openOrdersToken = 0 }) {
   const [mode, setMode] = useState('sale');
   const [openCount, setOpenCount] = useState(0);
   const [sentVersion, setSentVersion] = useState(0);
@@ -54,6 +54,7 @@ export function CounterSales({ onOpenAccount, onCountChange, floorVersion = 0, a
       <div hidden={mode !== 'orders'}>
         <OpenCounterOrders
           visible
+          cashOpenedAt={cashOpenedAt}
           floorVersion={floorVersion + sentVersion}
           onCountChange={handleCount}
           onOpenAccount={onOpenAccount}

@@ -237,7 +237,7 @@ export function CounterPos({
     if (value.trim()) setNameError('');
   };
 
-  const submit = async (intent) => {
+  const submit = async () => {
     if (submitRef.current || !canSubmit || launchBlocked) return;
     if (target?.kind === 'counter' && !customerName.trim()) {
       setNameError('Informe o nome do cliente');
@@ -288,14 +288,9 @@ export function CounterPos({
       }
       onSent?.(created);
       const number = created?.id ? ` ${orderNumberLabel(created)}` : '';
-      if (intent === 'checkout' && created?.id) {
-        setLastOrder(null);
-        setLive(`Pedido${number} aberto para pagamento.`);
-        onOpenAccount?.({ kind: 'counter', id: created.id, number: orderNumberLabel(created) });
-      } else {
-        setLastOrder(created?.id ? created : null);
-        setLive(`Pedido${number} enviado.`);
-      }
+      // Um botão só, como em mesas e comandas: cobrar agora pelo aviso ou depois em Pedidos abertos.
+      setLastOrder(created?.id ? created : null);
+      setLive(`Pedido${number} enviado.`);
     } catch (err) {
       setError(err?.response?.data?.message || 'Não foi possível lançar o pedido. O carrinho foi mantido.');
     } finally {
@@ -304,7 +299,7 @@ export function CounterPos({
     }
   };
 
-  const primaryAction = isCounter ? () => submit('checkout') : () => submit('send');
+  const primaryAction = () => submit();
 
   useEffect(() => {
     const onKey = (event) => {
@@ -359,7 +354,13 @@ export function CounterPos({
 
   const totalLabel = formatCurrency(totals.total);
   const primary = isCounter
-    ? { label: `Cobrar · ${totalLabel}`, disabled: lines.length === 0 }
+    ? {
+        label: `Enviar pedido · ${totalLabel}`,
+        disabled: lines.length === 0,
+        hint: holdsKitchen
+          ? 'Fica em Pedidos abertos e só vai para a cozinha depois do pagamento.'
+          : 'Vai para a cozinha agora. Cobre na hora pelo aviso ou depois em Pedidos abertos.',
+      }
     : {
         label: customerCreate && lines.length === 0 ? 'Criar pedido' : `Enviar pedido · ${totalLabel}`,
         disabled: !canSubmit,
@@ -392,14 +393,6 @@ export function CounterPos({
       observation={observation}
       onObservation={setObservation}
       primary={primary}
-      secondary={isCounter ? {
-        label: 'Enviar sem cobrar',
-        hint: holdsKitchen
-          ? 'Fica em Pedidos abertos e só vai para a cozinha depois do pagamento.'
-          : 'Vai para a cozinha agora. Cobre depois em Pedidos abertos.',
-        disabled: lines.length === 0 || launchBlocked,
-        onClick: () => submit('send'),
-      } : null}
       draftHint={isCounter ? 'Rascunho salvo automaticamente neste caixa.' : ''}
       onChangeQty={(key, delta) => setLines((current) => changeLineQuantity(current, key, delta))}
       onObservationLine={(key, value) => setLines((current) => updateLine(current, key, { observation: value }))}

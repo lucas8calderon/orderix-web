@@ -54,6 +54,7 @@ import {
   updateInstagramMessageTemplate,
 } from './service/crmService';
 import './CrmBoard.css';
+import { copyText } from '../../../commons/clipboard';
 
 export function CrmBoard() {
   const canManage = isPlatformAdmin(getCurrentUser());
@@ -439,10 +440,9 @@ export function CrmBoard() {
         onEdit={() => { setEditing(details); setFormError(''); setFormOpen(true); }}
         onChangeStatus={requestStatus}
         onCopy={async (text) => {
-          try {
-            await navigator.clipboard.writeText(text || '');
+          if (await copyText(text || '')) {
             showToast('Mensagem copiada. O envio continua manual.');
-          } catch (err) {
+          } else {
             showToast('Não foi possível copiar a mensagem.', 'error');
           }
         }}
