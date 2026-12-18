@@ -24,6 +24,8 @@ import {
   promoDiscountLabel,
   summarizeOrderItems,
 } from '../utils/deliveryOrderView';
+import { fetchIfoodEntregaAvailability } from '../../../../services/ifoodEntrega';
+import { IfoodEntregaAction } from './IfoodEntregaAction';
 
 function formatReportedAt(value) {
   return formatApiDateTime(value, { dateStyle: 'short', timeStyle: 'short' });
@@ -41,6 +43,15 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
   const [unpaidAction, setUnpaidAction] = useState(null);
   const [discardBusy, setDiscardBusy] = useState(false);
   const [discardError, setDiscardError] = useState('');
+  const [ifoodEntrega, setIfoodEntrega] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchIfoodEntregaAvailability()
+      .then((enabled) => { if (!cancelled) setIfoodEntrega(enabled); })
+      .catch(() => { if (!cancelled) setIfoodEntrega(false); });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -299,6 +310,10 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
               ) : null}
             </>
           )}
+          {ifoodEntrega && !awaitingOnline && !isPickupOrder(order)
+            && (!order.origin || String(order.origin).toUpperCase() === 'WEPER') ? (
+              <IfoodEntregaAction order={order} refreshKey={floorVersion} />
+            ) : null}
         </Card>
       </Grid>
     );

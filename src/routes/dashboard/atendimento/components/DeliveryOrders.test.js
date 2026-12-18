@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DeliveryOrders } from './DeliveryOrders';
+import { fetchIfoodEntregaAvailability } from '../../../../services/ifoodEntrega';
 import { confirmManualPix, discardUnpaidOrder, finishDeliveryOrder, listDeliveryOrders } from '../service/deliveryOrderService';
 import {
   canDiscardUnpaidOnlineOrder,
@@ -16,6 +17,11 @@ jest.mock('../service/deliveryOrderService', () => ({
   confirmManualPix: jest.fn(),
   discardUnpaidOrder: jest.fn(),
   finishDeliveryOrder: jest.fn(),
+}));
+
+jest.mock('../../../../services/ifoodEntrega', () => ({
+  ...jest.requireActual('../../../../services/ifoodEntrega'),
+  fetchIfoodEntregaAvailability: jest.fn(() => Promise.resolve(false)),
 }));
 
 jest.mock('react-beautiful-dnd', () => ({
@@ -94,6 +100,7 @@ function renderList(props = {}) {
 
 describe('delivery no atendimento', () => {
   beforeEach(() => {
+    fetchIfoodEntregaAvailability.mockResolvedValue(false);
     jest.clearAllMocks();
   });
 
@@ -449,6 +456,7 @@ describe('pedido online não pago', () => {
   });
 
   beforeEach(() => {
+    fetchIfoodEntregaAvailability.mockResolvedValue(false);
     jest.clearAllMocks();
   });
 
