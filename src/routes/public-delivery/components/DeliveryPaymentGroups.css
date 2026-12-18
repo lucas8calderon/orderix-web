@@ -287,3 +287,73 @@
     transition: none;
   }
 }
+
+/* Incentivo ao pagamento online (pop-up no 1º clique em forma presencial). */
+.delivery-online-nudge .MuiBackdrop-root {
+  background: rgba(2, 6, 23, 0.6);
+  backdrop-filter: blur(2px);
+}
+
+.delivery-online-nudge__paper.MuiPaper-root {
+  width: calc(100% - 32px);
+  max-width: 360px;
+  margin: 16px;
+  padding: 20px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  background-image: none;
+  box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+}
+
+.delivery-online-nudge__title.MuiTypography-root {
+  margin: 0;
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-text-primary);
+}
+
+.delivery-online-nudge__body.MuiTypography-root {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.delivery-online-nudge__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.delivery-online-nudge__accept.MuiButton-root {
+  min-height: 46px;
+  border-radius: 12px;
+  background: var(--pay-primary, #2563eb);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.delivery-online-nudge__accept.MuiButton-root:hover {
+  background: #1d4ed8;
+}
+
+.delivery-online-nudge__keep.MuiButton-root {
+  min-height: 42px;
+  border-radius: 12px;
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.delivery-online-nudge__keep.MuiButton-root:hover {
+  border-color: var(--color-outline, #94a3b8);
+  background: var(--color-surface-muted);
+}

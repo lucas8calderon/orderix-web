@@ -783,6 +783,10 @@ describe('carrinho no pagamento online', () => {
     expect(await screen.findByDisplayValue('Ana Cliente')).toBeInTheDocument();
     expect(await screen.findByText('Taxa de serviço')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /dinheiro/i }));
+    // 1º clique em forma presencial: incentivo ao online; o cliente mantém o dinheiro.
+    const nudge = await screen.findByRole('dialog', { name: 'Quer agilizar seu pedido?' });
+    await userEvent.click(within(nudge).getByRole('button', { name: 'Pagar na retirada' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quer agilizar seu pedido?' })).not.toBeInTheDocument());
     expect(screen.queryByText('Taxa de serviço')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: 'Pix online' }));
     expect(screen.getByText('Taxa de serviço')).toBeInTheDocument();
@@ -796,6 +800,41 @@ describe('carrinho no pagamento online', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Continuar' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(post.mock.calls[1][1]).toEqual({ displayedServiceFee: 0.75 });
+  });
+
+  it('incentivo: aceitar pagar online volta ao Pix, mostra a taxa no resumo e no topo e não cria pedido', async () => {
+    getDeliveryCatalog.mockResolvedValue({
+      data: {
+        ...pickupBase,
+        onlinePixEnabled: true,
+        onlinePaymentProvider: 'MERCADOPAGO',
+        platformServiceFee: { eligible: true, amount: 0.5 },
+      },
+    });
+    createDeliveryOrder.mockClear();
+    renderDelivery();
+    await openCheckoutFromMenu();
+    expect(await screen.findByText('Taxa de serviço')).toBeInTheDocument();
+    const title = document.querySelector('.delivery-checkout-title-total');
+    const withFee = title.textContent;
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Débito' }));
+    const nudge = await screen.findByRole('dialog', { name: 'Quer agilizar seu pedido?' });
+    expect(within(nudge).getByText(/sem precisar pagar no balcão/)).toBeInTheDocument();
+    await userEvent.click(within(nudge).getByRole('button', { name: 'Pagar online' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Quer agilizar seu pedido?' })).not.toBeInTheDocument());
+
+    expect(screen.getByRole('radio', { name: 'Pix online' })).toBeChecked();
+    expect(screen.getByText('Taxa de serviço')).toBeInTheDocument();
+    expect(document.querySelector('.delivery-checkout-title-total').textContent).toBe(withFee);
+    expect(createDeliveryOrder).not.toHaveBeenCalled();
+
+    // Já mostrado nesta abertura: trocar para presencial não repete e tira a taxa do total.
+    await userEvent.click(screen.getByRole('radio', { name: 'Débito' }));
+    expect(screen.queryByRole('dialog', { name: 'Quer agilizar seu pedido?' })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Débito' })).toBeChecked();
+    expect(screen.queryByText('Taxa de serviço')).not.toBeInTheDocument();
+    expect(document.querySelector('.delivery-checkout-title-total').textContent).not.toBe(withFee);
   });
 
   it('limpa o carrinho só depois que o cartão é aprovado', async () => {

@@ -1,6 +1,7 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { useState } from 'react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import DeliveryPaymentGroups, { PREPAY_NO_ONLINE_MSG } from './DeliveryPaymentGroups';
+import DeliveryPaymentGroups, { PREPAY_NO_ONLINE_MSG, pickOnlineForNudge } from './DeliveryPaymentGroups';
 import { INFINITEPAY_ADDRESS_NOTICE } from '../infinitePayAddressNotice';
 
 const baseCheckout = {
@@ -315,5 +316,141 @@ describe('DeliveryPaymentGroups', () => {
     );
     expect(screen.getByRole('alert')).toHaveTextContent('Este canal não tem uma forma de pagamento disponível.');
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  describe('incentivo ao pagamento online', () => {
+    // Monta como no checkout: estado real do checkout e a marca "já mostrado" da sessão.
+    function Harness({ initial, onState, ...props }) {
+      const [checkout, setCheckout] = useState(initial);
+      const [shown, setShown] = useState(false);
+      onState?.(checkout, shown);
+      return (
+        <DeliveryPaymentGroups
+          checkout={checkout}
+          onChange={setCheckout}
+          total={29.4}
+          onlineNudgeShown={shown}
+          onOnlineNudgeShown={() => setShown(true)}
+          {...props}
+        />
+      );
+    }
+    const onlinePixStart = { paymentMethod: 'PIX', onlinePayment: true, manualPix: false, changeFor: '' };
+    const dialog = () => screen.queryByRole('dialog', { name: 'Quer agilizar seu pedido?' });
+
+    it.each(['Dinheiro', 'Pix', 'Crédito', 'Débito'])('mostra o pop-up no 1º clique em %s', async (name) => {
+      render(<Harness initial={onlinePixStart} onlinePixEnabled onlineCardEnabled />);
+      await userEvent.click(screen.getByRole('radio', { name }));
+      expect(dialog()).toBeInTheDocument();
+      // Ainda não trocou: a escolha fica pendente até a decisão (o checkout fica bloqueado por trás).
+      expect(screen.getByRole('radio', { name: 'Pix online', hidden: true })).toBeChecked();
+    });
+
+    it('não mostra ao escolher uma forma online', async () => {
+      render(<Harness initial={onlinePixStart} onlinePixEnabled onlineCardEnabled />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Cartão de crédito online' }));
+      expect(dialog()).not.toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Cartão de crédito online' })).toBeChecked();
+    });
+
+    it('recusar mantém a forma escolhida e abre o troco no Dinheiro; não aparece de novo', async () => {
+      render(<Harness initial={onlinePixStart} onlinePixEnabled onlineCardEnabled />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Dinheiro' }));
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Pagar na entrega' }));
+      await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+      expect(screen.getByRole('radio', { name: 'Dinheiro' })).toBeChecked();
+      expect(screen.getByLabelText('Precisa de troco para quanto?')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('radio', { name: 'Débito' }));
+      expect(dialog()).not.toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Débito' })).toBeChecked();
+    });
+
+    it('aceitar volta para a online que o cliente já tinha escolhido', async () => {
+      render(
+        <Harness
+          initial={{ ...onlinePixStart, paymentMethod: 'CREDIT' }}
+          onlinePixEnabled
+          onlineCardEnabled
+        />
+      );
+      await userEvent.click(screen.getByRole('radio', { name: 'Débito' }));
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Pagar online' }));
+      await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+      expect(screen.getByRole('radio', { name: 'Cartão de crédito online' })).toBeChecked();
+      // Aceitou e depois voltou ao presencial: não repete.
+      await userEvent.click(screen.getByRole('radio', { name: 'Dinheiro' }));
+      expect(dialog()).not.toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Dinheiro' })).toBeChecked();
+    });
+
+    it.each([
+      [{ onlineCardEnabled: true }, 'Cartão de crédito online'],
+      [{ onlinePixEnabled: true }, 'Pix online'],
+    ])('loja com uma só online (%o): aceitar seleciona ela', async (flags, expected) => {
+      render(<Harness initial={{ ...baseCheckout, paymentMethod: 'CASH' }} {...flags} />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Débito' }));
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Pagar online' }));
+      await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+      expect(screen.getByRole('radio', { name: expected })).toBeChecked();
+    });
+
+    it('fechar (Esc) mantém a forma anterior, não cobra nada e não volta a aparecer', async () => {
+      render(<Harness initial={onlinePixStart} onlinePixEnabled onlineCardEnabled />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Crédito' }));
+      fireEvent.keyDown(dialog(), { key: 'Escape' });
+      await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+      expect(screen.getByRole('radio', { name: 'Pix online' })).toBeChecked();
+      await userEvent.click(screen.getByRole('radio', { name: 'Crédito' }));
+      expect(dialog()).not.toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Crédito' })).toBeChecked();
+    });
+
+    it('clique duplo no botão aplica uma vez só', async () => {
+      const states = [];
+      render(<Harness initial={onlinePixStart} onlinePixEnabled onState={(c) => states.push(c)} />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Dinheiro' }));
+      const keep = within(dialog()).getByRole('button', { name: 'Pagar na entrega' });
+      fireEvent.click(keep);
+      fireEvent.click(keep);
+      await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+      const cashStates = states.filter((c, idx) => c.paymentMethod === 'CASH' && states[idx - 1]?.paymentMethod !== 'CASH');
+      expect(cashStates).toHaveLength(1);
+    });
+
+    it('na retirada adapta os textos', async () => {
+      render(<Harness initial={onlinePixStart} onlinePixEnabled fulfillment="PICKUP" />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Pix' }));
+      expect(within(dialog()).getByText(/retira seu pedido sem precisar pagar no balcão/)).toBeInTheDocument();
+      expect(within(dialog()).getByRole('button', { name: 'Pagar na retirada' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['sem online', {}],
+      ['Pix manual', { manualPixEnabled: true, onlinePixEnabled: true }],
+      ['loja não aceita antecipado', { onlinePixEnabled: true, acceptPrepaid: false }],
+    ])('não mostra quando não há online disponível (%s)', async (_label, flags) => {
+      render(<Harness initial={{ ...baseCheckout, paymentMethod: 'PIX' }} {...flags} />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Dinheiro' }));
+      expect(dialog()).not.toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Dinheiro' })).toBeChecked();
+    });
+
+    it('nova sessão de checkout (marca zerada) mostra de novo', async () => {
+      const { unmount } = render(<Harness initial={onlinePixStart} onlinePixEnabled />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Dinheiro' }));
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Pagar na entrega' }));
+      unmount();
+      render(<Harness initial={onlinePixStart} onlinePixEnabled />);
+      await userEvent.click(screen.getByRole('radio', { name: 'Dinheiro' }));
+      expect(dialog()).toBeInTheDocument();
+    });
+
+    it('escolhe a online pela prioridade e nunca uma desligada', () => {
+      expect(pickOnlineForNudge({ previous: 'CARD_ONLINE', onlinePixEnabled: true, onlineCardEnabled: true })).toBe('CARD_ONLINE');
+      expect(pickOnlineForNudge({ previous: 'CARD_ONLINE', onlinePixEnabled: true, onlineCardEnabled: false })).toBe('PIX_ONLINE');
+      expect(pickOnlineForNudge({ previous: null, onlinePixEnabled: true, onlineCardEnabled: true })).toBe('PIX_ONLINE');
+      expect(pickOnlineForNudge({ previous: null, onlinePixEnabled: false, onlineCardEnabled: true })).toBe('CARD_ONLINE');
+      expect(pickOnlineForNudge({ previous: 'PIX_ONLINE', onlinePixEnabled: false, onlineCardEnabled: false })).toBeNull();
+    });
   });
 });

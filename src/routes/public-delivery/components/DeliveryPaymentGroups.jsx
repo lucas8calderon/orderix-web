@@ -1,4 +1,5 @@
-import { Alert, Box, Collapse, InputAdornment, TextField, Typography } from '@mui/material';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Box, Button, Collapse, Dialog, InputAdornment, TextField, Typography } from '@mui/material';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import DeliveryDiningOutlinedIcon from '@mui/icons-material/DeliveryDiningOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
@@ -41,6 +42,34 @@ const ON_SPOT_COPY = {
     },
   },
 };
+
+// Texto verificado no backend (DeliveryPublicService + OrderAutoAcceptService): o pedido pago na
+// entrega entra na cozinha na hora, e o aceite automático vale igual para os dois. Por isso a mensagem
+// não promete "direto para o preparo"; fala só do que é verdade (pagar antes, sem pagar na entrega).
+export const ONLINE_NUDGE_COPY = {
+  title: 'Quer agilizar seu pedido?',
+  DELIVERY: {
+    body: 'Pagando online, você paga antecipadamente e recebe seu pedido sem precisar pagar no momento da entrega.',
+    keep: 'Pagar na entrega',
+  },
+  PICKUP: {
+    body: 'Pagando online, você paga antecipadamente e retira seu pedido sem precisar pagar no balcão.',
+    keep: 'Pagar na retirada',
+  },
+  accept: 'Pagar online',
+};
+
+/**
+ * Forma online a sugerir quando o cliente aceita o incentivo: a online que ele já tinha escolhido
+ * (se ainda estiver ativa), senão Pix, senão cartão. Null quando nenhuma está disponível.
+ */
+export function pickOnlineForNudge({ previous, onlinePixEnabled, onlineCardEnabled }) {
+  if (previous === 'CARD_ONLINE' && onlineCardEnabled) return 'CARD_ONLINE';
+  if (previous === 'PIX_ONLINE' && onlinePixEnabled) return 'PIX_ONLINE';
+  if (onlinePixEnabled) return 'PIX_ONLINE';
+  if (onlineCardEnabled) return 'CARD_ONLINE';
+  return null;
+}
 
 const PREPAY_NO_ONLINE_MSG =
   'Esta loja exige pagamento antecipado e nenhum meio online (Pix ou cartão) está disponível no momento.';
@@ -152,6 +181,8 @@ export default function DeliveryPaymentGroups({
   total,
   manualPixEnabled = false,
   onSpotOptions = ON_DELIVERY_OPTIONS,
+  onlineNudgeShown = true,
+  onOnlineNudgeShown,
 }) {
   const manualSelected = Boolean(manualPixEnabled && checkout.manualPix && !checkout.onlinePayment);
   const onlinePix = Boolean(!manualPixEnabled && onlinePixEnabled && checkout.onlinePayment && checkout.paymentMethod === 'PIX');
@@ -181,12 +212,58 @@ export default function DeliveryPaymentGroups({
     setField({ onlinePayment: true, manualPix: false, paymentMethod: 'PIX', changeFor: '' });
   };
   const selectManualPix = () => setField({ onlinePayment: false, manualPix: true, paymentMethod: 'PIX', changeFor: '' });
-  const selectOnSpot = (value) => setField({
+  const applyOnSpot = (value) => setField({
     onlinePayment: false,
     manualPix: false,
     paymentMethod: value,
     ...(value === 'CASH' ? {} : { changeFor: '' }),
   });
+
+  // Incentivo ao pagamento online: aparece no 1º clique numa forma presencial, uma vez por checkout,
+  // e só se houver forma online realmente disponível. A escolha pendente só controla o pop-up.
+  const [pendingSpot, setPendingSpot] = useState(null);
+  const lastOnlineRef = useRef(null);
+  const onlineSectionRef = useRef(null);
+  useEffect(() => {
+    if (onlinePix) lastOnlineRef.current = 'PIX_ONLINE';
+    else if (onlineCard) lastOnlineRef.current = 'CARD_ONLINE';
+  }, [onlinePix, onlineCard]);
+  const nudgeAvailable = Boolean(showOnline && showOnFulfillment && onOnlineNudgeShown);
+  const nudgeCopy = fulfillment === 'PICKUP' ? ONLINE_NUDGE_COPY.PICKUP : ONLINE_NUDGE_COPY.DELIVERY;
+
+  const selectOnSpot = (value) => {
+    if (nudgeAvailable && !onlineNudgeShown) {
+      setPendingSpot(value);
+      onOnlineNudgeShown();
+      return;
+    }
+    applyOnSpot(value);
+  };
+  const acceptNudge = () => {
+    if (!pendingSpot) return;
+    const spot = pendingSpot;
+    setPendingSpot(null);
+    // Revalida na hora: se a loja desligou o online com o pop-up aberto, mantém a escolha presencial.
+    const target = showOnline
+      ? pickOnlineForNudge({ previous: lastOnlineRef.current, onlinePixEnabled, onlineCardEnabled })
+      : null;
+    if (!target) {
+      applyOnSpot(spot);
+      return;
+    }
+    selectOnline(target);
+    window.setTimeout(() => {
+      onlineSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    }, 220);
+  };
+  const declineNudge = () => {
+    if (!pendingSpot) return;
+    const spot = pendingSpot;
+    setPendingSpot(null);
+    applyOnSpot(spot);
+  };
+  // Esc, voltar ou clique fora: mantém a forma anterior e não mostra de novo.
+  const dismissNudge = () => setPendingSpot(null);
 
   const onlineCards = [
     onlinePixEnabled ? { value: 'PIX_ONLINE', label: 'Pix', description: 'Aprovação na hora', name: 'Pix online', checked: onlinePix } : null,
@@ -243,7 +320,7 @@ export default function DeliveryPaymentGroups({
       ) : null}
 
       {showOnline ? (
-        <section className="delivery-payment-group" aria-labelledby="pay-online-title">
+        <section className="delivery-payment-group" aria-labelledby="pay-online-title" ref={onlineSectionRef}>
           <SectionHeader
             id="pay-online-title"
             icon={PhoneIphoneOutlinedIcon}
@@ -320,6 +397,30 @@ export default function DeliveryPaymentGroups({
           </Collapse>
         </section>
       ) : null}
+
+      <Dialog
+        open={Boolean(pendingSpot)}
+        onClose={dismissNudge}
+        className="delivery-online-nudge"
+        aria-labelledby="delivery-online-nudge-title"
+        aria-describedby="delivery-online-nudge-body"
+        PaperProps={{ className: 'delivery-online-nudge__paper' }}
+      >
+        <Typography id="delivery-online-nudge-title" component="h2" className="delivery-online-nudge__title">
+          {ONLINE_NUDGE_COPY.title}
+        </Typography>
+        <Typography id="delivery-online-nudge-body" component="p" className="delivery-online-nudge__body">
+          {nudgeCopy.body}
+        </Typography>
+        <div className="delivery-online-nudge__actions">
+          <Button variant="contained" fullWidth disableElevation onClick={acceptNudge} className="delivery-online-nudge__accept">
+            {ONLINE_NUDGE_COPY.accept}
+          </Button>
+          <Button variant="outlined" fullWidth onClick={declineNudge} className="delivery-online-nudge__keep">
+            {nudgeCopy.keep}
+          </Button>
+        </div>
+      </Dialog>
     </Box>
   );
 }

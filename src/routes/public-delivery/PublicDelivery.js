@@ -181,6 +181,11 @@ export default function PublicDelivery() {
   const [draftVariationId, setDraftVariationId] = useState('');
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // Incentivo ao pagamento online: no máximo uma vez por abertura do checkout.
+  const [onlineNudgeShown, setOnlineNudgeShown] = useState(false);
+  useEffect(() => {
+    if (checkoutOpen) setOnlineNudgeShown(false);
+  }, [checkoutOpen]);
   const [checkout, setCheckout] = useState(emptyCheckout);
   const [distanceQuote, setDistanceQuote] = useState(null);
   const [quotingDistance, setQuotingDistance] = useState(false);
@@ -1409,7 +1414,7 @@ export default function PublicDelivery() {
       <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="sm" className="delivery-checkout-dialog">
         <DialogTitle className="delivery-checkout-title">
           <span>Finalizar pedido</span>
-          <strong className="delivery-checkout-title-total">{formatCurrency(displayTotal)}</strong>
+          <strong className="delivery-checkout-title-total">{formatCurrency(checkoutChargeTotal)}</strong>
         </DialogTitle>
         <DialogContent className="delivery-checkout-content">
           {checkoutError ? <Alert severity="error" sx={{ mb: 2 }}>{checkoutError}</Alert> : null}
@@ -1665,6 +1670,8 @@ export default function PublicDelivery() {
             acceptPrepaid={channelPaymentOptions(catalog, checkout.fulfillment).prepaid}
             fulfillment={checkout.fulfillment}
             total={checkoutChargeTotal}
+            onlineNudgeShown={onlineNudgeShown}
+            onOnlineNudgeShown={() => setOnlineNudgeShown(true)}
           />
           <Box className="delivery-checkout-summary">
             <Box className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></Box>
