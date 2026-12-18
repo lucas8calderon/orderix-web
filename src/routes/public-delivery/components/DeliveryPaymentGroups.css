@@ -1,101 +1,289 @@
+/* Forma de pagamento do checkout do delivery: cards por modalidade (online, Pix manual, presencial). */
 .delivery-payment-groups {
+  --pay-primary: var(--delivery-primary, #2563eb);
+  --pay-primary-soft: rgba(37, 99, 235, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 14px;
   margin-top: 16px;
   min-width: 0;
+}
+
+.delivery-payment-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.delivery-payment-heading__title.MuiTypography-root {
+  margin: 0;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.delivery-payment-secure {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  background: rgba(37, 99, 235, 0.06);
+  color: var(--pay-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.delivery-payment-secure svg {
+  font-size: 14px;
 }
 
 .delivery-payment-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
   color: var(--color-text-primary);
 }
 
-.delivery-payment-group-title {
+.delivery-payment-group-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.delivery-payment-group-head__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--pay-primary);
+  font-size: 18px;
+}
+
+.delivery-payment-group-head__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.delivery-payment-group-title.MuiTypography-root {
   margin: 0;
+  font-size: 0.95rem;
   font-weight: 700;
+  line-height: 1.3;
   letter-spacing: -0.01em;
   color: var(--color-text-primary);
 }
 
-.delivery-payment-group-hint {
-  margin: -2px 0 2px !important;
-  color: var(--color-text-secondary) !important;
-  font-size: 0.8rem !important;
-  line-height: 1.35 !important;
-}
-
-.delivery-payment-group .MuiFormControl-root,
-.delivery-payment-group .MuiFormGroup-root {
-  width: 100%;
-  min-width: 0;
-}
-
-.delivery-pay-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.delivery-pay-option {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  min-height: 52px;
-  margin: 0 !important;
-  padding: 4px 12px 4px 4px;
-  box-sizing: border-box;
-  border-radius: 14px;
-  border: 1.5px solid var(--color-border);
-  background: var(--color-surface-muted);
-  color: var(--color-text-primary);
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
-}
-
-.delivery-pay-option:hover {
-  border-color: var(--color-outline);
-}
-
-.delivery-pay-option:has(.Mui-checked) {
-  border-color: #2563eb;
-  background: rgba(37, 99, 235, 0.16);
-  box-shadow: inset 0 0 0 1px #2563eb;
-}
-
-.delivery-pay-option .MuiFormControlLabel-label {
-  color: var(--color-text-primary);
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.delivery-pay-option .MuiRadio-root {
+.delivery-payment-group-hint.MuiTypography-root {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
   color: var(--color-text-secondary);
 }
 
-.delivery-pay-option .MuiRadio-root.Mui-checked {
-  color: #2563eb;
+.delivery-payment-group-note.MuiTypography-root {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
 }
 
-.delivery-pay-cash {
-  display: flex;
-  flex-direction: column;
+/* Arranjo: 1 = largura toda; 2 e 4 = duas colunas; 3 = lista compacta. */
+.delivery-pay-grid {
+  display: grid;
   gap: 8px;
   min-width: 0;
 }
 
-.delivery-pay-change {
+.delivery-pay-grid.is-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.delivery-pay-grid.is-single,
+.delivery-pay-grid.is-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.delivery-pay-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 10px 32px 10px 10px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.delivery-pay-grid.is-single .delivery-pay-card,
+.delivery-pay-grid.is-list .delivery-pay-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 40px 10px 12px;
+}
+
+.delivery-pay-card:hover {
+  border-color: var(--color-outline, #94a3b8);
+}
+
+.delivery-pay-card.is-checked {
+  border-color: var(--pay-primary);
+  background: var(--pay-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--pay-primary);
+}
+
+.delivery-pay-card__input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
   margin: 0;
+  pointer-events: none;
+}
+
+.delivery-pay-card:has(.delivery-pay-card__input:focus-visible) {
+  outline: 2px solid var(--pay-primary);
+  outline-offset: 2px;
+}
+
+.delivery-pay-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 18px;
+}
+
+.delivery-pay-card__icon.is-pix { background: #e6f7f4; color: #0f9d8a; }
+.delivery-pay-card__icon.is-cash { background: #e8f6ec; color: #15803d; }
+.delivery-pay-card__icon.is-credit { background: #eaf1ff; color: #2563eb; }
+.delivery-pay-card__icon.is-debit { background: #f3ecff; color: #7c3aed; }
+
+.delivery-pay-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.delivery-pay-card__label {
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.delivery-pay-card__desc {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Indicador de seleção: anel vazio → anel com ponto (não depende só da cor). */
+.delivery-pay-card__check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-border-strong, #cbd5e1);
+  background: var(--color-surface);
+}
+
+.delivery-pay-grid.is-single .delivery-pay-card__check,
+.delivery-pay-grid.is-list .delivery-pay-card__check {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.delivery-pay-card.is-checked .delivery-pay-card__check {
+  border: 5px solid var(--pay-primary);
+}
+
+.delivery-payment-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.delivery-payment-divider::before,
+.delivery-payment-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.delivery-pay-change {
+  margin: 2px 0 0;
 }
 
 .delivery-pay-change .MuiInputBase-root {
   background: var(--color-surface);
   color: var(--color-text-primary);
+}
+
+.delivery-payment-infinitepay-notice {
+  margin: 0;
+}
+
+[data-theme='dark'] .delivery-pay-card__icon.is-pix { background: rgba(15, 157, 138, 0.16); color: #2dd4bf; }
+[data-theme='dark'] .delivery-pay-card__icon.is-cash { background: rgba(21, 128, 61, 0.18); color: #4ade80; }
+[data-theme='dark'] .delivery-pay-card__icon.is-credit { background: rgba(37, 99, 235, 0.18); color: #60a5fa; }
+[data-theme='dark'] .delivery-pay-card__icon.is-debit { background: rgba(124, 58, 237, 0.2); color: #a78bfa; }
+[data-theme='dark'] .delivery-payment-groups { --pay-primary-soft: rgba(37, 99, 235, 0.16); }
+
+@media (max-width: 340px) {
+  .delivery-pay-card {
+    padding: 10px 30px 10px 10px;
+  }
+
+  .delivery-pay-card__check {
+    top: 10px;
+    right: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-pay-card {
+    transition: none;
+  }
 }

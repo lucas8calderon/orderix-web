@@ -346,12 +346,12 @@ describe('PublicDelivery', () => {
     renderDelivery();
     await openCheckoutFromMenu();
 
-    expect(await screen.findByText('Pague online')).toBeInTheDocument();
-    expect(screen.getByText('Pague na entrega')).toBeInTheDocument();
+    expect(await screen.findByText('Pagar online')).toBeInTheDocument();
+    expect(screen.getByText('Pagar na entrega')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /^entrega$/i })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /^retirada$/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^CEP/i)).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /aprovação rápida/i })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Pix online' })).toBeChecked();
     expect(screen.getByRole('radio', { name: /^pix$/i })).not.toBeChecked();
   });
 
@@ -413,14 +413,14 @@ describe('PublicDelivery', () => {
     renderDelivery();
     await openCheckoutFromMenu();
 
-    expect(await screen.findByText('Pague online')).toBeInTheDocument();
-    expect(screen.queryByText('Pague na entrega')).not.toBeInTheDocument();
+    expect(await screen.findByText('Pagar online')).toBeInTheDocument();
+    expect(screen.queryByText('Pagar na entrega')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: /^retirada$/i }));
 
-    expect(screen.getByText('Pague na retirada')).toBeInTheDocument();
-    expect(screen.queryByText('Pague online')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pague na entrega')).not.toBeInTheDocument();
+    expect(screen.getByText('Pagar na retirada')).toBeInTheDocument();
+    expect(screen.queryByText('Pagar online')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagar na entrega')).not.toBeInTheDocument();
   });
 
   it('mostra o endereço da loja quando o cliente escolhe retirada', async () => {
@@ -784,7 +784,7 @@ describe('carrinho no pagamento online', () => {
     expect(await screen.findByText('Taxa de serviço')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /dinheiro/i }));
     expect(screen.queryByText('Taxa de serviço')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: /aprovação rápida/i }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Pix online' }));
     expect(screen.getByText('Taxa de serviço')).toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: /confirmar pedido/i }));

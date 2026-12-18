@@ -20,8 +20,8 @@ describe('DeliveryPaymentGroups', () => {
         total={20}
       />
     );
-    expect(screen.queryByText('Pague online')).not.toBeInTheDocument();
-    expect(screen.getByText('Pague na entrega')).toBeInTheDocument();
+    expect(screen.queryByText('Pagar online')).not.toBeInTheDocument();
+    expect(screen.getByText('Pagar na entrega')).toBeInTheDocument();
   });
 
   it('mostra Pix online e na entrega quando habilitado', async () => {
@@ -34,9 +34,9 @@ describe('DeliveryPaymentGroups', () => {
         total={20}
       />
     );
-    expect(screen.getByText('Pague online')).toBeInTheDocument();
-    expect(screen.getByText('Pague na entrega')).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText('Pix — aprovação rápida'));
+    expect(screen.getByText('Pagar online')).toBeInTheDocument();
+    expect(screen.getByText('Pagar na entrega')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('radio', { name: 'Pix online' }));
     expect(onChange).toHaveBeenCalled();
   });
 
@@ -51,8 +51,8 @@ describe('DeliveryPaymentGroups', () => {
         total={20}
       />
     );
-    expect(screen.getByText('Pague online')).toBeInTheDocument();
-    expect(screen.queryByText('Pague na entrega')).not.toBeInTheDocument();
+    expect(screen.getByText('Pagar online')).toBeInTheDocument();
+    expect(screen.queryByText('Pagar na entrega')).not.toBeInTheDocument();
   });
 
   it('explica quando exige antecipado e não há meio online', () => {
@@ -68,8 +68,8 @@ describe('DeliveryPaymentGroups', () => {
       />
     );
     expect(screen.getByRole('alert')).toHaveTextContent(PREPAY_NO_ONLINE_MSG);
-    expect(screen.queryByText('Pague na entrega')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pague online')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagar na entrega')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagar online')).not.toBeInTheDocument();
   });
 
   it('mostra pagar na retirada e esconde o online quando a loja não aceita antecipado', () => {
@@ -84,9 +84,9 @@ describe('DeliveryPaymentGroups', () => {
         total={20}
       />
     );
-    expect(screen.getByText('Pague na retirada')).toBeInTheDocument();
-    expect(screen.queryByText('Pague online')).not.toBeInTheDocument();
-    expect(screen.queryByText('Pague na entrega')).not.toBeInTheDocument();
+    expect(screen.getByText('Pagar na retirada')).toBeInTheDocument();
+    expect(screen.queryByText('Pagar online')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagar na entrega')).not.toBeInTheDocument();
   });
 
   it('mostra só Cartão de crédito quando o provedor é Mercado Pago', () => {
@@ -100,10 +100,10 @@ describe('DeliveryPaymentGroups', () => {
         total={20}
       />
     );
-    expect(screen.getByRole('radio', { name: 'Cartão de crédito' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Cartão de crédito online' })).toBeInTheDocument();
     expect(screen.queryByText(/Mercado Pago/)).not.toBeInTheDocument();
     expect(screen.queryByText(/PagBank/)).not.toBeInTheDocument();
-    expect(screen.getByText('Pix — aprovação rápida')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Pix online' })).toBeInTheDocument();
   });
 
   it('mostra só Cartão de crédito quando o provedor é PagBank', () => {
@@ -116,7 +116,7 @@ describe('DeliveryPaymentGroups', () => {
         total={20}
       />
     );
-    expect(screen.getByRole('radio', { name: 'Cartão de crédito' })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Cartão de crédito online' })).toBeInTheDocument();
     expect(screen.queryByText(/PagBank/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Mercado Pago/)).not.toBeInTheDocument();
     expect(screen.queryByText(INFINITEPAY_ADDRESS_NOTICE)).not.toBeInTheDocument();
@@ -135,8 +135,8 @@ describe('DeliveryPaymentGroups', () => {
     );
     expect(screen.getByText('Pague diretamente pelo aplicativo do seu banco.')).toBeInTheDocument();
     expect(screen.getByText('Pagamento sujeito à confirmação pelo estabelecimento.')).toBeInTheDocument();
-    expect(screen.queryByText('Pague online')).not.toBeInTheDocument();
-    expect(screen.getByText('Pague na entrega')).toBeInTheDocument();
+    expect(screen.queryByText('Pagar online')).not.toBeInTheDocument();
+    expect(screen.getByText('Pagar na entrega')).toBeInTheDocument();
   });
 
   it('mostra o troco embaixo do dinheiro e não como forma de pagamento', () => {
@@ -153,8 +153,9 @@ describe('DeliveryPaymentGroups', () => {
     const cash = screen.getByRole('radio', { name: 'Dinheiro' });
     const input = screen.getByLabelText('Precisa de troco para quanto?');
     const pix = screen.getByRole('radio', { name: 'Pix' });
+    // O troco fica logo abaixo da grade de opções presenciais.
     expect(cash.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(input.compareDocumentPosition(pix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(pix.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(input, { target: { value: '10000' } });
     const next = onChange.mock.calls.at(-1)[0]({ paymentMethod: 'CASH', changeFor: '' });
     expect(next.changeFor).toBe(100);
@@ -199,5 +200,120 @@ describe('DeliveryPaymentGroups', () => {
       />
     );
     expect(screen.getByText(INFINITEPAY_ADDRESS_NOTICE)).toBeInTheDocument();
+  });
+
+  it('todas as formas: online e presencial separados pelo OU, nada selecionado à força', () => {
+    render(
+      <DeliveryPaymentGroups
+        checkout={{ ...baseCheckout, paymentMethod: 'CASH' }}
+        onChange={jest.fn()}
+        onlinePixEnabled
+        onlineCardEnabled
+        total={20}
+      />
+    );
+    expect(screen.getByText('Forma de pagamento')).toBeInTheDocument();
+    expect(screen.getByText('Pagamento seguro')).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'ou' })).toBeInTheDocument();
+    ['Pix online', 'Cartão de crédito online', 'Dinheiro', 'Pix', 'Crédito', 'Débito'].forEach((name) => {
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
+    });
+    expect(screen.getByRole('radio', { name: 'Dinheiro' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Pix online' })).not.toBeChecked();
+    expect(screen.getAllByRole('radio').filter((radio) => radio.checked)).toHaveLength(1);
+    expect(screen.getByRole('radiogroup', { name: 'Pagar online' })).toHaveClass('is-grid');
+    expect(screen.getByRole('radiogroup', { name: 'Pagar na entrega' })).toHaveClass('is-grid');
+  });
+
+  it('sem pagamento online: some a seção, o OU e o selo de pagamento seguro', () => {
+    render(<DeliveryPaymentGroups checkout={baseCheckout} onChange={jest.fn()} total={20} />);
+    expect(screen.queryByText('Pagar online')).not.toBeInTheDocument();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pagamento seguro')).not.toBeInTheDocument();
+    expect(screen.getByText('Pagar na entrega')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ onlinePixEnabled: true }, 'Pix online', 'Cartão de crédito online'],
+    [{ onlineCardEnabled: true }, 'Cartão de crédito online', 'Pix online'],
+  ])('só uma forma online ocupa a largura toda (%o)', (flags, shown, hidden) => {
+    render(<DeliveryPaymentGroups checkout={baseCheckout} onChange={jest.fn()} total={20} {...flags} />);
+    expect(screen.getByRole('radio', { name: shown })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: hidden })).not.toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Pagar online' })).toHaveClass('is-single');
+  });
+
+  it.each([
+    [['CASH', 'CREDIT', 'DEBIT'], 'is-list', 'Pix'],
+    [['CASH', 'PIX', 'DEBIT'], 'is-list', 'Crédito'],
+    [['CASH', 'PIX', 'CREDIT'], 'is-list', 'Débito'],
+    [['CASH', 'PIX'], 'is-grid', 'Crédito'],
+    [['CASH'], 'is-single', 'Pix'],
+  ])('reorganiza as presenciais disponíveis (%j)', (ids, layout, missing) => {
+    const all = { CASH: 'Dinheiro', PIX: 'Pix', CREDIT: 'Crédito', DEBIT: 'Débito' };
+    render(
+      <DeliveryPaymentGroups
+        checkout={baseCheckout}
+        onChange={jest.fn()}
+        total={20}
+        onSpotOptions={ids.map((id) => ({ id, label: all[id] }))}
+      />
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Pagar na entrega' })).toHaveClass(layout);
+    expect(screen.queryByRole('radio', { name: missing })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(ids.length);
+  });
+
+  it('troca os textos entre entrega e retirada', () => {
+    const { rerender } = render(
+      <DeliveryPaymentGroups checkout={baseCheckout} onChange={jest.fn()} total={20} fulfillment="DELIVERY" />
+    );
+    expect(screen.getByText('Pague quando receber seu pedido.')).toBeInTheDocument();
+    expect(screen.getByText('No momento da entrega')).toBeInTheDocument();
+    expect(screen.getAllByText('Na maquininha na entrega')).toHaveLength(2);
+    rerender(<DeliveryPaymentGroups checkout={baseCheckout} onChange={jest.fn()} total={20} fulfillment="PICKUP" />);
+    expect(screen.getByText('Pagar na retirada')).toBeInTheDocument();
+    expect(screen.getByText('Pague diretamente no estabelecimento.')).toBeInTheDocument();
+    expect(screen.getByText('No balcão')).toBeInTheDocument();
+    expect(screen.getAllByText('Na maquininha ao retirar')).toHaveLength(2);
+  });
+
+  it('o card inteiro seleciona e grava os mesmos campos de antes', async () => {
+    const onChange = jest.fn();
+    render(
+      <DeliveryPaymentGroups
+        checkout={{ ...baseCheckout, paymentMethod: 'CASH', changeFor: 50 }}
+        onChange={onChange}
+        onlinePixEnabled
+        onlineCardEnabled
+        total={20}
+      />
+    );
+    await userEvent.click(screen.getByText('Na maquininha na entrega', { selector: '[id="pay-option-DEBIT-desc"]' }));
+    expect(onChange.mock.calls.at(-1)[0]({ changeFor: 50 })).toEqual({
+      changeFor: '', onlinePayment: false, manualPix: false, paymentMethod: 'DEBIT',
+    });
+    await userEvent.click(screen.getByText('Pagamento online'));
+    expect(onChange.mock.calls.at(-1)[0]({})).toEqual({
+      onlinePayment: true, manualPix: false, paymentMethod: 'CREDIT', changeFor: '',
+    });
+    await userEvent.click(screen.getByText('Aprovação na hora'));
+    expect(onChange.mock.calls.at(-1)[0]({})).toEqual({
+      onlinePayment: true, manualPix: false, paymentMethod: 'PIX', changeFor: '',
+    });
+  });
+
+  it('sem nenhuma forma disponível mantém o aviso e não mostra cards', () => {
+    render(
+      <DeliveryPaymentGroups
+        checkout={baseCheckout}
+        onChange={jest.fn()}
+        acceptPayOnFulfillment={false}
+        acceptPrepaid={false}
+        total={20}
+      />
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Este canal não tem uma forma de pagamento disponível.');
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
   });
 });

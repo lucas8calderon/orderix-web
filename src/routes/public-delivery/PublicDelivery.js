@@ -1699,7 +1699,6 @@ export default function PublicDelivery() {
               <strong>{formatCurrency(checkoutChargeTotal)}</strong>
             </Box>
           </Box>
-          <Typography className="delivery-checkout-trust" component="p">Pagamento protegido.</Typography>
             </>
           ) : null}
         </DialogContent>
