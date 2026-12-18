@@ -1,0 +1,287 @@
+/* Painel do motoboy: tela de TV na paleta da Weper (src/theme): azul #2563EB e navy #0B1220.
+   Em preparo = ardósia (esperando), Pronto = azul Weper (chama atenção). Tema escuro (padrão) ou claro. */
+.cb-viewport {
+  --cb-bg: #0b1220;
+  --cb-surface: #121a2b;
+  --cb-line: #2a3548;
+  --cb-fg: #f8fafc;
+  --cb-muted: #94a3b8;
+  --cb-brand: #2563eb;
+  --cb-prep: #94a3b8;
+  --cb-prep-ink: #0b1220;
+  --cb-ready: #2563eb;
+  --cb-late: #f87171;
+  --cb-bar: #070c16;
+  --cb-prep-bg: #0b1220;
+  --cb-ready-bg: #0e1a33;
+  --cb-ready-title: #93c5fd;
+  --cb-ready-card: #13264a;
+  --cb-ready-card-line: #2563eb;
+  --cb-store: #93c5fd;
+  --cb-tag-bg: #1e2a44;
+  --cb-tag-fg: #93c5fd;
+  --cb-chip: #2a3548;
+  --cb-button: #152033;
+  --cb-overlay: rgba(5, 9, 18, 0.72);
+  --cb-shadow: rgba(0, 0, 0, 0.5);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--cb-bg);
+  color: var(--cb-fg);
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  cursor: default;
+}
+
+/* Tema claro: para TV em ambiente bem iluminado. */
+.cb-viewport.cb-theme-light {
+  --cb-bg: #f8fafc;
+  --cb-surface: #ffffff;
+  --cb-line: #e2e8f0;
+  --cb-fg: #0f172a;
+  --cb-muted: #64748b;
+  --cb-prep: #64748b;
+  --cb-prep-ink: #ffffff;
+  --cb-ready: #2563eb;
+  --cb-late: #b91c1c;
+  --cb-bar: #ffffff;
+  --cb-prep-bg: #f8fafc;
+  --cb-ready-bg: #eff6ff;
+  --cb-ready-title: #1d4ed8;
+  --cb-ready-card: #ffffff;
+  --cb-ready-card-line: #93c5fd;
+  --cb-store: #2563eb;
+  --cb-tag-bg: #dbeafe;
+  --cb-tag-fg: #1d4ed8;
+  --cb-chip: #e2e8f0;
+  --cb-button: #f1f5f9;
+  --cb-overlay: rgba(15, 23, 42, 0.45);
+  --cb-shadow: rgba(15, 23, 42, 0.18);
+  color-scheme: light;
+}
+.cb-theme-light .cb-column h2 span { background: var(--cb-chip); }
+.cb-theme-light .cb-settings button.is-active { color: #fff; }
+
+.cb-root {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100vw;
+  height: 100vh;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(12px, 1.1vmax, 22px);
+}
+.cb-rot-90, .cb-rot-270 { width: 100vh; height: 100vw; }
+.cb-rot-90 { transform: translate(-50%, -50%) rotate(90deg); }
+.cb-rot-180 { transform: translate(-50%, -50%) rotate(180deg); }
+.cb-rot-270 { transform: translate(-50%, -50%) rotate(270deg); }
+
+/* Faixa de cima */
+.cb-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1.5em;
+  padding: 1em 1.6em;
+  background: var(--cb-bar);
+  border-bottom: 0.35em solid;
+  border-image: linear-gradient(90deg, var(--cb-prep) 0 50%, var(--cb-ready) 50% 100%) 1;
+}
+.cb-header__side { display: flex; flex-direction: column; gap: 0.5em; }
+.cb-header__side p { margin: 0; font-size: 1.45em; font-weight: 700; line-height: 1.15; }
+.cb-header__side--prep strong { color: var(--cb-prep); }
+.cb-header__side--ready { align-items: flex-end; text-align: right; }
+.cb-header__side--ready strong { color: var(--cb-ready); }
+.cb-pill {
+  align-self: flex-start;
+  padding: 0.3em 0.9em;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.95em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cb-prep-ink);
+}
+.cb-header__side--ready .cb-pill { align-self: flex-end; }
+.cb-pill--prep { background: var(--cb-prep); }
+.cb-pill--ready { background: var(--cb-ready); color: #fff; }
+.cb-header__center { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.cb-store { font-weight: 700; color: var(--cb-store); font-size: 1.05em; max-width: 22em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-clock { font-size: 3.2em; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cb-date { color: var(--cb-muted); }
+.cb-gear {
+  position: absolute;
+  top: 0.4em;
+  left: 0.5em;
+  border: 0;
+  background: transparent;
+  color: var(--cb-muted);
+  font-size: 1.1em;
+  opacity: 0.45;
+  cursor: pointer;
+}
+.cb-gear:hover, .cb-gear:focus-visible { opacity: 1; outline: 2px solid var(--cb-brand); border-radius: 6px; }
+
+.cb-banner { background: var(--cb-late); color: #fff; text-align: center; padding: 0.4em; font-weight: 700; }
+
+/* Colunas */
+.cb-columns { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+.cb-column { display: flex; flex-direction: column; min-height: 0; padding: 1em; overflow: hidden; }
+.cb-column--prep { background: var(--cb-prep-bg); }
+.cb-column--ready { background: var(--cb-ready-bg); border-left: 2px dashed var(--cb-line); }
+.cb-column h2 {
+  margin: 0 0 0.6em;
+  font-size: 1.7em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.cb-column--prep h2 { color: var(--cb-prep); }
+.cb-column--ready h2 { color: var(--cb-ready-title); }
+.cb-column h2 span {
+  font-size: 0.6em;
+  padding: 0.1em 0.6em;
+  border-radius: 999px;
+  background: var(--cb-surface);
+  color: var(--cb-fg);
+}
+.cb-grid {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr));
+  /* Linha sempre na altura do conteúdo: card com overflow hidden não pode ser espremido. */
+  grid-auto-rows: max-content;
+  gap: 0.7em;
+  align-content: start;
+  overflow: hidden;
+}
+.cb-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  padding: 1.45em 0.8em 0.75em;
+  border-radius: 0.6em;
+  overflow: hidden;
+  background: var(--cb-surface);
+  border: 1px solid var(--cb-line);
+  min-width: 0;
+}
+.cb-card--more { justify-content: center; align-items: center; padding-top: 0.7em; border-style: dashed; background: transparent; color: var(--cb-muted); }
+.cb-card__more { font-weight: 700; }
+.cb-card--ready { background: var(--cb-ready-card); border-color: var(--cb-ready-card-line); }
+.cb-card__code { font-size: 2.6em; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* Tag como aba no canto superior direito: encostada na borda, cortada pelo arredondado do card,
+   e o número começa abaixo dela. */
+.cb-card__meta { position: absolute; top: 0; right: 0; display: flex; }
+.cb-tag { display: block; padding: 0.3em 0.75em 0.32em; border-radius: 0 0 0 0.55em; background: var(--cb-tag-bg); color: var(--cb-tag-fg); font-weight: 800; font-size: 0.72em; line-height: 1.1; letter-spacing: 0.02em; white-space: nowrap; }
+/* Cor da plataforma, igual nos dois temas: Weper azul, iFood vermelho, 99Food amarelo, Keeta verde. */
+.cb-tag--weper { background: #2563eb; color: #fff; }
+.cb-tag--ifood { background: #ea1d2c; color: #fff; }
+.cb-tag--food99 { background: #ffd400; color: #111; }
+.cb-tag--keeta { background: #16a34a; color: #fff; }
+
+.cb-footer {
+  padding: 0.8em 1em;
+  text-align: center;
+  font-size: 1.55em;
+  font-weight: 800;
+  background: var(--cb-bar);
+  border-top: 0.3em solid;
+  border-image: linear-gradient(90deg, var(--cb-prep) 0 50%, var(--cb-ready) 50% 100%) 1;
+}
+.cb-footer strong { color: var(--cb-ready-title); }
+
+/* Aviso de pronto */
+.cb-call {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--cb-overlay);
+  z-index: 5;
+}
+.cb-call__box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2em;
+  padding: 1.2em 3em 1.6em;
+  border-radius: 1em;
+  background: var(--cb-ready);
+  color: #fff;
+  box-shadow: 0 1.5em 4em var(--cb-shadow);
+  text-align: center;
+}
+.cb-call__title { font-size: 2em; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.cb-call__codes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.4em; }
+.cb-call__codes--many .cb-call__code { font-size: 5em; }
+.cb-call__code { font-size: 9em; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.cb-call__hint { font-size: 2em; font-weight: 800; }
+
+/* Toque para liberar o som: fica no rodapé, sem cobrir os cards */
+.cb-gate__btn {
+  font: inherit;
+  font-size: 1.3em;
+  font-weight: 800;
+  padding: 0.7em 1.4em;
+  border-radius: 0.6em;
+  border: 0;
+  background: var(--cb-brand);
+  color: #fff;
+  cursor: pointer;
+}
+.cb-footer .cb-gate__btn { font-size: 0.8em; }
+.cb-gate__btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+/* Configurações: dentro da área girada, para girar junto */
+.cb-settings {
+  position: absolute;
+  top: 4em;
+  left: 1em;
+  z-index: 6;
+  width: min(26em, 90%);
+  padding: 1em 1.2em;
+  border-radius: 0.8em;
+  background: var(--cb-surface);
+  border: 1px solid var(--cb-line);
+  box-shadow: 0 1em 3em var(--cb-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+}
+.cb-settings h3 { margin: 0; font-size: 1.2em; }
+.cb-settings fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35em; }
+.cb-settings legend { color: var(--cb-muted); margin-bottom: 0.3em; font-weight: 600; }
+.cb-settings label { display: flex; gap: 0.5em; align-items: center; cursor: pointer; }
+.cb-settings__row { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.cb-settings button {
+  font: inherit;
+  padding: 0.45em 0.9em;
+  border-radius: 0.5em;
+  border: 1px solid var(--cb-line);
+  background: var(--cb-button);
+  color: var(--cb-fg);
+  cursor: pointer;
+}
+.cb-settings button.is-active { background: var(--cb-brand); border-color: var(--cb-brand); }
+.cb-settings button:focus-visible { outline: 2px solid var(--cb-store); outline-offset: 2px; }
+/* Plataforma ligada fica na cor da marca; desligada, apagada e riscada. */
+.cb-settings button.cb-platform-toggle { opacity: 0.55; text-decoration: line-through; }
+.cb-settings button.cb-platform-toggle.is-on { opacity: 1; text-decoration: none; font-weight: 800; border-color: transparent; }
+.cb-settings button.cb-platform-toggle--weper.is-on { background: #2563eb; color: #fff; }
+.cb-settings button.cb-platform-toggle--ifood.is-on { background: #ea1d2c; color: #fff; }
+.cb-settings button.cb-platform-toggle--food99.is-on { background: #ffd400; color: #111; }
+.cb-settings button.cb-platform-toggle--keeta.is-on { background: #16a34a; color: #fff; }
+.cb-settings__note { margin: 0; color: var(--cb-muted); font-size: 0.9em; }

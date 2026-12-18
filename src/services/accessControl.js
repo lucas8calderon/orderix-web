@@ -107,6 +107,8 @@ export const PATHS = {
   APP_MARKETING: '/app/marketing',
   APP_PRIMEIRA_COMPRA: '/app/primeira-compra',
   APP_COZINHA: '/app/cozinha',
+  /** Painel de TV do motoboy, em tela cheia. Fica sob a cozinha para herdar as permissões dela. */
+  APP_PAINEL_MOTOBOY: '/app/cozinha/painel-motoboy',
   APP_COLABORADORES: '/app/colaboradores',
   APP_CONFIGURACOES: '/app/configuracoes',
   APP_WHATSAPP: '/app/whatsapp',

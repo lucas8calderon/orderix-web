@@ -63,6 +63,7 @@ const PartnerLeadsPage = lazy(() => import('./routes/partners/PartnerLeadsPage')
 const DemoIndex = lazy(() => import('./routes/demo/DemoIndex'));
 const DemoStorePage = lazy(() => import('./routes/demo/DemoStorePage'));
 const WeperHub = lazy(() => import('./routes/hub/WeperHub'));
+const CourierBoardPage = lazy(() => import('./routes/courier-board/CourierBoardPage'));
 
 function RouteFallback() {
   return (
@@ -328,6 +329,11 @@ function App() {
 
           <Route path={PATHS.SUBSCRIPTION_BLOCKED} element={<BlockedLayout />}>
             <Route index element={<SubscriptionBlocked />} />
+          </Route>
+
+          {/* Tela cheia para a TV do balcão: sem o menu do painel nem os providers da loja. */}
+          <Route path={PATHS.APP_PAINEL_MOTOBOY} element={<AdminLayout />}>
+            <Route index element={<CourierBoardPage />} />
           </Route>
 
           <Route path={PATHS.APP} element={<StoreLayout />}>

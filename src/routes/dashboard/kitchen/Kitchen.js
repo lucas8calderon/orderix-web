@@ -19,7 +19,8 @@ import {
     ToggleButton,
     ToggleButtonGroup
 } from '@mui/material';
-import { Refresh as RefreshIcon } from '@mui/icons-material';
+import { Refresh as RefreshIcon, Tv as TvIcon } from '@mui/icons-material';
+import { PATHS } from '../../../services/accessControl';
 import { DragDropContext, Droppable } from 'react-beautiful-dnd';
 import './Kitchen.css';
 import {
@@ -540,7 +541,17 @@ export function Kitchen({ initialFilter }) {
 
     return (
         <Box className="kitchen-container">
-            <PageHeader title="Cozinha" description="Acompanhe os pedidos e avance cada etapa do preparo." actions={<Button
+            <PageHeader title="Cozinha" description="Acompanhe os pedidos e avance cada etapa do preparo." actions={<Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignSelf: 'flex-start' }}><Button
+                    variant="outlined"
+                    startIcon={<TvIcon />}
+                    component="a"
+                    href={PATHS.APP_PAINEL_MOTOBOY}
+                    target="_blank"
+                    rel="noopener"
+                    sx={{ borderColor: 'var(--color-primary)', color: 'var(--color-primary)', textTransform: 'none' }}
+                >
+                    Painel do motoboy (TV)
+                </Button><Button
                     variant="outlined"
                     startIcon={<RefreshIcon className={isRefreshing ? 'refreshing' : ''} />}
                     onClick={handleRefresh}
@@ -558,7 +569,7 @@ export function Kitchen({ initialFilter }) {
                     }}
                 >
                     {isRefreshing ? 'Atualizando...' : 'Atualizar'}
-                </Button>} />
+                </Button></Box>} />
 
             {loadError && <Alert severity="warning" sx={{ mb: 2 }}>Não foi possível atualizar os pedidos. As informações abaixo podem estar desatualizadas. Use Atualizar para tentar novamente.</Alert>}
 
