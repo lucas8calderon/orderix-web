@@ -38,12 +38,9 @@ import {
   productNeedsCustomization,
 } from './catalogView';
 import { CategoryGrid } from './CategoryGrid';
-import {
-  CATEGORY_LAYOUT_CHIPS,
-  CategoryViewSwitch,
-  readPdvCategoryLayout,
-  writePdvCategoryLayout,
-} from './CategoryViewSwitch';
+import { CATEGORY_LAYOUT_CHIPS, CategoryViewSwitch } from './CategoryViewSwitch';
+import { CartResizer } from './CartResizer';
+import { clampCartWidth, usePosPreferences } from './posPreferences';
 import { clearCounterDraft, readCounterDraft, writeCounterDraft } from './counterDraft';
 import { CounterPaymentDialog } from './CounterPaymentDialog';
 import { canRecordCounterPayment, COUNTER_FALLBACK_METHODS, newPaymentId } from './counterPayment';
@@ -86,12 +83,18 @@ export function CounterPos({
   onPlaced,
   embedded = false,
   launchBlocked = false,
+  /** Controles extras na linha da busca (ex.: Nova venda / Pedidos abertos no balcão). */
+  toolbarAddon = null,
 }) {
   // Na aba Balcão o PDV guarda rascunho e cobra; embutido (mesa, comanda, cliente) só envia.
   const isCounter = target?.kind === 'counter' && !embedded;
   const customerCreate = target?.kind === 'customer' && !target?.id;
   const customerLocked = target?.kind === 'customer' && Boolean(target?.id);
-  const compactCart = useMediaQuery('(max-width:1024px)');
+  // Na aba Balcão o carrinho fica ao lado até 900px; embutido no diálogo, até 1024px.
+  const compactCart = useMediaQuery(isCounter ? '(max-width:899px)' : '(max-width:1024px)');
+  const { prefs, update: updatePrefs } = usePosPreferences();
+  const [cartWidth, setCartWidth] = useState(prefs.cartWidth);
+  useEffect(() => setCartWidth(prefs.cartWidth), [prefs.cartWidth]);
   const searchRef = useRef(null);
   const nameInputRef = useRef(null);
   const submitRef = useRef(false);
@@ -99,7 +102,7 @@ export function CounterPos({
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(ALL_CATEGORIES);
-  const [categoryLayout, setCategoryLayout] = useState(readPdvCategoryLayout);
+  const categoryLayout = prefs.categoryView;
   const [customerName, setCustomerName] = useState(customerLocked ? target.customerName || '' : '');
   const [nameError, setNameError] = useState('');
   const [customerNote, setCustomerNote] = useState(target?.customerIdentificationNote || '');
@@ -200,7 +203,6 @@ export function CounterPos({
   const categoryChosen = Boolean(selectedCategory);
   const showProducts = searching || categoryChosen;
   const showCategoryBand = categoryCards.length > 0;
-  const currentCategoryName = selectedCategory?.name || '';
   const totals = useMemo(() => cartTotals(lines), [lines]);
   const hasDraft = Boolean((!customerLocked && customerName.trim()) || observation.trim() || lines.length);
   useOperationGuard('cart', hasDraft || saving || Boolean(customize));
@@ -396,9 +398,16 @@ export function CounterPos({
 
   useEffect(() => {
     const onKey = (event) => {
-      if (!active || !(event.ctrlKey || event.metaKey)) return;
-      const key = String(event.key).toLowerCase();
+      if (!active) return;
       const dialogOpen = Boolean(document.querySelector('[role="dialog"]'));
+      // F8: cobrar (abre a forma de pagamento) no balcão.
+      if (event.key === 'F8' && isCounter && !dialogOpen && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        primaryAction();
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = String(event.key).toLowerCase();
       if (key === 'k' && (isCounter ? !dialogOpen : true)) {
         event.preventDefault();
         searchRef.current?.focus();
@@ -457,10 +466,7 @@ export function CounterPos({
     setCategoryFilter(value);
   };
 
-  const changeCategoryLayout = (layout) => {
-    setCategoryLayout(layout);
-    writePdvCategoryLayout(layout);
-  };
+  const changeCategoryLayout = (layout) => updatePrefs({ categoryView: layout });
 
   const totalLabel = formatCurrency(totals.total);
   const primary = isCounter
@@ -468,6 +474,7 @@ export function CounterPos({
         label: `Enviar pedido · ${totalLabel}`,
         disabled: lines.length === 0,
         hint: 'Pede a forma de pagamento antes de enviar. O pedido vai pago para a cozinha.',
+        shortcut: 'F8',
       }
     : {
         label: customerCreate && lines.length === 0 ? 'Criar pedido' : `Enviar pedido · ${totalLabel}`,
@@ -502,6 +509,12 @@ export function CounterPos({
       onObservation={setObservation}
       primary={primary}
       draftHint={isCounter ? 'Rascunho salvo automaticamente neste caixa.' : ''}
+      shortcuts={isCounter && !compactCart ? [
+        { key: 'F2', label: 'Nova venda' },
+        { key: 'F4', label: 'Pedidos abertos' },
+        { key: 'F8', label: 'Cobrar' },
+      ] : null}
+      showImages={prefs.showImages}
       onChangeQty={(key, delta) => setLines((current) => changeLineQuantity(current, key, delta))}
       onObservationLine={(key, value) => setLines((current) => updateLine(current, key, { observation: value }))}
       onRemove={(key) => setLines((current) => removeLine(current, key))}
@@ -511,7 +524,10 @@ export function CounterPos({
   );
 
   return (
-    <Box className="counter-pos">
+    <Box
+      className={`counter-pos ${compactCart ? 'is-compact-cart' : ''}`}
+      style={{ '--pos-cart-width': `${cartWidth}px` }}
+    >
       <Box className="counter-pos__catalog">
         {launchBlocked ? (
           <Alert severity="warning" role="alert">
@@ -519,54 +535,34 @@ export function CounterPos({
           </Alert>
         ) : null}
         <Box className="counter-pos__filters">
-          <ProductSearch value={query} onChange={setQuery} inputRef={searchRef} />
-          {showCategoryBand ? (
-            <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap' }}>
-                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0 }}>
-                  <Typography
-                    component="span"
-                    sx={{
-                      flex: '0 0 auto',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      letterSpacing: '0.08em',
-                      color: 'var(--color-text-secondary)',
-                    }}
-                  >
-                    CATEGORIAS
-                  </Typography>
-                  <Typography
-                    component="span"
-                    noWrap
-                    title={currentCategoryName}
-                    sx={{ fontSize: 15, fontWeight: 700, color: 'var(--color-primary)' }}
-                  >
-                    {currentCategoryName}
-                  </Typography>
-                </Box>
-                <CategoryViewSwitch value={categoryLayout} onChange={changeCategoryLayout} />
-              </Box>
-              {categoryLayout === CATEGORY_LAYOUT_CHIPS ? (
-                <ProductCategoryFilter
-                  categories={categoryCards}
-                  counts={counts}
-                  value={activeCategoryId}
-                  disabled={searching}
-                  onChange={selectCategory}
-                />
-              ) : (
-                <CategoryGrid
-                  categories={categoryCards}
-                  counts={counts}
-                  value={activeCategoryId}
-                  dimmed={searching}
-                  onSelect={selectCategory}
-                />
-              )}
+          <Box className="counter-pos__toolbar">
+            <Box className="counter-pos__search">
+              <ProductSearch value={query} onChange={setQuery} inputRef={searchRef} />
             </Box>
+            {toolbarAddon}
+            {showCategoryBand ? <CategoryViewSwitch value={categoryLayout} onChange={changeCategoryLayout} /> : null}
+          </Box>
+          {showCategoryBand ? (
+            categoryLayout === CATEGORY_LAYOUT_CHIPS ? (
+              <ProductCategoryFilter
+                categories={categoryCards}
+                counts={counts}
+                value={activeCategoryId}
+                disabled={searching}
+                onChange={selectCategory}
+              />
+            ) : (
+              <CategoryGrid
+                categories={categoryCards}
+                counts={counts}
+                value={activeCategoryId}
+                dimmed={searching}
+                onSelect={selectCategory}
+              />
+            )
           ) : null}
         </Box>
+        <Box className="counter-pos__results">
         {catalogError ? (
           <EmptyState title="Não foi possível carregar o cardápio" description={catalogError} actionLabel="Tentar de novo" onAction={reload} />
         ) : null}
@@ -609,6 +605,8 @@ export function CounterPos({
                   query={query}
                   categorySelected={categoryChosen}
                   onAdd={addProduct}
+                  view={prefs.productView}
+                  showImages={prefs.showImages}
                 />
               </>
             ) : null}
@@ -619,6 +617,7 @@ export function CounterPos({
             ) : null}
           </>
         ) : null}
+        </Box>
       </Box>
 
       {compactCart ? (
@@ -644,7 +643,16 @@ export function CounterPos({
           </Drawer>
         </>
       ) : (
-        <Box className="counter-pos__cart">{cart}</Box>
+        <>
+          {isCounter ? (
+            <CartResizer
+              width={cartWidth}
+              onPreview={setCartWidth}
+              onCommit={(width) => updatePrefs({ cartWidth: clampCartWidth(width) })}
+            />
+          ) : null}
+          <Box className="counter-pos__cart">{cart}</Box>
+        </>
       )}
 
       {isCounter ? (

@@ -59,6 +59,7 @@ describe('PlaceOrderDialog', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     sessionStorage.clear();
+    localStorage.setItem('weper.pos.prefs', JSON.stringify({ categoryView: 'cards' }));
     getAllProducts.mockResolvedValue({ data: [cafe] });
     getAllCategories.mockResolvedValue({ data: [{ id: 1, name: 'Bebidas' }] });
     resolveOperatorWaiterId.mockResolvedValue(7);

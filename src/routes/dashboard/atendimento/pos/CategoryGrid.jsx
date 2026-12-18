@@ -1,29 +1,21 @@
 import CheckIcon from '@mui/icons-material/Check';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import MenuImage from '../../../../commons/menuPlaceholder/MenuImage';
+import { HorizontalScroller } from './HorizontalScroller';
 
 /** Fileira horizontal de categorias: foto, nome e quantidade. */
 export function CategoryGrid({ categories, counts, value, onSelect, dimmed = false }) {
   if (!categories?.length) return null;
   return (
-    <Box
-      component="ul"
-      aria-label="Categorias do cardápio"
-      sx={{
-        listStyle: 'none',
-        p: 0.25,
-        m: 0,
-        minWidth: 0,
-        maxWidth: '100%',
-        display: 'flex',
-        gap: 1.25,
-        overflowX: 'auto',
-        overflowY: 'hidden',
-        opacity: dimmed ? 0.55 : 1,
-        WebkitOverflowScrolling: 'touch',
-        scrollbarWidth: 'none',
-        '&::-webkit-scrollbar': { display: 'none' },
-      }}
+    <HorizontalScroller
+      itemCount={categories.length}
+      selectedKey={value}
+      dimmed={dimmed}
+      gap={1.25}
+      arrowGutter={0}
+      labels={{ start: 'Categorias anteriores', end: 'Mais categorias' }}
+      listProps={{ component: 'ul', 'aria-label': 'Categorias do cardápio' }}
+      sx={{ listStyle: 'none', p: 0.25, m: 0 }}
     >
       {categories.map((category) => {
         const count = counts?.[category.id] || 0;
@@ -126,6 +118,6 @@ export function CategoryGrid({ categories, counts, value, onSelect, dimmed = fal
           </Box>
         );
       })}
-    </Box>
+    </HorizontalScroller>
   );
 }

@@ -202,6 +202,26 @@
   max-height: inherit;
 }
 
+.counter-pos__toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pos-gap, 12px);
+  min-width: 0;
+}
+
+.counter-pos__search {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.counter-pos__results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-gap, 12px);
+  min-width: 0;
+}
+
 .counter-pos__bar {
   position: sticky;
   bottom: 0;
@@ -434,4 +454,307 @@
 .cash-type-toggle .Mui-selected {
   background: var(--color-primary) !important;
   color: #fff !important;
+}
+
+/* =====================================================================
+ * Atendimento em altura fixa (PDV). A página não rola: cada região rola sozinha.
+ * Shell em modo flush -> .atendimento-container -> aba -> (catálogo | divisor | pedido).
+ * Medidas vêm das variáveis --pos-* (theme.css), conforme a densidade escolhida.
+ * ===================================================================== */
+.atendimento-container.is-pos-layout {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: transparent;
+}
+
+.is-pos-layout > .atendimento-section {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 16px;
+}
+
+.is-pos-layout > .atendimento-section--pos:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+/* Cabeçalho: abas, caixa, atualizar e preferências. */
+.atendimento-topbar {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atendimento-topbar .atendimento-modes.MuiTabs-root {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 36px;
+  margin-bottom: 0 !important;
+  border-bottom: 0 !important;
+}
+
+.atendimento-topbar .atendimento-modes .MuiTab-root {
+  min-height: 34px;
+  padding: 6px 12px;
+  margin-right: 2px;
+  border-radius: 10px;
+}
+
+.atendimento-topbar .atendimento-modes .MuiTabs-scrollButtons {
+  width: 28px;
+}
+
+.atendimento-topbar__actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.atendimento-topbar__icon.MuiIconButton-root {
+  width: 36px;
+  height: 36px;
+  color: var(--color-text-secondary);
+}
+
+/* Sem slot no cabeçalho (celular), a barra vira uma linha no topo da tela. */
+.atendimento-container > .atendimento-topbar {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  margin-bottom: var(--pos-gap, 12px);
+}
+
+/* Indicador do caixa. */
+.cash-pill.MuiButton-root {
+  flex: 0 0 auto;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cash-pill.is-open.MuiButton-root {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.08);
+  color: var(--color-success, #16a34a);
+}
+
+.cash-pill.is-closed.MuiButton-root {
+  border-color: rgba(180, 83, 9, 0.35);
+  background: var(--status-warning-bg, #fef3c7);
+  color: var(--status-warning-text, #92400e);
+}
+
+.cash-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.cash-pill__value::before {
+  content: "·";
+  margin: 0 6px 0 0;
+}
+
+.cash-bar.is-popover {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+@media (max-width: 1180px) {
+  .cash-pill.is-open .cash-pill__value {
+    display: none;
+  }
+}
+
+/* Balcão: aviso fino, painéis em coluna e rolagem só na lista. */
+.is-pos-layout .counter-sales {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-gap, 12px);
+}
+
+.counter-sales__notice.MuiAlert-root {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.is-pos-layout .counter-sales__panel:not([hidden]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pos-gap, 12px);
+}
+
+.is-pos-layout .counter-sales__orders {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.counter-mode-toggle.MuiToggleButtonGroup-root {
+  flex: 0 0 auto;
+}
+
+.is-pos-layout .counter-mode-toggle .MuiToggleButton-root {
+  height: var(--pos-control-h, 40px);
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.is-pos-layout .counter-pos__search .MuiInputBase-root {
+  min-height: var(--pos-control-h, 40px);
+}
+
+.is-pos-layout .counter-pos {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) var(--pos-gap, 12px) var(--pos-cart-width, 360px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+}
+
+.is-pos-layout .counter-pos.is-compact-cart {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.is-pos-layout .counter-pos__catalog {
+  min-height: 0;
+  gap: var(--pos-gap, 12px);
+  overflow: hidden;
+}
+
+.is-pos-layout .counter-pos__filters {
+  position: static;
+  flex: 0 0 auto;
+  gap: var(--pos-gap, 12px);
+  padding: 0;
+  background: transparent;
+}
+
+.is-pos-layout .counter-pos__results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Espaço para a sombra e o anel de foco dos cards não serem cortados. */
+  padding: 2px 6px 8px 2px;
+}
+
+.is-pos-layout .counter-pos__cart {
+  position: static;
+  min-height: 0;
+  max-height: none;
+  height: 100%;
+}
+
+.is-pos-layout .counter-pos__cart > section {
+  max-height: none;
+}
+
+.is-pos-layout .counter-pos__bar {
+  position: static;
+  padding-top: var(--pos-gap, 12px);
+  background: none;
+}
+
+/* Divisor arrastável entre produtos e pedido. */
+.counter-pos__resizer {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.counter-pos__resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 40px;
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  background: var(--color-border);
+  transition: background 0.15s ease, height 0.15s ease;
+}
+
+.counter-pos__resizer:hover::after,
+.counter-pos__resizer:focus-visible::after,
+.counter-pos__resizer:active::after {
+  height: 72px;
+  background: var(--color-primary);
+}
+
+/* Produtos: card clicável e lista. */
+.counter-product.is-sellable:hover {
+  border-color: var(--color-primary) !important;
+}
+
+.counter-product.is-sellable:active {
+  transform: scale(0.99);
+}
+
+/* Atalhos no rodapé do pedido. */
+.order-cart__shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.order-cart__shortcuts kbd {
+  display: inline-block;
+  min-width: 22px;
+  margin-right: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background: var(--color-surface-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  font-family: inherit;
+  text-align: center;
+}
+
+/* Altura baixa (notebook com escala do Windows): esconde o que é só dica. */
+@media (max-height: 700px) {
+  .is-pos-layout .order-cart__shortcuts,
+  .is-pos-layout .order-cart__footer .MuiTypography-caption {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .is-pos-layout > .atendimento-section {
+    padding: 12px;
+  }
 }

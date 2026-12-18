@@ -123,6 +123,8 @@ export default function Dashboard() {
       accountHint="Gestão do estabelecimento"
       onLogout={handleLogout}
       onNavigate={() => setNavIntent(null)}
+      flush={selectedItem.slug === 'atendimento'}
+      dense={selectedItem.slug === 'atendimento'}
       renderFooter={onboarding.eligible
         ? ({ collapsed }) => (
           <HelpMenu compact={collapsed} onWelcome={onboarding.openWelcome} onChecklist={onboarding.showChecklist} />

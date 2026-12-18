@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import PointOfSaleOutlinedIcon from '@mui/icons-material/PointOfSaleOutlined';
-import { Alert, Box, Button, Snackbar, Typography } from '@mui/material';
+import { Alert, Box, Button, Popover, Snackbar, Typography } from '@mui/material';
 import { formatCurrency } from '../../../../services/accessControl';
 import { getCurrentCash } from '../service/cashService';
 import { CashMovementDialog, CloseCashDialog, OpenCashDialog } from './CashDialogs';
@@ -9,8 +9,12 @@ import { cashTime } from './cashView';
 /**
  * Situação do caixa no topo do Atendimento. Não bloqueia vendas: com o caixa fechado,
  * só convida a abrir. Recarrega quando o atendimento muda (pagamentos, pedidos).
+ *
+ * compact: indicador pequeno para o cabeçalho ("Caixa aberto · R$ 338,89"). O clique abre
+ * o mesmo painel, com as mesmas ações; com o caixa fechado, abre direto o "Abrir caixa".
  */
-export function CashBar({ floorVersion = 0, onChange }) {
+export function CashBar({ floorVersion = 0, onChange, compact = false }) {
+  const [anchor, setAnchor] = useState(null);
   const [session, setSession] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -45,9 +49,12 @@ export function CashBar({ floorVersion = 0, onChange }) {
   if (!loaded) return null;
 
   const summary = session?.summary;
-  return (
-    <>
-      <Box className={`cash-bar ${session ? 'is-open' : 'is-closed'}`} role="region" aria-label="Caixa">
+  const openDialog = (name) => {
+    setAnchor(null);
+    setDialog(name);
+  };
+  const bar = (
+      <Box className={`cash-bar ${session ? 'is-open' : 'is-closed'} ${compact ? 'is-popover' : ''}`} role="region" aria-label="Caixa">
         <PointOfSaleOutlinedIcon className="cash-bar__icon" />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {session ? (
@@ -74,20 +81,57 @@ export function CashBar({ floorVersion = 0, onChange }) {
         <Box className="cash-bar__actions">
           {session ? (
             <>
-              <Button onClick={() => setDialog('movement')} sx={{ textTransform: 'none', fontWeight: 700 }}>
+              <Button onClick={() => openDialog('movement')} sx={{ textTransform: 'none', fontWeight: 700 }}>
                 Sangria / Suprimento
               </Button>
-              <Button variant="contained" color="error" disableElevation onClick={() => setDialog('close')} sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px' }}>
+              <Button variant="contained" color="error" disableElevation onClick={() => openDialog('close')} sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px' }}>
                 Fechar caixa
               </Button>
             </>
           ) : (
-            <Button variant="contained" disableElevation onClick={() => setDialog('open')} sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px' }}>
+            <Button variant="contained" disableElevation onClick={() => openDialog('open')} sx={{ textTransform: 'none', fontWeight: 700, borderRadius: '10px' }}>
               Abrir caixa
             </Button>
           )}
         </Box>
       </Box>
+  );
+
+  return (
+    <>
+      {compact ? (
+        <>
+          <Button
+            className={`cash-pill ${session ? 'is-open' : 'is-closed'}`}
+            onClick={(event) => (session ? setAnchor(event.currentTarget) : setDialog('open'))}
+            aria-haspopup={session ? 'dialog' : undefined}
+            aria-expanded={session ? Boolean(anchor) : undefined}
+          >
+            <span className="cash-pill__dot" aria-hidden="true" />
+            {session ? (
+              <>
+                <span className="cash-pill__label">Caixa aberto</span>
+                {summary ? <span className="cash-pill__value">{formatCurrency(summary.salesTotal)}</span> : null}
+              </>
+            ) : (
+              <>
+                <span className="cash-pill__label">Caixa fechado</span>
+                <span className="cash-pill__value">Abrir caixa</span>
+              </>
+            )}
+          </Button>
+          <Popover
+            open={Boolean(anchor)}
+            anchorEl={anchor}
+            onClose={() => setAnchor(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            PaperProps={{ sx: { mt: 1, width: 'min(440px, calc(100vw - 24px))', borderRadius: '14px' } }}
+          >
+            {bar}
+          </Popover>
+        </>
+      ) : bar}
 
       <OpenCashDialog open={dialog === 'open'} onClose={() => setDialog('')} onDone={done} />
       <CashMovementDialog open={dialog === 'movement'} session={session} onClose={() => setDialog('')} onDone={done} />

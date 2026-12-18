@@ -9,7 +9,8 @@ function productSummary(product) {
   return String(product?.observation || product?.description || '').trim();
 }
 
-export function ProductCard({ product, highlighted = false, onAdd }) {
+export function ProductCard({ product, highlighted = false, onAdd, view = 'cards', showImage = true }) {
+  const list = view === 'list';
   const sellable = canAddProduct(product);
   const code = productCode(product);
   const summary = productSummary(product);
@@ -22,15 +23,19 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
   return (
     <Box
       component="li"
-      className={highlighted ? 'counter-product is-added' : 'counter-product'}
+      className={`counter-product ${highlighted ? 'is-added' : ''} ${sellable ? 'is-sellable' : ''} ${list ? 'is-list' : ''}`}
+      // O card inteiro adiciona (ou abre as opções); o botão + continua sendo o controle acessível.
+      onClick={sellable ? () => onAdd?.(product) : undefined}
       sx={{
         display: 'flex',
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 1.25,
+        gap: list ? 1 : 1.25,
         minWidth: 0,
-        p: 1.25,
-        borderRadius: '16px',
+        minHeight: list ? 0 : 'var(--pos-card-h, 88px)',
+        p: list ? '6px 8px 6px 12px' : 'calc(var(--pos-gap, 12px) * 0.75)',
+        borderRadius: list ? '10px' : '14px',
+        cursor: sellable ? 'pointer' : 'default',
         border: '1px solid',
         borderColor: highlighted ? 'var(--color-primary)' : 'var(--color-border)',
         backgroundColor: 'var(--color-surface)',
@@ -38,17 +43,18 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
         boxShadow: highlighted ? '0 0 0 3px var(--color-primary-soft)' : 'var(--color-shadow)',
       }}
     >
-      <Box sx={{ position: 'relative', flex: '0 0 auto', width: 80, height: 80 }}>
+      {showImage ? (
+      <Box sx={{ position: 'relative', flex: '0 0 auto', width: 'var(--pos-card-media, 64px)', height: 'var(--pos-card-media, 64px)' }}>
         <MenuImage
           image={product.image}
           categoryName={product.categoryName}
           productName={product.name}
           sx={{
             display: 'block',
-            width: 80,
-            height: 80,
+            width: 'var(--pos-card-media, 64px)',
+            height: 'var(--pos-card-media, 64px)',
             objectFit: 'cover',
-            borderRadius: '12px',
+            borderRadius: '10px',
             backgroundColor: 'var(--color-surface-muted)',
           }}
         />
@@ -78,13 +84,26 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
           </Box>
         ) : null}
       </Box>
+      ) : null}
 
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Typography
           title={product.name}
-          noWrap
-          sx={{ fontWeight: 700, fontSize: 14, lineHeight: 1.3, color: 'var(--color-text-primary)' }}
+          sx={{
+            fontWeight: 700,
+            fontSize: 14,
+            lineHeight: 1.3,
+            color: 'var(--color-text-primary)',
+            display: '-webkit-box',
+            WebkitLineClamp: list ? 1 : 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+            wordBreak: 'break-word',
+          }}
         >
+          {!showImage && code ? (
+            <Box component="span" sx={{ mr: 0.75, fontSize: 12, fontWeight: 700, color: 'var(--color-text-secondary)' }}>{code}</Box>
+          ) : null}
           {product.name}
         </Typography>
         {!sellable ? (
@@ -112,7 +131,7 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
             {tag.label}
           </Box>
         ) : null}
-        {summary ? (
+        {summary && !list ? (
           <Typography
             title={summary}
             sx={{
@@ -121,7 +140,7 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
               lineHeight: 1.35,
               color: 'var(--color-text-secondary)',
               display: '-webkit-box',
-              WebkitLineClamp: 2,
+              WebkitLineClamp: 1,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
               wordBreak: 'break-word',
@@ -138,11 +157,14 @@ export function ProductCard({ product, highlighted = false, onAdd }) {
       <IconButton
         aria-label={actionLabel}
         disabled={!sellable}
-        onClick={() => onAdd?.(product)}
+        onClick={(event) => {
+          event.stopPropagation();
+          onAdd?.(product);
+        }}
         sx={{
           flex: '0 0 auto',
-          width: 36,
-          height: 36,
+          width: list ? 32 : 36,
+          height: list ? 32 : 36,
           bgcolor: 'var(--color-primary-fixed)',
           color: 'var(--color-primary)',
           '&:hover': { bgcolor: 'var(--color-primary)', color: 'var(--color-on-primary)' },
