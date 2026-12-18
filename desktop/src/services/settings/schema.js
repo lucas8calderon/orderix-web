@@ -45,7 +45,7 @@ function defaultPrinting() {
         // Marketplaces: o pedido só chega aqui depois de aceito (manual ou aceite automático).
         // iFood desmarcado: muitas lojas já imprimem pelo Gestor de Pedidos; quem não imprime marca aqui.
         ifood: [],
-        food99: ['cozinha', 'expedicao'],
+        food99: [],
         keeta: ['cozinha', 'expedicao'],
         cardapio_digital: [],
       },

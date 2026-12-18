@@ -19,6 +19,7 @@ import {
   showFood99Simulator,
   testFood99Connection,
   updateFood99Merchant,
+  updateFood99Options,
   updateFood99Receiving,
 } from '../../../services/food99Connect';
 import { Food99Mark, Food99TestNotice } from './food99Ui';
@@ -108,6 +109,18 @@ export function Food99IntegrationPanel() {
     });
   }, 'Não foi possível alterar o recebimento.');
 
+  const changeOption = (option, value) => run(async () => {
+    await updateFood99Options({ [option]: value });
+    await reload();
+    const texts = {
+      autoConfirm: value ? 'Aceite automático ativado.' : 'Aceite automático desativado.',
+      marketplacePrints: value
+        ? 'Pronto: a Weper Desktop não imprime mais os pedidos da 99Food.'
+        : 'Pronto: a Weper Desktop volta a imprimir os pedidos da 99Food nos setores marcados.',
+    };
+    setFeedback({ severity: 'success', text: texts[option] });
+  }, 'Não foi possível alterar a opção.');
+
   const saveMerchant = () => run(async () => {
     await updateFood99Merchant({
       merchantId: merchantId.trim(),
@@ -173,6 +186,39 @@ export function Food99IntegrationPanel() {
             )}
             label="Receber pedidos"
           />
+          {connection.merchantId ? (
+            <Box>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={connection.autoConfirm === true}
+                    onChange={(event) => changeOption('autoConfirm', event.target.checked)}
+                    disabled={busy || connection.receivingEnabled !== true}
+                  />
+                )}
+                label="Aceitar pedidos automaticamente"
+              />
+              <Typography variant="body2" color="text.secondary">
+                A 99Food cancela o pedido que não é aceito em 5 minutos. Com o aceite automático, a Weper confirma
+                assim que o pedido chega e ele vai direto para a cozinha e para a impressão.
+              </Typography>
+              <FormControlLabel
+                sx={{ mt: 1 }}
+                control={(
+                  <Switch
+                    checked={connection.marketplacePrints === true}
+                    onChange={(event) => changeOption('marketplacePrints', event.target.checked)}
+                    disabled={busy}
+                  />
+                )}
+                label="A 99Food já imprime meus pedidos"
+              />
+              <Typography variant="body2" color="text.secondary">
+                Ligue se a impressão automática do aplicativo da 99Food está ativa. A Weper Desktop deixa de imprimir
+                os pedidos da 99Food em todos os computadores da loja e continua avisando quando eles chegam.
+              </Typography>
+            </Box>
+          ) : null}
           {mockMode ? (
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
               <TextField

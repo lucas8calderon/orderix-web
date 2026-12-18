@@ -55,6 +55,15 @@ export async function updateFood99Receiving(enabled) {
   return response.data;
 }
 
+/** Aceite automático e "a 99Food já imprime": cada opção só muda quando vem no corpo. */
+export async function updateFood99Options({ autoConfirm, marketplacePrints } = {}) {
+  const body = {};
+  if (typeof autoConfirm === 'boolean') body.autoConfirm = autoConfirm;
+  if (typeof marketplacePrints === 'boolean') body.marketplacePrints = marketplacePrints;
+  const response = await axios.put('/api/connect/food99/receiving', body);
+  return response.data;
+}
+
 export async function testFood99Connection() {
   const response = await axios.post('/api/connect/food99/test-connection');
   return response.data;

@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Food99IntegrationPanel } from './Food99IntegrationPanel';
-import { FOOD99_TEST_NOTICE, getFood99Connection } from '../../../services/food99Connect';
+import { FOOD99_TEST_NOTICE, getFood99Connection, updateFood99Options } from '../../../services/food99Connect';
 
 jest.mock('../../../services/session', () => ({
   getCurrentUser: () => ({ role: 'STORE_ADMIN', storeId: 3 }),
@@ -12,6 +12,7 @@ jest.mock('../../../services/food99Connect', () => {
     ...actual,
     getFood99Connection: jest.fn(),
     updateFood99Receiving: jest.fn(),
+    updateFood99Options: jest.fn(),
     updateFood99Merchant: jest.fn(),
     testFood99Connection: jest.fn(),
   };
@@ -59,5 +60,15 @@ describe('Food99IntegrationPanel', () => {
     expect(screen.getByLabelText('Integração')).toHaveTextContent('99Food');
     expect(screen.getByText(FOOD99_TEST_NOTICE)).toBeInTheDocument();
     expect(screen.queryByText(/Keeta/i)).not.toBeInTheDocument();
+  });
+
+  it('liga o aceite automático e a chave de impressão da 99Food', async () => {
+    getFood99Connection.mockResolvedValue(connection({ receivingEnabled: true }));
+    updateFood99Options.mockResolvedValue({});
+    render(<Food99IntegrationPanel />);
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Aceitar pedidos automaticamente' }));
+    await waitFor(() => expect(updateFood99Options).toHaveBeenCalledWith({ autoConfirm: true }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'A 99Food já imprime meus pedidos' }));
+    await waitFor(() => expect(updateFood99Options).toHaveBeenCalledWith({ marketplacePrints: true }));
   });
 });

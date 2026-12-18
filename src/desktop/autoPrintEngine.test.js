@@ -201,6 +201,14 @@ test('iFood que já imprime pelo Gestor de Pedidos não sai na Weper; balcão co
   expect(desktop.enqueued.map((job) => job.orderId)).toEqual(['21']);
 });
 
+test('99Food que já imprime pelo app da 99 não sai na Weper', async () => {
+  const food99 = order(23, { origin: 'FOOD99', orderSource: 'FOOD99', tableId: null });
+  const { engine, desktop } = setup({ lists: [[], [food99]], marketplacePrints: async () => ({ ifood: false, food99: true }) });
+  await engine.run();
+  await engine.run();
+  expect(desktop.enqueued).toEqual([]);
+});
+
 test('iFood sem a chave imprime nos setores marcados; falha ao consultar a chave não trava a impressão', async () => {
   const ifood = order(22, { origin: 'IFOOD', orderSource: 'IFOOD', tableId: null });
   const { engine, desktop } = setup({ lists: [[], [ifood]], marketplacePrints: async () => { throw new Error('offline'); } });

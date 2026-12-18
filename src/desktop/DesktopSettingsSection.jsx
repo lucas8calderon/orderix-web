@@ -86,7 +86,7 @@ export function DesktopSettingsSection({ onToast }) {
   // Canal que o próprio marketplace já imprime fica travado, para ninguém marcar e imprimir duas vezes.
   const channels = useMemo(() => DESKTOP_CHANNELS.map((channel) => (
     marketplacePrinting[channel.id] === true
-      ? { ...channel, unavailable: `O ${channel.label} já imprime esses pedidos (Integrações → ${channel.label}).` }
+      ? { ...channel, unavailable: `${channel.label} já imprime esses pedidos (Integrações → ${channel.label}).` }
       : channel
   )), [marketplacePrinting]);
   const [error, setError] = useState('');
