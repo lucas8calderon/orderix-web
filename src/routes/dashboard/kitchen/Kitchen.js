@@ -333,9 +333,14 @@ export function Kitchen({ initialFilter }) {
 
     const finalizedCount = ordersByStatus.finalizado.length;
     const showFinalizedColumn = showFinalized && finalizedCount > 0;
-    const columns = KITCHEN_COLUMNS.filter((column) => (
-        column.key !== 'finalizado' || showFinalizedColumn
-    ));
+    // Lojas com aceite automático mandam tudo direto para Em Produção: sem pedido novo, a
+    // coluna Novo some e as outras ganham espaço; volta sozinha quando chega um pedido.
+    const showNewColumn = ordersByStatus.novo.length > 0;
+    const columns = KITCHEN_COLUMNS.filter((column) => {
+        if (column.key === 'finalizado') return showFinalizedColumn;
+        if (column.key === 'novo') return showNewColumn;
+        return true;
+    });
 
     const boardHeight = useBoardHeight(boardRef, [loadError, showFinalized && finalizedCount === 0]);
 
