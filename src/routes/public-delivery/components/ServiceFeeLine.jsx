@@ -4,7 +4,8 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { formatCurrency } from '../../../services/accessControl';
 
 export const SERVICE_FEE_HELP =
-  'Taxa referente ao serviço de processamento do pedido e pagamento online pela plataforma Weper.';
+  'O valor inclui o licenciamento de uso da Plataforma e contribui com custos operacionais, como '
+  + 'desenvolvimento, atualização e suporte, além de viabilizar investimentos contínuos em segurança e inovação.';
 
 /** Linha da taxa no resumo. A explicação abre no toque, porque dica por hover não existe no celular. */
 export default function ServiceFeeLine({ amount, label = 'Taxa de serviço' }) {

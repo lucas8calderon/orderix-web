@@ -13,17 +13,31 @@
 
 .delivery-checkout-title.MuiDialogTitle-root {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 18px 20px 8px;
-  font-weight: 800;
+  padding: 16px 16px 12px 20px;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 1.19rem;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
+.delivery-checkout-title-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.delivery-checkout-close.MuiIconButton-root {
+  width: 36px;
+  height: 36px;
+  color: var(--color-text-secondary);
+}
+
 .delivery-checkout-title-total {
-  font-size: 1.35rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 700;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -33,7 +47,7 @@
 .delivery-checkout-content.MuiDialogContent-root {
   overflow-x: hidden;
   min-width: 0;
-  padding-top: 8px;
+  padding-top: 16px !important;
 }
 
 .delivery-checkout-content .MuiFormControl-root,
@@ -106,6 +120,129 @@
   box-shadow: inset 0 0 0 1px #2563eb;
 }
 
+/* Entrega / Retirada como no protótipo: dois cartões lado a lado. */
+.delivery-mode-card.MuiFormControlLabel-root {
+  min-height: 46px;
+  padding: 2px 12px 2px 4px;
+  border-radius: 12px;
+  border-width: 1px;
+}
+
+.delivery-mode-card .MuiFormControlLabel-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.delivery-mode-card:has(.Mui-checked) {
+  background: rgba(239, 246, 255, 0.75);
+}
+
+[data-theme='dark'] .delivery-mode-card:has(.Mui-checked) {
+  background: rgba(37, 99, 235, 0.16);
+}
+
+/* Endereço de entrega já escolhido, com "Trocar". */
+.delivery-saved-address,
+.delivery-checkout-content .delivery-pickup-address {
+  display: flex;
+  flex-direction: row;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 20px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  min-width: 0;
+}
+
+.delivery-saved-address__icon,
+.delivery-pickup-address__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.delivery-saved-address__text,
+.delivery-pickup-address__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.delivery-saved-address__label {
+  margin-bottom: 2px;
+  font-size: 0.69rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+}
+
+.delivery-saved-address__line {
+  overflow: hidden;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delivery-saved-address__fee {
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--color-text-secondary);
+}
+
+.delivery-saved-address .MuiButton-root {
+  flex-shrink: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+/* Retirada: caixa verde com a loja e o endereço. */
+.delivery-checkout-content .delivery-pickup-address {
+  border-color: #a7f3d0;
+  background: rgba(236, 253, 245, 0.7);
+}
+
+.delivery-pickup-address__icon {
+  width: 36px;
+  height: 36px;
+  background: #d1fae5;
+  color: #047857;
+}
+
+.delivery-pickup-address__title.MuiTypography-root {
+  overflow: hidden;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #022c22;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delivery-pickup-address .delivery-pickup-address-text.MuiTypography-root {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: #065f46;
+  white-space: normal;
+}
+
+[data-theme='dark'] .delivery-pickup-address { border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.1); }
+[data-theme='dark'] .delivery-pickup-address__icon { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+[data-theme='dark'] .delivery-pickup-address__title.MuiTypography-root { color: #a7f3d0; }
+[data-theme='dark'] .delivery-pickup-address .delivery-pickup-address-text.MuiTypography-root { color: #6ee7b7; }
+[data-theme='dark'] .delivery-saved-address__icon { background: rgba(37, 99, 235, 0.18); color: #60a5fa; }
+
 .delivery-checkout-split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -165,7 +302,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 4px;
-  padding: 10px 20px max(18px, env(safe-area-inset-bottom));
+  padding: 12px 20px max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
 }
@@ -176,11 +313,12 @@
 
 .delivery-checkout-confirm.MuiButton-root {
   min-height: 50px;
-  border-radius: 14px;
-  font-size: 1.02rem;
-  font-weight: 800;
+  border-radius: 12px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-transform: none;
   background: #2563eb;
-  box-shadow: none;
+  box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.25);
 }
 
 .delivery-checkout-confirm.MuiButton-root:hover {
@@ -220,7 +358,51 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .delivery-checkout-modes.MuiFormGroup-root {
-    grid-template-columns: minmax(0, 1fr);
+  .delivery-checkout-title.MuiDialogTitle-root {
+    padding-right: 10px;
   }
+}
+
+/* Cliente logado: resumo de nome e telefone no lugar dos campos. */
+.delivery-contact-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-muted);
+}
+
+.delivery-contact-summary__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.delivery-contact-summary__label {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.delivery-contact-summary__name {
+  overflow: hidden;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delivery-contact-summary__phone {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+}
+
+.delivery-contact-summary .MuiButton-root {
+  flex-shrink: 0;
+  font-weight: 600;
+  text-transform: none;
 }

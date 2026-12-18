@@ -281,11 +281,16 @@ describe('PublicDelivery', () => {
     renderDelivery();
     await openCheckoutFromMenu();
 
-    await waitFor(() => {
-      expect(screen.getByRole('radio', { name: /Avenida Paulista, 1000 — Bela Vista/i })).toBeChecked();
-    });
-    expect(screen.getByRole('radio', { name: /cadastrar outro endereço/i })).toBeInTheDocument();
+    // Endereço padrão já escolhido: cartão compacto, como no protótipo.
+    expect(await screen.findByText('Avenida Paulista, 1000 — Bela Vista', { selector: '.delivery-saved-address__line' })).toBeInTheDocument();
     expect(screen.queryByLabelText(/^CEP/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /cadastrar outro endereço/i })).not.toBeInTheDocument();
+
+    // "Trocar" abre a lista com o salvo marcado e a opção de cadastrar outro.
+    await userEvent.click(screen.getByRole('button', { name: 'Trocar endereço' }));
+    expect(screen.getByRole('radio', { name: /Avenida Paulista, 1000 — Bela Vista/i })).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: /cadastrar outro endereço/i }));
+    expect(screen.getByLabelText(/^CEP/i)).toBeInTheDocument();
   });
 
   it('preenche o endereço ao informar um CEP válido', async () => {
@@ -390,7 +395,7 @@ describe('PublicDelivery', () => {
     expect(await screen.findByLabelText(/^Nome/i)).toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: /^entrega$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: /^retirada$/i })).not.toBeInTheDocument();
-    expect(screen.getByText('Retirada na loja')).toBeInTheDocument();
+    expect(screen.getByText(/^Retirada no balcão/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^CEP/i)).not.toBeInTheDocument();
   });
 
@@ -448,13 +453,13 @@ describe('PublicDelivery', () => {
 
     await userEvent.click(screen.getByRole('radio', { name: /^retirada$/i }));
 
-    expect(screen.getByText('Retirada na loja')).toBeInTheDocument();
+    expect(screen.getByText(/^Retirada no balcão/)).toBeInTheDocument();
     expect(screen.getByText(/rua das flores, 100/i)).toBeInTheDocument();
     expect(screen.getByText(/centro, são paulo/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^CEP/i)).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: /^entrega$/i }));
-    expect(screen.queryByText('Retirada na loja')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Retirada no balcão/)).not.toBeInTheDocument();
   });
 
   it('mantém o aviso de retirada quando a loja não cadastrou endereço', async () => {
@@ -473,7 +478,7 @@ describe('PublicDelivery', () => {
     renderDelivery();
     await openCheckoutFromMenu();
     await userEvent.click(await screen.findByRole('radio', { name: /^retirada$/i }));
-    expect(screen.getByText('Retirada na loja')).toBeInTheDocument();
+    expect(screen.getByText(/^Retirada no balcão/)).toBeInTheDocument();
     expect(screen.getByText(/retirada no local não precisa de bairro/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^CEP/i)).not.toBeInTheDocument();
   });
@@ -605,7 +610,7 @@ describe('PublicDelivery', () => {
     await userEvent.click(screen.getByRole('button', { name: /usar este endereço/i }));
 
     expect(await screen.findByText(/entregamos em jardim europa • taxa de entrega: r\$ 10,00/i)).toBeInTheDocument();
-    expect(await screen.findByDisplayValue('Ana Cliente')).toBeInTheDocument();
+    expect(await screen.findByText('Ana Cliente', { selector: '.delivery-contact-summary__name' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: /confirmar pedido/i }));
 
     await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalled());
@@ -649,7 +654,7 @@ describe('PublicDelivery', () => {
 
     renderDelivery();
     await openCheckoutFromMenu();
-    expect(await screen.findByText('Retirada na loja')).toBeInTheDocument();
+    expect(await screen.findByText(/^Retirada no balcão/)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /onde você quer receber/i })).not.toBeInTheDocument();
   });
 });
@@ -674,7 +679,7 @@ function installInstantPaint() {
 
 async function confirmPickupCheckout() {
   await openCheckoutFromMenu();
-  expect(await screen.findByDisplayValue('Ana Cliente')).toBeInTheDocument();
+  expect(await screen.findByText('Ana Cliente', { selector: '.delivery-contact-summary__name' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /confirmar pedido/i }));
 }
 
@@ -749,9 +754,9 @@ describe('carrinho no pagamento online', () => {
       expect(readCart('padaria').items[0].productId).toBe(10);
 
       await userEvent.click(screen.getByRole('button', { name: /escolher outra forma de pagamento/i }));
-      expect(await screen.findByLabelText(/^Nome/i)).toHaveValue('Ana Cliente');
-      expect(screen.getByLabelText(/^Telefone/i)).toHaveValue('(11) 98888-8888');
-      expect(screen.getByText('Retirada na loja')).toBeInTheDocument();
+      expect(await screen.findByText('Ana Cliente', { selector: '.delivery-contact-summary__name' })).toBeInTheDocument();
+      expect(screen.getByText('(11) 98888-8888')).toBeInTheDocument();
+      expect(screen.getByText(/^Retirada no balcão/)).toBeInTheDocument();
     } finally {
       restorePaint();
     }
@@ -780,7 +785,7 @@ describe('carrinho no pagamento online', () => {
     renderDelivery();
     await openCheckoutFromMenu();
 
-    expect(await screen.findByDisplayValue('Ana Cliente')).toBeInTheDocument();
+    expect(await screen.findByText('Ana Cliente', { selector: '.delivery-contact-summary__name' })).toBeInTheDocument();
     expect(await screen.findByText('Taxa de serviço')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /dinheiro/i }));
     // 1º clique em forma presencial: incentivo ao online; o cliente mantém o dinheiro.
@@ -835,6 +840,49 @@ describe('carrinho no pagamento online', () => {
     expect(screen.getByRole('radio', { name: 'Débito' })).toBeChecked();
     expect(screen.queryByText('Taxa de serviço')).not.toBeInTheDocument();
     expect(document.querySelector('.delivery-checkout-title-total').textContent).not.toBe(withFee);
+  });
+
+  it('cliente logado com nome e telefone: mostra o resumo no lugar dos campos e manda os dados da conta', async () => {
+    getDeliveryCatalog.mockResolvedValue({ data: { ...pickupBase } });
+    createDeliveryOrder.mockClear();
+    createDeliveryOrder.mockResolvedValue({ data: { id: 90, publicToken: 'tok-90', total: 1.5 } });
+    renderDelivery();
+    await openCheckoutFromMenu();
+
+    expect(await screen.findByText('Ana Cliente', { selector: '.delivery-contact-summary__name' })).toBeInTheDocument();
+    expect(screen.getByText('(11) 98888-8888')).toBeInTheDocument();
+    expect(screen.queryByText('Seus dados')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Nome/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Telefone/i)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /confirmar pedido/i }));
+    await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalled());
+    const payload = createDeliveryOrder.mock.calls[0][1];
+    expect(payload.customerName).toBe('Ana Cliente');
+    expect(payload.customerPhone).toBe('11988888888');
+  });
+
+  it('cliente logado: "Alterar" abre os campos com os dados da conta para pedir em outro nome', async () => {
+    getDeliveryCatalog.mockResolvedValue({ data: { ...pickupBase } });
+    renderDelivery();
+    await openCheckoutFromMenu();
+    await userEvent.click(await screen.findByRole('button', { name: 'Alterar nome e telefone' }));
+    expect(screen.getByText('Seus dados')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Nome/i)).toHaveValue('Ana Cliente');
+    expect(screen.getByLabelText(/^Telefone/i)).toHaveValue('(11) 98888-8888');
+  });
+
+  it('cliente logado sem telefone na conta continua vendo os campos', async () => {
+    window.localStorage.setItem('weper.delivery.customer.session', JSON.stringify({
+      token: 'customer-token', id: 1, name: 'Ana Cliente', email: 'ana@test.com', phone: '',
+    }));
+    getDeliveryCatalog.mockResolvedValue({ data: { ...pickupBase } });
+    renderDelivery();
+    await openCheckoutFromMenu();
+    expect(await screen.findByLabelText(/^Telefone/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Nome/i)).toBeInTheDocument();
+    expect(screen.getByText('Seus dados')).toBeInTheDocument();
+    expect(document.querySelector('.delivery-contact-summary')).toBeNull();
   });
 
   it('limpa o carrinho só depois que o cartão é aprovado', async () => {

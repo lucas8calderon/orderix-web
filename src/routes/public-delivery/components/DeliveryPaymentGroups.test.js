@@ -152,7 +152,7 @@ describe('DeliveryPaymentGroups', () => {
     );
     expect(screen.queryByRole('radio', { name: 'Precisa de troco?' })).not.toBeInTheDocument();
     const cash = screen.getByRole('radio', { name: 'Dinheiro' });
-    const input = screen.getByLabelText('Precisa de troco para quanto?');
+    const input = screen.getByLabelText('Troco para quanto?');
     const pix = screen.getByRole('radio', { name: 'Pix' });
     // O troco fica logo abaixo da grade de opções presenciais.
     expect(cash.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -172,7 +172,7 @@ describe('DeliveryPaymentGroups', () => {
         total={71.97}
       />
     );
-    expect(screen.queryByLabelText('Precisa de troco para quanto?')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Troco para quanto?')).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Precisa de troco?' })).not.toBeInTheDocument();
   });
 
@@ -186,7 +186,7 @@ describe('DeliveryPaymentGroups', () => {
         total={71.97}
       />
     );
-    expect(screen.queryByLabelText('Precisa de troco para quanto?')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Troco para quanto?')).not.toBeInTheDocument();
   });
 
   it.each(['PICKUP', 'DELIVERY'])('avisa que a InfinitePay pede endereço no pagamento online (%s)', (fulfillment) => {
@@ -274,7 +274,7 @@ describe('DeliveryPaymentGroups', () => {
     expect(screen.getAllByText('Na maquininha na entrega')).toHaveLength(2);
     rerender(<DeliveryPaymentGroups checkout={baseCheckout} onChange={jest.fn()} total={20} fulfillment="PICKUP" />);
     expect(screen.getByText('Pagar na retirada')).toBeInTheDocument();
-    expect(screen.getByText('Pague diretamente no estabelecimento.')).toBeInTheDocument();
+    expect(screen.getByText('Pague ao retirar no balcão.')).toBeInTheDocument();
     expect(screen.getByText('No balcão')).toBeInTheDocument();
     expect(screen.getAllByText('Na maquininha ao retirar')).toHaveLength(2);
   });
@@ -359,7 +359,7 @@ describe('DeliveryPaymentGroups', () => {
       await userEvent.click(within(dialog()).getByRole('button', { name: 'Pagar na entrega' }));
       await waitFor(() => expect(dialog()).not.toBeInTheDocument());
       expect(screen.getByRole('radio', { name: 'Dinheiro' })).toBeChecked();
-      expect(screen.getByLabelText('Precisa de troco para quanto?')).toBeInTheDocument();
+      expect(screen.getByLabelText('Troco para quanto?')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('radio', { name: 'Débito' }));
       expect(dialog()).not.toBeInTheDocument();
       expect(screen.getByRole('radio', { name: 'Débito' })).toBeChecked();

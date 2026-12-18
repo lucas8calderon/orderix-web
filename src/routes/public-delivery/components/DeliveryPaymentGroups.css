@@ -253,13 +253,66 @@
 }
 
 .delivery-pay-change {
-  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid rgba(253, 230, 138, 0.8);
+  border-radius: 12px;
+  background: #fffbeb;
 }
 
-.delivery-pay-change .MuiInputBase-root {
-  background: var(--color-surface);
-  color: var(--color-text-primary);
+.delivery-pay-change__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
+
+.delivery-pay-change__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #78350f;
+}
+
+.delivery-pay-change__hint {
+  font-size: 0.69rem;
+  color: #b45309;
+}
+
+.delivery-pay-change__input.MuiInputBase-root {
+  flex-shrink: 0;
+  width: 116px;
+  padding: 0 12px;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #0f172a;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.delivery-pay-change__input.Mui-focused {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.3);
+}
+
+.delivery-pay-change__input .MuiInputBase-input {
+  padding: 6px 0;
+  text-align: right;
+}
+
+.delivery-pay-change__prefix {
+  margin-right: 4px;
+  color: #94a3b8;
+}
+
+[data-theme='dark'] .delivery-pay-change { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.1); }
+[data-theme='dark'] .delivery-pay-change__label { color: #fcd34d; }
+[data-theme='dark'] .delivery-pay-change__hint { color: #fbbf24; }
+[data-theme='dark'] .delivery-pay-change__input.MuiInputBase-root { border-color: rgba(245, 158, 11, 0.4); background: var(--color-surface); color: var(--color-text-primary); }
 
 .delivery-payment-infinitepay-notice {
   margin: 0;

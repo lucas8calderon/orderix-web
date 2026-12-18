@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Collapse, Dialog, InputAdornment, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Collapse, Dialog, InputBase, Typography } from '@mui/material';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import DeliveryDiningOutlinedIcon from '@mui/icons-material/DeliveryDiningOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import PhoneIphoneOutlinedIcon from '@mui/icons-material/PhoneIphoneOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
-import { formatCurrency } from '../../../services/accessControl';
 import { formatCurrencyInput, parseCurrencyInput } from '../../../utils/currencyInput';
 import { INFINITEPAY_ADDRESS_NOTICE } from '../infinitePayAddressNotice';
 import './DeliveryPaymentGroups.css';
@@ -23,7 +22,7 @@ const ON_DELIVERY_OPTIONS = [
 const ON_SPOT_COPY = {
   PICKUP: {
     title: 'Pagar na retirada',
-    hint: 'Pague diretamente no estabelecimento.',
+    hint: 'Pague ao retirar no balcão.',
     descriptions: {
       CASH: 'Em espécie',
       PIX: 'No balcão',
@@ -178,7 +177,7 @@ export default function DeliveryPaymentGroups({
   acceptPayOnFulfillment = true,
   acceptPrepaid = true,
   fulfillment = 'DELIVERY',
-  total,
+  // total: recebido do checkout; o troco não mostra mais o total (fica no resumo logo abaixo).
   manualPixEnabled = false,
   onSpotOptions = ON_DELIVERY_OPTIONS,
   onlineNudgeShown = true,
@@ -370,30 +369,30 @@ export default function DeliveryPaymentGroups({
             ))}
           </OptionsGrid>
           <Collapse in={cashSelected} timeout={180} unmountOnExit>
-            <TextField
-              className="delivery-pay-change"
-              fullWidth
-              size="small"
-              label="Precisa de troco para quanto?"
-              placeholder="Ex.: 50,00"
-              value={formatCurrencyInput(checkout.changeFor)}
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                e.stopPropagation();
-                const parsed = parseCurrencyInput(e.target.value);
-                setField({ changeFor: parsed === '' ? '' : parsed });
-              }}
-              autoComplete="off"
-              InputProps={{
-                startAdornment: <InputAdornment position="start">R$</InputAdornment>,
-              }}
-              inputProps={{
-                inputMode: 'numeric',
-                'aria-label': 'Precisa de troco para quanto?',
-              }}
-              helperText={`Total ${formatCurrency(total)}`}
-            />
+            <div className="delivery-pay-change">
+              <div className="delivery-pay-change__text">
+                <label htmlFor="delivery-pay-change-input" className="delivery-pay-change__label">
+                  Troco para quanto?
+                </label>
+                <span className="delivery-pay-change__hint">Opcional</span>
+              </div>
+              <InputBase
+                id="delivery-pay-change-input"
+                className="delivery-pay-change__input"
+                placeholder="50,00"
+                value={formatCurrencyInput(checkout.changeFor)}
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  const parsed = parseCurrencyInput(e.target.value);
+                  setField({ changeFor: parsed === '' ? '' : parsed });
+                }}
+                autoComplete="off"
+                startAdornment={<span className="delivery-pay-change__prefix" aria-hidden="true">R$</span>}
+                inputProps={{ inputMode: 'numeric' }}
+              />
+            </div>
           </Collapse>
         </section>
       ) : null}

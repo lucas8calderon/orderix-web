@@ -23,6 +23,9 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
+import CloseIcon from '@mui/icons-material/Close';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { formatCurrency } from '../../services/accessControl';
 import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
@@ -183,8 +186,16 @@ export default function PublicDelivery() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   // Incentivo ao pagamento online: no máximo uma vez por abertura do checkout.
   const [onlineNudgeShown, setOnlineNudgeShown] = useState(false);
+  // Cliente logado com nome e telefone: mostra só o resumo; "Alterar" reabre os campos.
+  const [editContact, setEditContact] = useState(false);
+  // Endereço salvo já escolhido: cartão compacto; "Trocar" abre a lista.
+  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
   useEffect(() => {
-    if (checkoutOpen) setOnlineNudgeShown(false);
+    if (checkoutOpen) {
+      setOnlineNudgeShown(false);
+      setEditContact(false);
+      setAddressPickerOpen(false);
+    }
   }, [checkoutOpen]);
   const [checkout, setCheckout] = useState(emptyCheckout);
   const [distanceQuote, setDistanceQuote] = useState(null);
@@ -662,6 +673,15 @@ export default function PublicDelivery() {
     ? Number(catalog.platformServiceFee.amount)
     : 0;
   const checkoutChargeTotal = displayTotal + platformFeeAmount;
+  // Só esconde quando a conta já tem os dois dados válidos; os campos ocultos nunca ficam inválidos.
+  const contactSummaryOnly = Boolean(
+    customer
+    && !editContact
+    && String(customer.name || '').trim()
+    && isValidBrazilianPhone(formatPhoneInput(customer.phone || ''))
+    && checkout.customerName.trim()
+    && isValidBrazilianPhone(checkout.customerPhone)
+  );
   const chargePix = async (orderId, publicToken) => {
     setPixCreating(true);
     setPixError('');
@@ -1414,7 +1434,12 @@ export default function PublicDelivery() {
       <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="sm" className="delivery-checkout-dialog">
         <DialogTitle className="delivery-checkout-title">
           <span>Finalizar pedido</span>
-          <strong className="delivery-checkout-title-total">{formatCurrency(checkoutChargeTotal)}</strong>
+          <span className="delivery-checkout-title-end">
+            <strong className="delivery-checkout-title-total">{formatCurrency(checkoutChargeTotal)}</strong>
+            <IconButton className="delivery-checkout-close" aria-label="Fechar" size="small" onClick={() => setCheckoutOpen(false)}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </span>
         </DialogTitle>
         <DialogContent className="delivery-checkout-content">
           {checkoutError ? <Alert severity="error" sx={{ mb: 2 }}>{checkoutError}</Alert> : null}
@@ -1458,24 +1483,42 @@ export default function PublicDelivery() {
                 }}
               >
                 {fulfillmentModes.includes('DELIVERY') ? (
-                  <FormControlLabel className="delivery-choice" value="DELIVERY" control={<Radio />} label="Entrega" />
+                  <FormControlLabel className="delivery-choice delivery-mode-card" value="DELIVERY" control={<Radio />} label="Entrega" />
                 ) : null}
                 {fulfillmentModes.includes('PICKUP') ? (
-                  <FormControlLabel className="delivery-choice" value="PICKUP" control={<Radio />} label="Retirada" />
+                  <FormControlLabel className="delivery-choice delivery-mode-card" value="PICKUP" control={<Radio />} label="Retirada" />
                 ) : null}
               </RadioGroup>
             </FormControl>
           ) : null}
           {!deliverySelected ? (
-            <Box className="delivery-pickup-address" sx={{ mb: 2 }}>
-              <Typography variant="subtitle2">Retirada na loja</Typography>
-              {pickupAddress ? (
-                <Typography className="delivery-pickup-address-text">{pickupAddress}</Typography>
-              ) : (
-                <Typography variant="body2">Retirada no local não precisa de bairro.</Typography>
-              )}
+            <Box className="delivery-pickup-address">
+              <span className="delivery-pickup-address__icon" aria-hidden="true">
+                <StorefrontOutlinedIcon fontSize="small" />
+              </span>
+              <span className="delivery-pickup-address__text">
+                <Typography component="strong" className="delivery-pickup-address__title">
+                  {catalog?.storeName ? `Retirada no balcão • ${catalog.storeName}` : 'Retirada no balcão'}
+                </Typography>
+                <Typography component="span" className="delivery-pickup-address-text">
+                  {pickupAddress || 'Retirada no local não precisa de bairro.'}
+                </Typography>
+              </span>
             </Box>
           ) : null}
+          {contactSummaryOnly ? (
+            <Box className="delivery-contact-summary">
+              <div className="delivery-contact-summary__text">
+                <span className="delivery-contact-summary__label">Pedido em nome de</span>
+                <strong className="delivery-contact-summary__name">{checkout.customerName.trim()}</strong>
+                <span className="delivery-contact-summary__phone">{checkout.customerPhone}</span>
+              </div>
+              <Button size="small" onClick={() => setEditContact(true)} aria-label="Alterar nome e telefone">
+                Alterar
+              </Button>
+            </Box>
+          ) : (
+          <>
           <Typography variant="subtitle2" className="delivery-checkout-section-title">Seus dados</Typography>
           <TextField fullWidth label="Nome" sx={{ mb: 1.5 }} value={checkout.customerName} onChange={(e) => setCheckout((prev) => ({ ...prev, customerName: e.target.value }))} />
           <TextField
@@ -1490,6 +1533,8 @@ export default function PublicDelivery() {
               customerPhone: formatPhoneInput(e.target.value),
             }))}
           />
+          </>
+          )}
           {whatsappOffers ? (
           <FormControlLabel
             className="delivery-whatsapp-consent"
@@ -1509,20 +1554,26 @@ export default function PublicDelivery() {
             catalog?.usesNeighborhoodPricing && !distancePricing ? (
               <Box sx={{ mb: 2 }}>
                 {serviceAddress?.neighborhood ? (
-                  <>
-                    <Alert severity="success" sx={{ mb: 1 }}>
-                      <div>
+                  <Box className="delivery-saved-address">
+                    <span className="delivery-saved-address__icon" aria-hidden="true">
+                      <PlaceOutlinedIcon fontSize="small" />
+                    </span>
+                    <span className="delivery-saved-address__text">
+                      <span className="delivery-saved-address__label">Endereço de entrega</span>
+                      <strong className="delivery-saved-address__line">
                         {[serviceAddress.street, serviceAddress.number].filter(Boolean).join(', ')}
                         {serviceAddress.neighborhood ? ` — ${serviceAddress.neighborhood}` : ''}
-                      </div>
-                      {deliveryCoverageLabel(
-                        serviceAddress.neighborhood,
-                        openArea ? flatFee : serviceAddress.effectiveFee,
-                        formatCurrency,
-                      )}
-                    </Alert>
-                    <Button onClick={() => setAddressGateOpen(true)}>Trocar endereço</Button>
-                  </>
+                      </strong>
+                      <span className="delivery-saved-address__fee">
+                        {deliveryCoverageLabel(
+                          serviceAddress.neighborhood,
+                          openArea ? flatFee : serviceAddress.effectiveFee,
+                          formatCurrency,
+                        )}
+                      </span>
+                    </span>
+                    <Button size="small" onClick={() => setAddressGateOpen(true)} aria-label="Trocar endereço">Trocar</Button>
+                  </Box>
                 ) : (
                   <Button variant="outlined" onClick={() => setAddressGateOpen(true)}>
                     Cadastrar endereço de entrega
@@ -1544,7 +1595,26 @@ export default function PublicDelivery() {
                   {allNeighborhoodsFeeLabel(flatFee, formatCurrency)}
                 </Alert>
               ) : null}
-              {addresses.length > 0 ? (
+              {addresses.length > 0 && checkout.addressId && !addressPickerOpen
+                && addresses.some((item) => String(item.id) === String(checkout.addressId)) ? (
+                (() => {
+                  const chosen = addresses.find((item) => String(item.id) === String(checkout.addressId));
+                  return (
+                    <Box className="delivery-saved-address">
+                      <span className="delivery-saved-address__icon" aria-hidden="true">
+                        <PlaceOutlinedIcon fontSize="small" />
+                      </span>
+                      <span className="delivery-saved-address__text">
+                        <span className="delivery-saved-address__label">Endereço salvo</span>
+                        <strong className="delivery-saved-address__line">
+                          {`${chosen.street}, ${chosen.number} — ${chosen.neighborhood}`}
+                        </strong>
+                      </span>
+                      <Button size="small" onClick={() => setAddressPickerOpen(true)} aria-label="Trocar endereço">Trocar</Button>
+                    </Box>
+                  );
+                })()
+              ) : addresses.length > 0 ? (
                 <FormControl sx={{ mb: 1.5 }}>
                   <Typography variant="subtitle2">Endereço de entrega</Typography>
                   <RadioGroup
@@ -1554,6 +1624,7 @@ export default function PublicDelivery() {
                       const value = e.target.value;
                       const selectedAddress = addresses.find((item) => String(item.id) === value);
                       lastLookedUpCep.current = '';
+                      if (value) setAddressPickerOpen(false);
                       setCheckout((prev) => ({
                         ...prev,
                         addressId: value,
@@ -1713,7 +1784,6 @@ export default function PublicDelivery() {
           <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting || closed || !customer || (deliverySelected && distancePricing && distanceQuote?.status !== 'AVAILABLE')} onClick={submitOrder}>
             {submitting ? 'Enviando...' : 'Confirmar pedido'}
           </Button>
-          <Button className="delivery-checkout-back" onClick={() => setCheckoutOpen(false)}>Voltar</Button>
         </DialogActions>
       </Dialog>
       <ManualPixCheckout
