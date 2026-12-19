@@ -22,12 +22,15 @@ import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
 import { DEFAULT_MENU_IMAGE_PATH } from '../dashboard/menu/utils/defaultMenuImage';
 import PublicMenuProductCard from './components/PublicMenuProductCard';
+import PublicMenuCategoryNav from './components/PublicMenuCategoryNav';
+import PublicMenuCategorySheet from './components/PublicMenuCategorySheet';
 import SelectionStateFilter from './components/SelectionStateFilter';
 import SelectionBottomBar from './components/SelectionBottomBar';
 import MySelectionPanel from './components/MySelectionPanel';
 import ProductChoiceDialog from './components/ProductChoiceDialog';
 import { useMenuSelection } from './selection/useMenuSelection';
-import { groupMenuCategories } from './utils/categoryGroups';
+import { flattenMenuSections, groupMenuCategories } from './utils/categoryGroups';
+import usePublicMenuCategoryScroll, { publicMenuSectionId } from './hooks/usePublicMenuCategoryScroll';
 import { DIGITAL_MENU_EVENTS, trackDigitalMenuEvent } from './selection/menuSelectionAnalytics';
 import WeperPlatformPromo, { WEPER_PLATFORM_NOTE_MENU } from '../../components/WeperPlatformPromo';
 import './PublicMenu.css';
@@ -52,12 +55,11 @@ export default function PublicMenu() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [choiceProduct, setChoiceProduct] = useState(null);
-  const [activeRootId, setActiveRootId] = useState(null);
-  const [activeChildId, setActiveChildId] = useState(null);
   const [viewMode, setViewMode] = useState('all'); // 'all' | 'selected' — filtro de estado, NÃO categoria
   const [searchQuery, setSearchQuery] = useState('');
   const [selectionOpen, setSelectionOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [categorySheetOpen, setCategorySheetOpen] = useState(false);
 
   // Cardápio Inteligente: na virada do horário, troca o cardápio mantendo a navegação atual.
   const refreshMenuSilently = useCallback(() => {
@@ -89,11 +91,10 @@ export default function PublicMenu() {
     setLoading(true);
     setNotFound(false);
     setMenu(null);
-    setActiveRootId(null);
-    setActiveChildId(null);
     setViewMode('all');
     setSearchQuery('');
     setSelectionOpen(false);
+    setCategorySheetOpen(false);
 
     getPublicMenuBySlug(slug)
       .then((response) => {
@@ -103,10 +104,6 @@ export default function PublicMenu() {
           return;
         }
         setMenu(response.data);
-        const groups = groupMenuCategories(response.data.categories || []);
-        const first = groups[0];
-        setActiveRootId(first?.id ?? null);
-        setActiveChildId(first?.children?.[0]?.id ?? null);
         if (response.data.storeName) {
           document.title = `${response.data.storeName} · Cardápio`;
         }
@@ -133,19 +130,31 @@ export default function PublicMenu() {
     () => groupMenuCategories(menu?.categories || []),
     [menu]
   );
-  const activeRoot = categoryGroups.find((group) => group.id === activeRootId) || categoryGroups[0] || null;
-  const activeChild = activeRoot?.children?.find((child) => child.id === activeChildId)
-    || activeRoot?.children?.[0]
-    || null;
+  const menuSections = useMemo(
+    () => flattenMenuSections(categoryGroups),
+    [categoryGroups]
+  );
+
+  const matchSearch = (product) => {
+    if (!normalizedQuery) return true;
+    const hay = `${product.name || ''} ${product.observation || ''} ${product.portion || ''}`.toLowerCase();
+    return hay.includes(normalizedQuery);
+  };
+
+  const visibleSections = useMemo(() => {
+    if (!menuSections.length) return [];
+    return menuSections
+      .map((category) => ({
+        ...category,
+        products: (category.products || []).filter(matchSearch),
+      }))
+      .filter((category) => category.products.length > 0);
+    // matchSearch fecha sobre a busca atual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuSections, normalizedQuery]);
 
   const visibleCategories = useMemo(() => {
     if (!menu?.categories?.length) return [];
-
-    const matchSearch = (product) => {
-      if (!normalizedQuery) return true;
-      const hay = `${product.name || ''} ${product.observation || ''} ${product.portion || ''}`.toLowerCase();
-      return hay.includes(normalizedQuery);
-    };
 
     if (viewMode === 'selected') {
       const selectedIds = new Set(selection.items.map((i) => String(i.productId)));
@@ -159,11 +168,19 @@ export default function PublicMenu() {
         .filter((category) => category.products.length > 0);
     }
 
-    const current = activeChild || activeRoot;
-    if (!current) return [];
-    const products = (current.products || []).filter(matchSearch);
-    return products.length ? [{ ...current, products }] : [];
-  }, [menu, activeRoot, activeChild, viewMode, normalizedQuery, selection.items]);
+    return visibleSections;
+    // matchSearch fecha sobre a busca atual.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menu, viewMode, normalizedQuery, selection.items, visibleSections]);
+
+  const sectionIds = useMemo(
+    () => visibleSections.map((category) => category.id),
+    [visibleSections]
+  );
+  const { activeId, scrollToCategory } = usePublicMenuCategoryScroll(sectionIds, {
+    enabled: viewMode === 'all' && !loading && sectionIds.length > 0,
+    offset: 76,
+  });
 
   const isOpen = Boolean(menu?.open);
   const scheduleRows = scheduleForDisplay(menu?.schedule);
@@ -187,9 +204,9 @@ export default function PublicMenu() {
     });
   };
 
-  const selectRoot = (root) => {
-    setActiveRootId(root.id);
-    setActiveChildId(root.children?.[0]?.id ?? null);
+  const handleSelectCategory = (categoryId) => {
+    setCategorySheetOpen(false);
+    scrollToCategory(categoryId);
   };
 
   if (loading) {
@@ -265,36 +282,14 @@ export default function PublicMenu() {
         />
       </Container>
 
-      {viewMode === 'all' && categoryGroups.length > 0 ? (
-        <Box className="public-menu-chips" role="navigation" aria-label="Categorias">
-          <Container maxWidth="sm" className="public-menu-chips-inner">
-            {categoryGroups.map((category) => (
-              <Chip
-                key={category.id}
-                label={category.name}
-                clickable
-                color={category.id === activeRoot?.id ? 'primary' : 'default'}
-                onClick={() => selectRoot(category)}
-                className="public-menu-chip"
-              />
-            ))}
-          </Container>
-          {activeRoot?.children?.length > 0 ? (
-            <Container maxWidth="sm" className="public-menu-chips-inner public-menu-subchips">
-              {activeRoot.children.map((category) => (
-                <Chip
-                  key={category.id}
-                  label={category.name}
-                  clickable
-                  variant={category.id === activeChild?.id ? 'filled' : 'outlined'}
-                  color={category.id === activeChild?.id ? 'primary' : 'default'}
-                  onClick={() => setActiveChildId(category.id)}
-                  className="public-menu-chip"
-                />
-              ))}
-            </Container>
-          ) : null}
-        </Box>
+      {viewMode === 'all' && visibleSections.length > 0 ? (
+        <PublicMenuCategoryNav
+          categories={visibleSections}
+          activeId={activeId}
+          onSelect={handleSelectCategory}
+          onOpenSheet={() => setCategorySheetOpen(true)}
+          sheetOpen={categorySheetOpen}
+        />
       ) : null}
 
       <Container maxWidth="sm" className="public-menu-content">
@@ -304,13 +299,20 @@ export default function PublicMenu() {
               ? (selection.selectedCount === 0
                 ? 'Nenhum item selecionado ainda.'
                 : 'Nenhum item selecionado corresponde à busca.')
-              : 'Nenhum item disponível no momento.'}
+              : (normalizedQuery
+                ? 'Nenhum item corresponde à busca.'
+                : 'Nenhum item disponível no momento.')}
           </Typography>
         ) : (
           visibleCategories.map((category, categoryIndex) => (
-            <section key={category.id} className="public-menu-section">
+            <section
+              key={category.id}
+              id={viewMode === 'all' ? publicMenuSectionId(category.id) : undefined}
+              data-category-id={viewMode === 'all' ? category.id : undefined}
+              className="public-menu-section"
+            >
               <Typography component="h2" className="public-menu-category-title">
-                {category.name}
+                {category.parentName ? `${category.parentName} · ${category.name}` : category.name}
               </Typography>
               <Box className="public-menu-product-list">
                 {(category.products || []).map((product, productIndex) => (
@@ -340,6 +342,14 @@ export default function PublicMenu() {
         )}
         <WeperPlatformPromo note={WEPER_PLATFORM_NOTE_MENU} spaced />
       </Container>
+
+      <PublicMenuCategorySheet
+        open={categorySheetOpen}
+        categories={visibleSections}
+        activeId={activeId}
+        onClose={() => setCategorySheetOpen(false)}
+        onSelect={handleSelectCategory}
+      />
 
       <SelectionBottomBar
         itemCount={selection.selectedCount}
