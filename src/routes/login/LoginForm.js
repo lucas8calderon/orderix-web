@@ -126,7 +126,7 @@ export default function LoginForm() {
     setLoginError(false);
     setLoginErrorText('');
 
-    signIn(userEmail, userPassword)
+    signIn(userEmail, userPassword, rememberMe)
       .then((user) => {
         persistRememberedEmail(userEmail, rememberMe);
         setLoginError(false);
