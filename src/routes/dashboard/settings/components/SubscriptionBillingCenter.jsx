@@ -6,6 +6,10 @@ import '../../../../services/apiConfig';
 import { getCurrentUser } from '../../../../services/authService';
 import { getToken, saveSession } from '../../../../services/session';
 import { SubscriptionPixPayModal } from '../../../billing/SubscriptionPixPayModal';
+import { AddonSection } from '../../../billing/addons/AddonSection';
+import { RenewalOfferDialog } from '../../../billing/addons/RenewalOfferDialog';
+import { useRenewalCheckout } from '../../../billing/addons/useRenewalCheckout';
+import { useWeperConnect } from '../../../../services/addonService';
 import {
   attentionCopy,
   canPay,
@@ -52,6 +56,10 @@ export function SubscriptionBillingCenter() {
     };
   }, [role, load]);
 
+  const { addon, setAddon, refresh: refreshAddon } = useWeperConnect(STORE_ADMIN_ROLES.has(role));
+  const openPayment = useCallback(() => setPayOpen(true), []);
+  const renewal = useRenewalCheckout({ addon, reload: load, openPayment });
+
   if (!STORE_ADMIN_ROLES.has(role)) return null;
 
   const banner = attentionCopy(center);
@@ -72,6 +80,7 @@ export function SubscriptionBillingCenter() {
       // O acesso continua valendo a próxima navegação, quando o backend for consultado de novo.
     }
     await load().catch(() => {});
+    await refreshAddon();
   }
 
   async function cancelRenewal() {
@@ -82,6 +91,7 @@ export function SubscriptionBillingCenter() {
       await axios.post('/api/billing/subscription/cancel');
       setConfirmCancel(false);
       await load();
+      await refreshAddon();
     } catch (requestError) {
       setError(errorMessage(requestError, 'Não foi possível encerrar a renovação. Tente de novo.'));
     } finally {
@@ -99,7 +109,7 @@ export function SubscriptionBillingCenter() {
             <p>{center?.cardNotice || banner.description}</p>
           </div>
           {payable && banner.action ? (
-            <Button variant="contained" onClick={() => setPayOpen(true)}>{banner.action}</Button>
+            <Button variant="contained" onClick={renewal.start}>{banner.action}</Button>
           ) : null}
         </div>
       ) : null}
@@ -167,6 +177,15 @@ export function SubscriptionBillingCenter() {
           ) : null}
         </article>
       </div>
+
+      <AddonSection
+        addon={addon}
+        onChange={(next) => {
+          setAddon(next);
+          load().catch(() => {});
+        }}
+      />
+      <RenewalOfferDialog {...renewal.offerProps} />
 
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
         <MenuItem onClick={() => { setMenuAnchor(null); setConfirmCancel(true); }}>Cancelar renovação</MenuItem>

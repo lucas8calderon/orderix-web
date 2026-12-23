@@ -38,6 +38,7 @@ import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
 import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
+import ExtensionOutlinedIcon from '@mui/icons-material/ExtensionOutlined';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import { IfoodAdminIntegrations } from '../dashboard/connect/IfoodAdminIntegrations';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -62,6 +63,8 @@ import { createStore, updateStore } from './service/storesService';
 import { MasterOverview, statusColor } from './components/MasterOverview';
 import { MasterPlans } from './components/MasterPlans';
 import { MasterSubscriptions } from './components/MasterSubscriptions';
+import { MasterAddons, SummaryChip } from './components/MasterAddons';
+import { getAddonOverview } from './service/addonAdminService';
 import { MasterContratacoes } from './components/MasterContratacoes';
 import { MasterPartners } from './components/MasterPartners';
 import MasterFinance from './components/MasterFinance';
@@ -305,6 +308,7 @@ const ADMIN_SECTIONS = {
   estabelecimentos: PATHS.ADMIN_ESTABELECIMENTOS,
   planos: PATHS.ADMIN_PLANOS,
   assinaturas: PATHS.ADMIN_ASSINATURAS,
+  modulos: PATHS.ADMIN_MODULOS,
   crm: PATHS.ADMIN_CRM,
   contratacoes: PATHS.ADMIN_CONTRATACOES,
   parceiros: PATHS.ADMIN_PARTNERS,
@@ -317,6 +321,7 @@ const ADMIN_TITLES = {
   estabelecimentos: 'Estabelecimentos',
   planos: 'Planos',
   assinaturas: 'Assinaturas',
+  modulos: 'Módulos adicionais',
   crm: 'CRM',
   contratacoes: 'Contratações',
   parceiros: 'Parceiros',
@@ -330,6 +335,21 @@ export default function MasterDashboard() {
   const user = getCurrentUser();
   const operator = isCrmOperator(user);
   const { stores, summary, loading, error, refetch } = useMasterStores({ enabled: !operator });
+  const [addonSummaries, setAddonSummaries] = useState({});
+
+  React.useEffect(() => {
+    if (operator || section !== 'estabelecimentos') return undefined;
+    let active = true;
+    getAddonOverview()
+      .then((data) => {
+        if (active) setAddonSummaries(Object.fromEntries((data?.stores || []).map((row) => [row.storeId, row.summary])));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [operator, section]);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingStore, setEditingStore] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -419,6 +439,7 @@ export default function MasterDashboard() {
         { key: 'estabelecimentos', title: 'Estabelecimentos', icon: <StorefrontOutlinedIcon />, to: PATHS.ADMIN_ESTABELECIMENTOS, selected: section === 'estabelecimentos' },
         { key: 'planos', title: 'Planos', icon: <SellOutlinedIcon />, to: PATHS.ADMIN_PLANOS, selected: section === 'planos' },
         { key: 'assinaturas', title: 'Assinaturas', icon: <ReceiptLongOutlinedIcon />, to: PATHS.ADMIN_ASSINATURAS, selected: section === 'assinaturas' },
+        { key: 'modulos', title: 'Módulos adicionais', icon: <ExtensionOutlinedIcon />, to: PATHS.ADMIN_MODULOS, selected: section === 'modulos' },
       ],
     },
     {
@@ -468,13 +489,13 @@ export default function MasterDashboard() {
           </Box>
         ) : (
           <>
-        {loading && section !== 'assinaturas' && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && section !== 'integracoes' && (
+        {loading && section !== 'assinaturas' && section !== 'modulos' && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && section !== 'integracoes' && (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
             <CircularProgress sx={{ color: 'var(--color-primary)' }} />
           </Box>
         )}
 
-        {!loading && error && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && section !== 'integracoes' && (
+        {!loading && error && section !== 'modulos' && section !== 'parceiros' && section !== 'contratacoes' && section !== 'financeiro' && section !== 'integracoes' && (
           <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" onClick={refetch}>Tentar novamente</Button>}>
             Não foi possível carregar os dados administrativos.
           </Alert>
@@ -494,6 +515,10 @@ export default function MasterDashboard() {
 
         {section === 'assinaturas' && (
           <MasterSubscriptions />
+        )}
+
+        {section === 'modulos' && (
+          <MasterAddons />
         )}
 
         {section === 'contratacoes' && (
@@ -554,6 +579,7 @@ export default function MasterDashboard() {
                             }
                             color={statusColor(store.subscriptionStatus)}
                           />
+                          <SummaryChip summary={addonSummaries[store.id]} />
                           {store.billingTest ? (
                             <Chip size="small" label="Teste" variant="outlined" />
                           ) : null}
@@ -605,6 +631,7 @@ export default function MasterDashboard() {
                             }
                             color={statusColor(store.subscriptionStatus)}
                           />
+                          <SummaryChip summary={addonSummaries[store.id]} />
                           {store.billingTest ? (
                             <Chip size="small" label="Teste" variant="outlined" />
                           ) : null}

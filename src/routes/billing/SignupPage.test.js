@@ -615,3 +615,42 @@ test('nome do estabelecimento é obrigatório e segue no pagamento', async () =>
   expect(signupCall()[1].storeName).toBe('Pizzaria Bella Napoli');
   expect(signupCall()[1].name).toBe('Maria');
 });
+
+describe('módulo Weper Connect na contratação', () => {
+  function offerConnect() {
+    axios.get.mockImplementation((url) => (url === '/api/public/billing/addons'
+      ? Promise.resolve({ data: [{ code: 'WEPER_CONNECT', name: 'Weper Connect', monthlyPrice: 19.99 }] })
+      : new Promise(() => {})));
+    axios.post.mockResolvedValue({ data: { signupId: 77, pixPayload: '000201', price: 119.99, storeActive: false } });
+  }
+
+  function finish() {
+    fillContact();
+    fireEvent.change(screen.getByLabelText('CPF ou CNPJ'), { target: { value: '529.982.247-25' } });
+    fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'maria@example.com' } });
+    fireEvent.click(screen.getByLabelText('Pix'));
+    fireEvent.click(screen.getByRole('button', { name: /^Gerar Pix/ }));
+  }
+
+  test('vem desmarcado e não entra na contratação sem escolha', async () => {
+    offerConnect();
+    setup();
+    expect(await screen.findByRole('checkbox', { name: 'Incluir Weper Connect' })).not.toBeChecked();
+    finish();
+    await waitFor(() => expect(signupCall()).toBeTruthy());
+    expect(signupCall()[1].addons).toBeUndefined();
+  });
+
+  test('marcado, mantém o preço do plano e soma o módulo no total', async () => {
+    offerConnect();
+    setup();
+    const planPrice = screen.getByTestId('plan-price').textContent;
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Incluir Weper Connect' }));
+    expect(screen.getByTestId('plan-price').textContent).toBe(planPrice);
+    expect(screen.getByText(/\+ R\$\s19,99/)).toBeInTheDocument();
+    finish();
+    await waitFor(() => expect(signupCall()).toBeTruthy());
+    expect(signupCall()[1].addons).toEqual(['WEPER_CONNECT']);
+    expect(signupCall()[1].price).toBeUndefined();
+  });
+});

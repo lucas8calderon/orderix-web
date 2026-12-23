@@ -17,6 +17,8 @@ import HelpMenu from './onboarding/HelpMenu';
 import { useOnboarding } from './onboarding/useOnboarding';
 import { useSchedulingMode } from './encomendas/useSchedulingMode';
 import { SCHEDULING_MODES } from '../../services/orderSchedule';
+import { useWeperConnect } from '../../services/addonService';
+import { WeperConnectOffer } from '../billing/addons/WeperConnectOffer';
 import weperLogo from '../../assets/images/weper-logo.png';
 import weperMark from '../../assets/images/weper-mark-w.png';
 import './Workspace.css';
@@ -29,6 +31,9 @@ const GROUPS = [
   { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra', 'whatsapp'] },
   { label: 'Sistema', slugs: ['integracoes', 'configuracoes'] },
 ];
+
+/** Telas do Weper Connect. Sem o módulo, o item fica no menu com cadeado e abre a oferta. */
+const CONNECT_SLUGS = ['whatsapp', 'integracoes'];
 
 function ScreenLoading() {
   return (
@@ -47,6 +52,9 @@ export default function Dashboard() {
   // Enquanto o modelo da loja carrega, o item só existe para quem já abriu o endereço da agenda.
   const showScheduling = schedulingMode ? schedulingMode !== SCHEDULING_MODES.READY_ONLY : section === 'encomendas';
   const visibleItems = allowedItems.filter((item) => item.slug !== 'encomendas' || showScheduling);
+  const connect = useWeperConnect(allowedItems.some((item) => CONNECT_SLUGS.includes(item.slug)));
+  // Consulta do que ficou salvo. As alterações continuam bloqueadas no servidor.
+  const [browseConnect, setBrowseConnect] = React.useState('');
   const navigate = useNavigate();
   const [navIntent, setNavIntent] = React.useState(null);
   const selectedItem = visibleItems.find((item) => item.slug === section);
@@ -85,6 +93,9 @@ export default function Dashboard() {
 
   if (!selectedItem) return <Navigate to={getPostLoginPath(user)} replace />;
   const Screen = DASHBOARD_SCREENS[selectedItem.slug];
+  const connectScreen = CONNECT_SLUGS.includes(selectedItem.slug);
+  const isLocked = (slug) => connect.locked && CONNECT_SLUGS.includes(slug);
+  const showOffer = isLocked(selectedItem.slug) && browseConnect !== selectedItem.slug;
 
   const groupedSlugs = new Set(GROUPS.flatMap((group) => group.slugs));
   const groups = GROUPS.map((group) => ({
@@ -95,6 +106,7 @@ export default function Dashboard() {
         key: item.slug,
         title: item.title,
         badge: item.badge,
+        locked: isLocked(item.slug),
         icon: item.icon,
         to: item.path,
         selected: item.slug === section,
@@ -109,6 +121,7 @@ export default function Dashboard() {
         key: item.slug,
         title: item.title,
         badge: item.badge,
+        locked: isLocked(item.slug),
         icon: item.icon,
         to: item.path,
         selected: item.slug === section,
@@ -153,7 +166,15 @@ export default function Dashboard() {
       ) : null}
       <ErrorBoundary resetKey={selectedItem.slug}>
         <React.Suspense fallback={<ScreenLoading />}>
-          {Screen ? <Screen {...screenProps[selectedItem.slug]} /> : null}
+          {connectScreen && connect.loading ? <ScreenLoading /> : null}
+          {showOffer ? (
+            <WeperConnectOffer
+              addon={connect.addon}
+              onChange={connect.setAddon}
+              onBrowse={() => setBrowseConnect(selectedItem.slug)}
+            />
+          ) : null}
+          {Screen && !showOffer && !(connectScreen && connect.loading) ? <Screen {...screenProps[selectedItem.slug]} /> : null}
         </React.Suspense>
       </ErrorBoundary>
       <NewOrderAlert />

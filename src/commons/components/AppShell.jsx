@@ -17,6 +17,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
 import KeyboardDoubleArrowLeftIcon from '@mui/icons-material/KeyboardDoubleArrowLeft';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import { Link } from 'react-router-dom';
 import { ThemeToggleButton } from './ThemeToggleButton';
@@ -52,6 +53,11 @@ function storeCollapsed(collapsed) {
 function getInitial(name) {
   const trimmed = (name || '').trim();
   return trimmed ? trimmed.charAt(0).toLocaleUpperCase('pt-BR') : '?';
+}
+
+/** Item de módulo não contratado continua visível, com cadeado; o clique leva à oferta. */
+function navLabel(item) {
+  return item.locked ? `${item.title}, módulo adicional` : item.title;
 }
 
 export function AppShell({
@@ -190,7 +196,7 @@ export function AppShell({
                 {group.items.map((item) => (
                   <Tooltip
                     key={item.key}
-                    title={collapsed ? item.title : ''}
+                    title={collapsed ? navLabel(item) : ''}
                     placement="right"
                     disableInteractive
                   >
@@ -198,7 +204,7 @@ export function AppShell({
                       className="weper-nav-item"
                       component={Link}
                       to={item.to}
-                      aria-label={collapsed ? item.title : undefined}
+                      aria-label={collapsed || item.locked ? navLabel(item) : undefined}
                       aria-current={item.selected ? 'page' : undefined}
                       selected={item.selected}
                       onClick={handleNavigate}
@@ -211,7 +217,8 @@ export function AppShell({
                           primaryTypographyProps={{ noWrap: true }}
                         />
                       )}
-                      {expanded && item.badge ? <span className="weper-nav-badge">{item.badge}</span> : null}
+                      {expanded && item.locked ? <LockOutlinedIcon className="weper-nav-lock" aria-hidden="true" /> : null}
+                      {expanded && item.badge && !item.locked ? <span className="weper-nav-badge">{item.badge}</span> : null}
                     </ListItemButton>
                   </Tooltip>
                 ))}

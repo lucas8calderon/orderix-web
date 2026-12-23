@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button, Dialog } from '@mui/material';
 import { QRCodeSVG } from 'qrcode.react';
 import axios from 'axios';
@@ -22,8 +22,27 @@ function errorMessage(error) {
     : 'Não foi possível gerar o Pix agora. Tente de novo em alguns minutos.';
 }
 
+const INVOICE_TEXTS = {
+  title: 'Regularizar mensalidade',
+  image: 'QR Code Pix da mensalidade',
+  hint: 'Após a confirmação do pagamento, seu acesso será atualizado automaticamente.',
+  processing: 'Pagamento em processamento...',
+  confirmedTitle: 'Pagamento confirmado!',
+  confirmedText: 'Sua assinatura foi regularizada e você já pode voltar a utilizar todos os recursos da Weper.',
+  confirmedAction: 'Continuar utilizando a Weper',
+};
+
+/** Mensalidade: gera ou reaproveita o QR e consulta a situação. */
+function invoiceSource(invoiceId) {
+  return {
+    generate: async () => (await axios.post(`/api/billing/subscription/invoices/${invoiceId}/pix`))?.data,
+    read: async () => ((await axios.get('/api/billing/subscription/invoices'))?.data?.invoices || [])
+      .find((item) => item.id === invoiceId),
+  };
+}
+
 /**
- * Modal de regularização. Fechar não cancela o Pix.
+ * Modal de regularização, também usado na cobrança avulsa de um módulo (`source` e `texts`). Fechar não cancela o Pix.
  * A confirmação só aparece quando o backend devolve a mensalidade paga.
  */
 export function SubscriptionPixPayModal({
@@ -33,7 +52,11 @@ export function SubscriptionPixPayModal({
   amount,
   onClose,
   onPaid,
+  source,
+  texts = INVOICE_TEXTS,
 }) {
+  const sourceRef = useRef(null);
+  sourceRef.current = source || invoiceSource(invoiceId);
   const [phase, setPhase] = useState('generating');
   const [pix, setPix] = useState(null);
   const [error, setError] = useState('');
@@ -50,13 +73,8 @@ export function SubscriptionPixPayModal({
 
     async function load(generate) {
       try {
-        const response = generate
-          ? await axios.post(`/api/billing/subscription/invoices/${invoiceId}/pix`)
-          : await axios.get('/api/billing/subscription/invoices');
+        const invoice = await (generate ? sourceRef.current.generate() : sourceRef.current.read());
         if (!alive) return;
-        const invoice = generate
-          ? response?.data
-          : (response?.data?.invoices || []).find((item) => item.id === invoiceId);
         applyInvoice(invoice);
       } catch (requestError) {
         if (!alive) return;
@@ -100,10 +118,8 @@ export function SubscriptionPixPayModal({
     let alive = true;
     const timer = window.setInterval(async () => {
       try {
-        const response = await axios.get('/api/billing/subscription/invoices');
-        if (!alive) return;
-        const invoice = (response?.data?.invoices || []).find((item) => item.id === invoiceId);
-        if (!invoice) return;
+        const invoice = await sourceRef.current.read();
+        if (!alive || !invoice) return;
         if (invoice.status === 'PAID') {
           setPhase('confirmed');
           setPix(null);
@@ -116,7 +132,7 @@ export function SubscriptionPixPayModal({
         if (invoice.pix?.qrCode) {
           setPix(invoice.pix);
           setPhase((current) => (current === 'confirmed' ? current : 'waiting'));
-        } else if (invoice.status === 'OPEN') {
+        } else if (invoice.status === 'OPEN' || invoice.status === 'CANCELED') {
           setPix(null);
           setPhase('expired');
         }
@@ -136,8 +152,7 @@ export function SubscriptionPixPayModal({
     setError('');
     setPhase('generating');
     try {
-      const response = await axios.post(`/api/billing/subscription/invoices/${invoiceId}/pix`);
-      const invoice = response?.data;
+      const invoice = await sourceRef.current.generate();
       if (invoice?.status === 'PAID') {
         setPhase('confirmed');
         setPix(null);
@@ -169,30 +184,30 @@ export function SubscriptionPixPayModal({
   const money = formatMoney(amount);
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs" aria-labelledby="pix-pay-title">
+    <Dialog open={open} onClose={onClose} fullWidth PaperProps={{ sx: { maxWidth: 444 } }} aria-labelledby="pix-pay-title">
       <div className="pix-pay">
         {phase === 'confirmed' ? (
           <>
-            <h2 id="pix-pay-title">Pagamento confirmado!</h2>
-            <p>Sua assinatura foi regularizada e você já pode voltar a utilizar todos os recursos da Weper.</p>
-            <Button variant="contained" onClick={onPaid}>Continuar utilizando a Weper</Button>
+            <h2 id="pix-pay-title">{texts.confirmedTitle}</h2>
+            <p>{texts.confirmedText}</p>
+            <Button variant="contained" onClick={onPaid}>{texts.confirmedAction}</Button>
           </>
         ) : (
           <>
-            <h2 id="pix-pay-title">Regularizar mensalidade</h2>
+            <h2 id="pix-pay-title">{texts.title}</h2>
             {competenceLabel ? <p className="pix-pay__competence">{competenceLabel}</p> : null}
             {money ? <p className="pix-pay__amount">{money}</p> : null}
 
             {phase === 'generating' ? <p className="pix-pay__status" role="status">Gerando pagamento...</p> : null}
             {phase === 'waiting' ? <p className="pix-pay__status" role="status">Aguardando pagamento...</p> : null}
-            {phase === 'processing' ? <p className="pix-pay__status" role="status">Pagamento em processamento...</p> : null}
+            {phase === 'processing' ? <p className="pix-pay__status" role="status">{texts.processing}</p> : null}
             {phase === 'expired' ? <p className="pix-pay__status" role="status">Pix expirado.</p> : null}
             {phase === 'failed' ? <p className="pix-pay__status pix-pay__status--error" role="alert">{error || 'Falha ao gerar pagamento.'}</p> : null}
 
             {phase === 'waiting' && pix?.qrCode ? (
               <div className="pix-pay__qr">
                 {image ? (
-                  <img src={image} alt="QR Code Pix da mensalidade" width={220} height={220} />
+                  <img src={image} alt={texts.image} width={220} height={220} />
                 ) : (
                   <QRCodeSVG value={pix.qrCode} size={220} />
                 )}
@@ -215,7 +230,7 @@ export function SubscriptionPixPayModal({
               </Button>
             ) : null}
 
-            <p className="pix-pay__hint">Após a confirmação do pagamento, seu acesso será atualizado automaticamente.</p>
+            <p className="pix-pay__hint">{texts.hint}</p>
             <p className="pix-pay__footer">Pagamento processado pelo Mercado Pago.</p>
             <button type="button" className="pix-pay__close" onClick={onClose}>Fechar</button>
           </>
