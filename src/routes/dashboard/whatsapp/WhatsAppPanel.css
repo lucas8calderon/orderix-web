@@ -568,3 +568,7 @@ html[data-theme="dark"] .wa-rules {
 html[data-theme="dark"] .wa-stack > .wa-note {
   color: #94a3b8;
 }
+
+.wa-auto-message + .wa-auto-message {
+  margin-top: 28px;
+}
