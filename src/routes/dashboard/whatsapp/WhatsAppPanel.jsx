@@ -37,6 +37,7 @@ import './WhatsAppPanel.css';
 const TABS = [
   { value: 'overview', label: 'Visão geral' },
   { value: 'connection', label: 'Conexão' },
+  { value: 'autoReply', label: 'Resposta automática' },
   { value: 'notifications', label: 'Notificações de pedidos' },
   { value: 'triggers', label: 'Gatilhos de vendas' },
   { value: 'contacts', label: 'Contatos' },
@@ -70,6 +71,9 @@ const TRIGGER_LABEL = {
   INACTIVE_30: 'Sem comprar há 30 dias',
 };
 
+const AUTO_REPLY = 'AUTO_REPLY';
+const CLOSED_NOTE = 'No momento estamos fechados, mas você já pode conferir o cardápio.';
+
 const FILTERS = [
   ['all', 'Todos'],
   ['interacted', 'Já interagiram'],
@@ -96,6 +100,7 @@ function formatWhen(value) {
 
 export default function WhatsAppPanel() {
   const [tab, setTab] = useState('overview');
+  const [templateCode, setTemplateCode] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   // null = consultando; false = módulo não liberado (mostra a apresentação no lugar das abas).
@@ -139,13 +144,14 @@ export default function WhatsAppPanel() {
       </header>
       {notice ? <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert> : null}
       {error ? <Alert severity="error" onClose={() => setError('')}>{error}</Alert> : null}
-      <PageTabs id="whatsapp" label="WhatsApp" value={tab} onChange={setTab} tabs={TABS} />
+      <PageTabs id="whatsapp" label="WhatsApp" value={tab} onChange={(next) => { setTemplateCode(''); setTab(next); }} tabs={TABS} />
       {tab === 'overview' && <Overview />}
       {tab === 'connection' && <Connection onNotice={setNotice} onError={setError} />}
+      {tab === 'autoReply' && <AutoReply onError={setError} onEdit={() => { setTemplateCode(AUTO_REPLY); setTab('templates'); }} />}
       {tab === 'notifications' && <Notifications onError={setError} />}
       {tab === 'triggers' && <Triggers onNotice={setNotice} onError={setError} />}
       {tab === 'contacts' && <Contacts />}
-      {tab === 'templates' && <Templates onNotice={setNotice} onError={setError} />}
+      {tab === 'templates' && <Templates initialCode={templateCode} onNotice={setNotice} onError={setError} />}
       {tab === 'history' && <History onNotice={setNotice} onError={setError} />}
     </section>
   );
@@ -301,10 +307,75 @@ function Connection({ onNotice, onError }) {
   );
 }
 
+function AutoReply({ onError, onEdit }) {
+  const [data, setData] = useState(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let active = true;
+    Promise.all([getWhatsAppNotifications(), getWhatsAppTemplates()])
+      .then(([settings, templates]) => {
+        if (!active) return;
+        const setting = settings.data.find((row) => row.eventCode === AUTO_REPLY);
+        const template = templates.data.find((row) => row.code === AUTO_REPLY);
+        setData({ available: Boolean(setting && template), enabled: Boolean(setting?.enabled), body: template?.body || '' });
+      })
+      .catch((err) => { if (active) onError(message(err, 'Não foi possível carregar a resposta automática.')); });
+    return () => { active = false; };
+  }, [onError]);
+  if (!data) return <Skeleton variant="rounded" height={220} />;
+  if (!data.available) return <Alert severity="info">A resposta automática ainda não está disponível para esta loja.</Alert>;
+  const toggle = async (enabled) => {
+    setSaving(true);
+    setData((current) => ({ ...current, enabled }));
+    try {
+      await updateWhatsAppNotification(AUTO_REPLY, enabled);
+    } catch (err) {
+      setData((current) => ({ ...current, enabled: !enabled }));
+      onError(message(err, 'Não foi possível salvar.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="wa-stack">
+      <ul className="wa-list">
+        <li>
+          <div>
+            <strong>Responder com o link do delivery</strong>
+            <span>Quem mandar mensagem para a loja recebe o link do cardápio em poucos segundos.</span>
+          </div>
+          <Switch checked={data.enabled} disabled={saving} inputProps={{ 'aria-label': 'Responder com o link do delivery' }}
+            onChange={(event) => toggle(event.target.checked)} />
+        </li>
+      </ul>
+      {!data.body.includes('{link_delivery}') ? <Alert severity="warning">O texto está sem o link. Inclua {'{link_delivery}'} para o cliente conseguir pedir.</Alert> : null}
+      {data.enabled ? <Alert severity="info">Se o WhatsApp Business do celular tiver mensagem de saudação ou de ausência ligada, desligue para o cliente não receber duas respostas.</Alert> : null}
+      <div className="wa-editor-grid">
+        <div className="wa-stack">
+          <h2 className="wa-rules-title">Quando a resposta não sai</h2>
+          <ul className="wa-rules">
+            <li>O cliente já recebeu essa resposta nas últimas 12 horas.</li>
+            <li>Alguém da loja escreveu para ele nas últimas 12 horas.</li>
+            <li>Ele tem pedido em andamento ou recebeu um aviso de pedido há menos de 2 horas.</li>
+            <li>Ele mandou só áudio, foto, figurinha ou reação, ou pediu para SAIR.</li>
+            <li>O delivery da loja está desligado.</li>
+          </ul>
+          <p className="wa-note">Com a loja fechada, a resposta sai com o link e termina com: “{CLOSED_NOTE}”</p>
+          <div className="wa-actions"><Button variant="outlined" onClick={onEdit}>Editar texto</Button></div>
+        </div>
+        <div className="wa-phone" aria-label="Prévia no WhatsApp">
+          <div className="wa-bubble">{renderSample(data.body)}<span className="wa-bubble-time">18:02</span></div>
+          <p className="wa-note">Prévia com dados fictícios.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Notifications({ onError }) {
   const [rows, setRows] = useState(null);
   useEffect(() => {
-    getWhatsAppNotifications().then((response) => setRows(response.data)).catch((err) => onError(message(err, 'Não foi possível carregar as notificações.')));
+    getWhatsAppNotifications().then((response) => setRows(response.data.filter((row) => row.eventCode !== AUTO_REPLY))).catch((err) => onError(message(err, 'Não foi possível carregar as notificações.')));
   }, [onError]);
   if (!rows) return <Skeleton variant="rounded" height={180} />;
   return (
@@ -556,7 +627,7 @@ export function unknownVariables(body) {
   return [...String(body || '').matchAll(/\{([a-z0-9_]+)\}/g)].map((match) => match[1]).filter((name) => !VARIABLES.includes(name));
 }
 
-function Templates({ onNotice, onError }) {
+function Templates({ initialCode, onNotice, onError }) {
   const [rows, setRows] = useState(null);
   const [selected, setSelected] = useState('');
   const [body, setBody] = useState('');
@@ -565,12 +636,13 @@ function Templates({ onNotice, onError }) {
   useEffect(() => {
     getWhatsAppTemplates().then((response) => {
       setRows(response.data);
-      if (response.data[0]) {
-        setSelected(response.data[0].code);
-        setBody(response.data[0].body);
+      const first = response.data.find((row) => row.code === initialCode) || response.data[0];
+      if (first) {
+        setSelected(first.code);
+        setBody(first.body);
       }
     }).catch((err) => onError(message(err, 'Não foi possível carregar os modelos.')));
-  }, [onError]);
+  }, [onError, initialCode]);
   const current = useMemo(() => (rows || []).find((row) => row.code === selected), [rows, selected]);
   if (!rows) return <Skeleton variant="rounded" height={220} />;
   const promotional = current?.kind === 'PROMOTIONAL';
@@ -604,7 +676,7 @@ function Templates({ onNotice, onError }) {
       <div className="wa-editor-grid">
         <div className="wa-stack">
           <div className="wa-variables" aria-label="Inserir variável">
-            {VARIABLES.map((name) => (
+            {VARIABLES.filter((name) => name !== 'pedido' || EVENT_LABEL[selected]).map((name) => (
               <button key={name} type="button" onClick={() => insert(name)}>{`{${name}}`}</button>
             ))}
           </div>
@@ -675,7 +747,7 @@ const REASON_LABEL = {
   CANCELLED: 'Pedido cancelado', REFUNDED: 'Pedido estornado', AWAITING_INTERACTION: 'Aguardando o cliente conversar', RECONCILED: 'Confirmada depois',
 };
 
-const TEMPLATE_LABEL = { OPT_OUT_CONFIRMATION: 'Confirmação de cancelamento' };
+const TEMPLATE_LABEL = { OPT_OUT_CONFIRMATION: 'Confirmação de cancelamento', AUTO_REPLY: 'Resposta automática' };
 
 function messageType(item) {
   if (item.kind === 'PROMOTIONAL') return TRIGGER_LABEL[item.automationCode] || 'Promocional';
