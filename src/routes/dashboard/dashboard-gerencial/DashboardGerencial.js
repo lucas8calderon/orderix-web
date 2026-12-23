@@ -315,7 +315,8 @@ export function DashboardGerencial({ onNavigate }) {
                   <YAxis
                     tickLine={false}
                     axisLine={false}
-                    width={72}
+                    fontSize={12}
+                    width={84}
                     tickFormatter={(value) =>
                       Number(value).toLocaleString('pt-BR', {
                         style: 'currency',
