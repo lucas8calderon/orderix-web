@@ -72,6 +72,7 @@ const TRIGGER_LABEL = {
 };
 
 const AUTO_REPLY = 'AUTO_REPLY';
+const ORDER_REMINDER = 'ORDER_REMINDER';
 const CLOSED_NOTE = 'No momento estamos fechados, mas você já pode conferir o cardápio.';
 
 const FILTERS = [
@@ -85,7 +86,7 @@ const FILTERS = [
   ['revoked', 'Cancelaram'],
 ];
 
-const VARIABLES = ['cliente', 'loja', 'pedido', 'link_delivery', 'produto_favorito', 'dias_sem_comprar', 'total_pedidos', 'ticket_medio'];
+const VARIABLES = ['cliente', 'loja', 'pedido', 'link_delivery', 'produto_favorito', 'dias_sem_comprar', 'total_pedidos', 'ticket_medio', 'beneficios'];
 
 function message(error, fallback) {
   return error?.response?.data?.message || fallback;
@@ -147,7 +148,7 @@ export default function WhatsAppPanel() {
       <PageTabs id="whatsapp" label="WhatsApp" value={tab} onChange={(next) => { setTemplateCode(''); setTab(next); }} tabs={TABS} />
       {tab === 'overview' && <Overview />}
       {tab === 'connection' && <Connection onNotice={setNotice} onError={setError} />}
-      {tab === 'autoReply' && <AutoReply onError={setError} onEdit={() => { setTemplateCode(AUTO_REPLY); setTab('templates'); }} />}
+      {tab === 'autoReply' && <AutoReply onError={setError} onEdit={(code) => { setTemplateCode(code); setTab('templates'); }} />}
       {tab === 'notifications' && <Notifications onError={setError} />}
       {tab === 'triggers' && <Triggers onNotice={setNotice} onError={setError} />}
       {tab === 'contacts' && <Contacts />}
@@ -309,73 +310,107 @@ function Connection({ onNotice, onError }) {
 
 function AutoReply({ onError, onEdit }) {
   const [data, setData] = useState(null);
-  const [saving, setSaving] = useState(false);
   useEffect(() => {
     let active = true;
     Promise.all([getWhatsAppNotifications(), getWhatsAppTemplates()])
       .then(([settings, templates]) => {
         if (!active) return;
-        const setting = settings.data.find((row) => row.eventCode === AUTO_REPLY);
-        const template = templates.data.find((row) => row.code === AUTO_REPLY);
-        setData({ available: Boolean(setting && template), enabled: Boolean(setting?.enabled), body: template?.body || '' });
+        const read = (code) => {
+          const setting = settings.data.find((row) => row.eventCode === code);
+          const template = templates.data.find((row) => row.code === code);
+          return setting && template ? { enabled: Boolean(setting.enabled), body: template.body || '' } : null;
+        };
+        setData({ [AUTO_REPLY]: read(AUTO_REPLY), [ORDER_REMINDER]: read(ORDER_REMINDER) });
       })
       .catch((err) => { if (active) onError(message(err, 'Não foi possível carregar a resposta automática.')); });
     return () => { active = false; };
   }, [onError]);
   if (!data) return <Skeleton variant="rounded" height={220} />;
-  if (!data.available) return <Alert severity="info">A resposta automática ainda não está disponível para esta loja.</Alert>;
+  const reply = data[AUTO_REPLY];
+  const reminder = data[ORDER_REMINDER];
+  if (!reply) return <Alert severity="info">A resposta automática ainda não está disponível para esta loja.</Alert>;
+  const change = (code) => (enabled) => setData((current) => ({ ...current, [code]: { ...current[code], enabled } }));
+  return (
+    <div className="wa-stack">
+      <AutoMessage code={AUTO_REPLY} data={reply} onChange={change(AUTO_REPLY)} onError={onError} onEdit={onEdit}
+        title="Responder com o link do delivery"
+        description="Quem mandar mensagem para a loja recebe o link do cardápio em poucos segundos."
+        tip="Se o WhatsApp Business do celular tiver mensagem de saudação ou de ausência ligada, desligue para o cliente não receber duas respostas."
+        rulesTitle="Quando a resposta não sai"
+        rules={[
+          'O cliente já recebeu essa resposta nas últimas 12 horas.',
+          'Alguém da loja escreveu para ele nas últimas 12 horas.',
+          'Ele tem pedido em andamento ou recebeu um aviso de pedido há menos de 2 horas.',
+          'Ele mandou só áudio, foto, figurinha ou reação, ou pediu para SAIR.',
+          'O delivery da loja está desligado.',
+        ]}
+        note={`Com a loja fechada, a resposta sai com o link e termina com: “${CLOSED_NOTE}”`} />
+      {reminder ? (
+        <AutoMessage code={ORDER_REMINDER} data={reminder} onChange={change(ORDER_REMINDER)} onError={onError} onEdit={onEdit}
+          title="Lembrar quem não fez o pedido"
+          description="15 minutos depois do link, quem ainda não pediu recebe um lembrete para finalizar a compra."
+          tip={reply.enabled ? '' : 'O lembrete só sai depois da resposta com o link. Ligue também a opção de cima.'}
+          rulesTitle="Quando o lembrete não sai"
+          rules={[
+            'O cliente fez qualquer pedido depois do link, mesmo que ainda não tenha pago.',
+            'Alguém da loja escreveu para ele depois do link.',
+            'Ele já recebeu um lembrete nas últimas 24 horas ou pediu para SAIR.',
+            'A loja fechou ou o delivery foi desligado.',
+          ]}
+          note="{beneficios} fala de descontos só com a Primeira Compra ativa e para quem nunca comprou, e de selos só com o Fideliza ligado. O pedido é reconhecido pelo telefone: se o cliente comprar com outro número, o lembrete sai mesmo assim." />
+      ) : null}
+    </div>
+  );
+}
+
+function AutoMessage({ code, data, title, description, tip, rulesTitle, rules, note, onChange, onError, onEdit }) {
+  const [saving, setSaving] = useState(false);
   const toggle = async (enabled) => {
     setSaving(true);
-    setData((current) => ({ ...current, enabled }));
+    onChange(enabled);
     try {
-      await updateWhatsAppNotification(AUTO_REPLY, enabled);
+      await updateWhatsAppNotification(code, enabled);
     } catch (err) {
-      setData((current) => ({ ...current, enabled: !enabled }));
+      onChange(!enabled);
       onError(message(err, 'Não foi possível salvar.'));
     } finally {
       setSaving(false);
     }
   };
   return (
-    <div className="wa-stack">
+    <section className="wa-stack wa-auto-message" aria-label={title}>
       <ul className="wa-list">
         <li>
           <div>
-            <strong>Responder com o link do delivery</strong>
-            <span>Quem mandar mensagem para a loja recebe o link do cardápio em poucos segundos.</span>
+            <strong>{title}</strong>
+            <span>{description}</span>
           </div>
-          <Switch checked={data.enabled} disabled={saving} inputProps={{ 'aria-label': 'Responder com o link do delivery' }}
+          <Switch checked={data.enabled} disabled={saving} inputProps={{ 'aria-label': title }}
             onChange={(event) => toggle(event.target.checked)} />
         </li>
       </ul>
       {!data.body.includes('{link_delivery}') ? <Alert severity="warning">O texto está sem o link. Inclua {'{link_delivery}'} para o cliente conseguir pedir.</Alert> : null}
-      {data.enabled ? <Alert severity="info">Se o WhatsApp Business do celular tiver mensagem de saudação ou de ausência ligada, desligue para o cliente não receber duas respostas.</Alert> : null}
+      {data.enabled && tip ? <Alert severity="info">{tip}</Alert> : null}
       <div className="wa-editor-grid">
         <div className="wa-stack">
-          <h2 className="wa-rules-title">Quando a resposta não sai</h2>
-          <ul className="wa-rules">
-            <li>O cliente já recebeu essa resposta nas últimas 12 horas.</li>
-            <li>Alguém da loja escreveu para ele nas últimas 12 horas.</li>
-            <li>Ele tem pedido em andamento ou recebeu um aviso de pedido há menos de 2 horas.</li>
-            <li>Ele mandou só áudio, foto, figurinha ou reação, ou pediu para SAIR.</li>
-            <li>O delivery da loja está desligado.</li>
-          </ul>
-          <p className="wa-note">Com a loja fechada, a resposta sai com o link e termina com: “{CLOSED_NOTE}”</p>
-          <div className="wa-actions"><Button variant="outlined" onClick={onEdit}>Editar texto</Button></div>
+          <h2 className="wa-rules-title">{rulesTitle}</h2>
+          <ul className="wa-rules">{rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          <p className="wa-note">{note}</p>
+          <div className="wa-actions"><Button variant="outlined" onClick={() => onEdit(code)}>Editar texto</Button></div>
         </div>
         <div className="wa-phone" aria-label="Prévia no WhatsApp">
           <div className="wa-bubble">{renderSample(data.body)}<span className="wa-bubble-time">18:02</span></div>
           <p className="wa-note">Prévia com dados fictícios.</p>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
 
 function Notifications({ onError }) {
   const [rows, setRows] = useState(null);
   useEffect(() => {
-    getWhatsAppNotifications().then((response) => setRows(response.data.filter((row) => row.eventCode !== AUTO_REPLY))).catch((err) => onError(message(err, 'Não foi possível carregar as notificações.')));
+    getWhatsAppNotifications().then((response) => setRows(response.data.filter((row) => ![AUTO_REPLY, ORDER_REMINDER].includes(row.eventCode)))).catch((err) => onError(message(err, 'Não foi possível carregar as notificações.')));
   }, [onError]);
   if (!rows) return <Skeleton variant="rounded" height={180} />;
   return (
@@ -617,6 +652,7 @@ function Pager({ page, total, onPage }) {
 const SAMPLE = {
   cliente: 'Ana', loja: 'Sua loja', pedido: '1042', link_delivery: 'https://www.weper.com.br/delivery/sua-loja',
   produto_favorito: 'Açaí 500 ml', dias_sem_comprar: '7', total_pedidos: '4', ticket_medio: 'R$ 42,00',
+  beneficios: 'Finalize sua compra agora e ganhe descontos e selos exclusivos! 🎁',
 };
 
 export function renderSample(body) {
@@ -676,7 +712,7 @@ function Templates({ initialCode, onNotice, onError }) {
       <div className="wa-editor-grid">
         <div className="wa-stack">
           <div className="wa-variables" aria-label="Inserir variável">
-            {VARIABLES.filter((name) => name !== 'pedido' || EVENT_LABEL[selected]).map((name) => (
+            {VARIABLES.filter((name) => (name !== 'pedido' || EVENT_LABEL[selected]) && (name !== 'beneficios' || selected === ORDER_REMINDER)).map((name) => (
               <button key={name} type="button" onClick={() => insert(name)}>{`{${name}}`}</button>
             ))}
           </div>
@@ -743,11 +779,11 @@ const REASON_LABEL = {
   WEEKDAY: 'Dia da semana não permitido', FREQUENCY: 'Limite de frequência', DISCONNECTED: 'WhatsApp desconectado',
   PROVIDER_REJECTED: 'Recusada pelo provedor', PROVIDER_TEMPORARY: 'Falha temporária do provedor', PROVIDER_STATUS: 'Erro informado pelo WhatsApp',
   UNKNOWN_RESULT: 'Sem confirmação do provedor', PROCESSING_INTERRUPTED: 'Envio interrompido', TEMPLATE: 'Modelo inválido',
-  LINK_UNAVAILABLE: 'Link do delivery indisponível', MANUAL: 'Cancelada pela loja', NEW_PURCHASE: 'Cliente comprou de novo',
+  LINK_UNAVAILABLE: 'Link do delivery indisponível', MANUAL: 'Cancelada pela loja', NEW_PURCHASE: 'Cliente fez um pedido', STORE_REPLIED: 'A loja já estava conversando',
   CANCELLED: 'Pedido cancelado', REFUNDED: 'Pedido estornado', AWAITING_INTERACTION: 'Aguardando o cliente conversar', RECONCILED: 'Confirmada depois',
 };
 
-const TEMPLATE_LABEL = { OPT_OUT_CONFIRMATION: 'Confirmação de cancelamento', AUTO_REPLY: 'Resposta automática' };
+const TEMPLATE_LABEL = { OPT_OUT_CONFIRMATION: 'Confirmação de cancelamento', AUTO_REPLY: 'Resposta automática', ORDER_REMINDER: 'Lembrete de pedido' };
 
 function messageType(item) {
   if (item.kind === 'PROMOTIONAL') return TRIGGER_LABEL[item.automationCode] || 'Promocional';

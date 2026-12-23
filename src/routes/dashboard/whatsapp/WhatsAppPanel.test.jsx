@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import WhatsAppPanel, { renderSample, unknownVariables } from './WhatsAppPanel';
 import { activationLink } from './WhatsAppModuleOffer';
 import * as service from '../../../services/whatsappService';
@@ -199,4 +199,22 @@ test('avisos de pedido não listam a resposta automática', async () => {
   fireEvent.click(await screen.findByRole('tab', { name: 'Notificações de pedidos' }));
   expect(await screen.findByText('Pedido confirmado')).toBeInTheDocument();
   expect(screen.queryByText('AUTO_REPLY')).not.toBeInTheDocument();
+});
+
+test('lembrete de pedido liga separado, avisa que depende da resposta e abre o próprio texto', async () => {
+  const body = 'Oi, {cliente}! {beneficios} {link_delivery} SAIR';
+  service.getWhatsAppNotifications.mockResolvedValue({ data: [{ eventCode: 'AUTO_REPLY', enabled: false }, { eventCode: 'ORDER_REMINDER', enabled: false }] });
+  service.getWhatsAppTemplates.mockResolvedValue({ data: [autoReplyTemplate, { code: 'ORDER_REMINDER', kind: 'PROMOTIONAL', body }] });
+  service.updateWhatsAppNotification.mockResolvedValue({});
+  render(<WhatsAppPanel />);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Resposta automática' }));
+  const block = await screen.findByRole('region', { name: 'Lembrar quem não fez o pedido' });
+  expect(within(block).getByText(/ganhe descontos e selos exclusivos/)).toBeInTheDocument();
+  fireEvent.click(within(block).getByRole('checkbox'));
+  await waitFor(() => expect(service.updateWhatsAppNotification).toHaveBeenCalledWith('ORDER_REMINDER', true));
+  expect(within(block).getByText(/Ligue também a opção de cima/)).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: 'Responder com o link do delivery' })).not.toBeChecked();
+  fireEvent.click(within(block).getByRole('button', { name: 'Editar texto' }));
+  expect(await screen.findByLabelText('Texto da mensagem')).toHaveValue(body);
+  expect(screen.getByRole('button', { name: '{beneficios}' })).toBeInTheDocument();
 });
