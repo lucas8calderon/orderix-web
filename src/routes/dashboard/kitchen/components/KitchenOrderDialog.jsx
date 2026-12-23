@@ -16,6 +16,7 @@ import {
 import { ThermalPrintPanel } from '../../../../printing/ThermalPrintPanel';
 import { useDialogResponsiveProps } from '../../../../commons/hooks/useResponsive';
 import { KitchenElapsed } from './KitchenElapsed';
+import { ScheduledOrderNotice } from '../../../../commons/components/ScheduledOrderNotice';
 import { KitchenItemLines } from './KitchenItemLines';
 import { kitchenAttention } from '../utils/kitchenCardSummary';
 import { KITCHEN_FULFILLMENT_LABELS } from '../utils/kitchenFulfillment';
@@ -91,6 +92,8 @@ export function KitchenOrderDialog({
                 <span>{attention.label}. Confira as observações antes de preparar.</span>
               </div>
             ) : null}
+
+            <ScheduledOrderNotice order={order} pickup={order.fulfillment === 'retirada'} />
 
             <h3 className="kds-dialog__section-title">Itens do pedido</h3>
             <KitchenItemLines items={order.items} notes={order.notes} />

@@ -3,7 +3,7 @@ import MenuItemPlaceholder from '../../../commons/menuPlaceholder/MenuItemPlaceh
 import { isUserProvidedImage } from '../../dashboard/menu/utils/defaultMenuImage';
 import { productHighlightBadge, resolveDeliveryImage } from '../utils/resolveDeliveryImage';
 
-export default function DeliveryFeaturedRow({ products, categoryNameByProduct, disabled, onOpen }) {
+export default function DeliveryFeaturedRow({ products, categoryNameByProduct, isDisabled, onOpen }) {
   if (!products?.length) return null;
 
   return (
@@ -13,7 +13,7 @@ export default function DeliveryFeaturedRow({ products, categoryNameByProduct, d
       </div>
       <div className="delivery-featured-scroller">
         {products.map((product) => {
-          const blocked = product.isAvailable === false || disabled;
+          const blocked = product.isAvailable === false || Boolean(isDisabled?.(product));
           const badge = productHighlightBadge(product);
           return (
             <button

@@ -15,6 +15,8 @@ import WelcomeOnboarding from './onboarding/WelcomeOnboarding';
 import SetupChecklist from './onboarding/SetupChecklist';
 import HelpMenu from './onboarding/HelpMenu';
 import { useOnboarding } from './onboarding/useOnboarding';
+import { useSchedulingMode } from './encomendas/useSchedulingMode';
+import { SCHEDULING_MODES } from '../../services/orderSchedule';
 import weperLogo from '../../assets/images/weper-logo.png';
 import weperMark from '../../assets/images/weper-mark-w.png';
 import './Workspace.css';
@@ -22,7 +24,7 @@ import './WorkspaceRebrand.css';
 
 const GROUPS = [
   { label: 'Visão geral', slugs: ['dashboard'] },
-  { label: 'Operação', slugs: ['atendimento', 'cozinha', 'garcom'] },
+  { label: 'Operação', slugs: ['atendimento', 'encomendas', 'cozinha', 'garcom'] },
   { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
   { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra', 'whatsapp'] },
   { label: 'Sistema', slugs: ['integracoes', 'configuracoes'] },
@@ -38,10 +40,14 @@ function ScreenLoading() {
 
 export default function Dashboard() {
   const user = getCurrentUser();
-  const visibleItems = getVisibleDashboardItems(user, dashboardItems)
-    .filter((item) => canAccessRoute(user, item.path));
-  const navigate = useNavigate();
   const { section } = useParams();
+  const allowedItems = getVisibleDashboardItems(user, dashboardItems)
+    .filter((item) => canAccessRoute(user, item.path));
+  const schedulingMode = useSchedulingMode(allowedItems.some((item) => item.slug === 'encomendas'));
+  // Enquanto o modelo da loja carrega, o item só existe para quem já abriu o endereço da agenda.
+  const showScheduling = schedulingMode ? schedulingMode !== SCHEDULING_MODES.READY_ONLY : section === 'encomendas';
+  const visibleItems = allowedItems.filter((item) => item.slug !== 'encomendas' || showScheduling);
+  const navigate = useNavigate();
   const [navIntent, setNavIntent] = React.useState(null);
   const selectedItem = visibleItems.find((item) => item.slug === section);
   const onboarding = useOnboarding(user);

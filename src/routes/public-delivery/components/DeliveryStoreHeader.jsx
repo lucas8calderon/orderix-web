@@ -38,7 +38,8 @@ export default function DeliveryStoreHeader({
     ? (offersPickup(fulfillmentModes) && !offersDelivery(fulfillmentModes) ? 'Retirada' : 'Endereço')
     : '';
   const todayHours = formatTodayHours(catalog.schedule, new Date(), catalog.timezone);
-  const estimateLabel = formatDeliveryEstimateLabel(catalog);
+  // Loja só de encomendas não tem previsão em minutos: quem manda é a data escolhida.
+  const estimateLabel = catalog.scheduling?.mode === 'SCHEDULED_ONLY' ? '' : formatDeliveryEstimateLabel(catalog);
 
   return (
     <header className="delivery-store-header">

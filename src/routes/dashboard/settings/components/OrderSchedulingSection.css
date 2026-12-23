@@ -1,0 +1,33 @@
+.order-scheduling .MuiSwitch-input { max-width: none; }
+
+.order-scheduling__label {
+  font-weight: 600 !important;
+  font-size: 15px !important;
+  margin-bottom: 4px !important;
+  color: var(--color-text-primary);
+}
+
+.order-scheduling__modes.MuiFormGroup-root {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.order-scheduling__mode.MuiFormControlLabel-root {
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px 10px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.order-scheduling__mode.is-selected { border-color: var(--color-primary); background: var(--color-hover); }
+.order-scheduling__mode strong { display: block; margin-top: 7px; font-size: 14px; font-weight: 600; }
+.order-scheduling__mode small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: var(--color-text-secondary); }
+
+.order-scheduling__details { display: flex; flex-direction: column; gap: 24px; margin-top: 24px; }
+.order-scheduling__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: start; }
+.order-scheduling__switch.MuiFormControlLabel-root { margin-left: -8px; }
+.order-scheduling__dates { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.order-scheduling__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

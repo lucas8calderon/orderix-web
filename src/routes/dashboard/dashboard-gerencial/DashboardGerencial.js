@@ -20,6 +20,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { orderSchedule } from '../../../services/orderSchedule';
 import { formatCurrency } from '../../../services/accessControl';
 import { formatApiTime } from '../../../services/apiDateTime';
 import { Loading } from '../../../commons/components/Loading';
@@ -368,7 +369,10 @@ export function DashboardGerencial({ onNavigate }) {
                 {overview.recentOrders.map((order) => (
                   <div key={order.id} className="overview-orders-row" role="row">
                     <span role="cell" className="overview-order-id">#{order.displayCode || order.id}</span>
-                    <span role="cell">{order.source || '—'}</span>
+                    <span role="cell">
+                      {order.source || '—'}
+                      {orderSchedule(order) ? ` · Agendado ${orderSchedule(order).date} ${orderSchedule(order).time}` : ''}
+                    </span>
                     <span role="cell" className="overview-order-amount">{Number(order.amount) > 0 ? formatCurrency(order.amount) : '—'}</span>
                     <span role="cell">
                       <StatusBadge label={order.statusLabel || order.status} tone={STATUS_CLASS[order.status] || 'neutral'} />

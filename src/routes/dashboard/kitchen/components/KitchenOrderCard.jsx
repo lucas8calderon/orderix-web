@@ -4,11 +4,14 @@ import {
   ArrowForward as ArrowIcon,
   PersonOutline as PersonIcon,
   VisibilityOutlined as EyeIcon,
+  CheckCircleOutline as PaidIcon,
   WarningAmberRounded as WarningIcon,
 } from '@mui/icons-material';
 import { KitchenElapsed } from './KitchenElapsed';
 import { OrderSlaIndicator } from './OrderSlaIndicator';
 import { orderSlaCompletion } from '../../../../services/orderSla';
+import { ScheduledOrderNotice } from '../../../../commons/components/ScheduledOrderNotice';
+import { formatCurrency } from '../../../../services/accessControl';
 import { KitchenItemLines } from './KitchenItemLines';
 import {
   kitchenAttention,
@@ -55,7 +58,23 @@ function CardHeader({ order, showSla }) {
           <span className={`kds-tag kds-tag--${order.fulfillment}`}>{fulfillmentLabel}</span>
         ) : null}
       </div>
+      <ScheduledOrderNotice order={order} pickup={order.fulfillment === 'retirada'} compact />
     </>
+  );
+}
+
+/** Situação do pagamento, total e a ação por extenso. Só em encomenda. */
+function ScheduledFooter({ order }) {
+  const payment = order.scheduledPayment;
+  if (!payment) return null;
+  return (
+    <div className="kds-card__scheduled-total">
+      <span className={payment.paid ? 'is-paid' : ''}>
+        {payment.paid ? <PaidIcon fontSize="inherit" aria-hidden /> : null}
+        {payment.label}
+      </span>
+      <strong>{formatCurrency(payment.total)}</strong>
+    </div>
   );
 }
 
@@ -74,6 +93,7 @@ function CompactItems({ order, onOpen }) {
                 <span className="kds-card__line-variation"> · {item.selectionValues.join(', ')}</span>
               ) : null}
             </span>
+            {item.total != null ? <span className="kds-card__line-total">{formatCurrency(item.total)}</span> : null}
           </li>
         ))}
       </ul>
@@ -95,8 +115,9 @@ function CompactItems({ order, onOpen }) {
 
 function CardFooter({ order, onOpen, onAdvance, canAdvance, nextStatusLabel }) {
   const attention = kitchenAttention(order);
+  const startsProduction = Boolean(order.scheduledFor) && order.status === 'novo' && canAdvance;
   return (
-    <div className="kds-card__footer">
+    <div className={`kds-card__footer${startsProduction ? ' kds-card__footer--start' : ''}`}>
       <button
         type="button"
         className="kds-ghost-button"
@@ -120,13 +141,13 @@ function CardFooter({ order, onOpen, onAdvance, canAdvance, nextStatusLabel }) {
       ) : null}
       <button
         type="button"
-        className="kds-advance-button"
+        className={`kds-advance-button${startsProduction ? ' kds-advance-button--start' : ''}`}
         disabled={!canAdvance}
         onClick={(event) => { stop(event); onAdvance(order.id); }}
         title={canAdvance ? `Mover para ${nextStatusLabel}` : undefined}
         aria-label={canAdvance ? `Mover pedido ${order.orderNumber} para ${nextStatusLabel}` : 'Etapa final'}
       >
-        <ArrowIcon className="kds-advance-button__icon" aria-hidden />
+        {startsProduction ? 'Iniciar produção' : <ArrowIcon className="kds-advance-button__icon" aria-hidden />}
       </button>
     </div>
   );
@@ -159,6 +180,7 @@ function KitchenOrderCardView({
             'kitchen-order-card',
             'kds-card',
             compact ? 'kds-card--compact' : 'kds-card--detailed',
+            order.scheduledFor ? 'kds-card--scheduled' : '',
             showSla ? 'kds-card--has-sla' : '',
             showSla && slaBorder ? 'kds-card--sla-border' : '',
             showSla && slaPulse ? 'kds-card--sla-pulse' : '',
@@ -187,6 +209,7 @@ function KitchenOrderCardView({
               </div>
             )}
             <hr className="kds-card__divider" />
+            <ScheduledFooter order={order} />
             <CardFooter
               order={order}
               onOpen={onOpen}

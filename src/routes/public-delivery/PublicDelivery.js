@@ -57,6 +57,9 @@ import {
   writeCart,
 } from '../../services/deliveryCart';
 import { readLastOrder, writeLastOrder } from '../../services/deliveryLastOrder';
+import {
+  cartScheduleLead, isMixedCart, MADE_TO_ORDER_NOTICE, MIXED_CART_NOTICE, SCHEDULING_MODES,
+} from '../../services/orderSchedule';
 import useCategoryScrollSpy from './hooks/useCategoryScrollSpy';
 import DeliveryBottomNav from './components/DeliveryBottomNav';
 import DeliveryCartBar from './components/DeliveryCartBar';
@@ -73,6 +76,10 @@ import DeliveryStoreHeader from './components/DeliveryStoreHeader';
 import DeliveryAccountBar from './components/DeliveryAccountBar';
 import DeliveryAuthDialog from './components/DeliveryAuthDialog';
 import DeliveryPaymentGroups from './components/DeliveryPaymentGroups';
+import DeliverySchedulePicker from './components/DeliverySchedulePicker';
+import QuantityInput from './components/QuantityInput';
+import ScheduleBadge from './components/ScheduleBadge';
+import ScheduleSummary from './components/ScheduleSummary';
 import DeliveryPixCheckout from './components/DeliveryPixCheckout';
 import ManualPixCheckout from './components/ManualPixCheckout';
 import { collectFeaturedProducts, collectPromoBanners } from './utils/catalogHighlights';
@@ -89,7 +96,7 @@ import {
   defaultCheckoutPayment,
 } from './utils/channelPayment';
 import { deliveryChangeForError, deliveryChangeForPayload } from './utils/deliveryChange';
-import { orderItemPayload, prepareCartForCheckout } from './utils/checkoutItems';
+import { indexCatalogProducts, orderItemPayload, prepareCartForCheckout } from './utils/checkoutItems';
 import { productTags, resolveDeliveryImage } from './utils/resolveDeliveryImage';
 import MenuItemPlaceholder from '../../commons/menuPlaceholder/MenuItemPlaceholder';
 import { isUserProvidedImage } from '../dashboard/menu/utils/defaultMenuImage';
@@ -140,6 +147,15 @@ const emptyCheckout = {
   addressId: '',
   saveAddress: true,
 };
+
+/** Limite por item da pronta entrega. Encomendas usam o que a loja publica no cardápio. */
+const READY_MAX_QUANTITY = 20;
+
+const AVAILABILITY_FILTERS = [
+  { value: 'ALL', label: 'Todos' },
+  { value: 'READY', label: 'Pronta entrega' },
+  { value: 'SCHEDULED', label: 'Sob encomenda' },
+];
 
 function newIdempotencyKey() {
   return window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -198,6 +214,10 @@ export default function PublicDelivery() {
     }
   }, [checkoutOpen]);
   const [checkout, setCheckout] = useState(emptyCheckout);
+  // Encomendas: { date, time } escolhidos; reloadKey busca as vagas de novo quando o horário se perde.
+  const [schedule, setSchedule] = useState(null);
+  const [scheduleReloadKey, setScheduleReloadKey] = useState(0);
+  const [availabilityFilter, setAvailabilityFilter] = useState('ALL');
   const [distanceQuote, setDistanceQuote] = useState(null);
   const [quotingDistance, setQuotingDistance] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
@@ -593,18 +613,28 @@ export default function PublicDelivery() {
     checkout.state,
   ]);
 
+  const productsById = useMemo(() => indexCatalogProducts(catalog), [catalog]);
+  // O filtro só ajuda quando a loja tem os dois tipos de produto no cardápio.
+  const hasBothKinds = useMemo(() => {
+    const products = [...productsById.values()];
+    return products.some((product) => product.scheduleLeadMinutes != null)
+      && products.some((product) => product.scheduleLeadMinutes == null);
+  }, [productsById]);
+  const activeFilter = hasBothKinds ? availabilityFilter : 'ALL';
+
   const filteredCategories = useMemo(() => {
     const term = query.trim().toLowerCase();
     return (catalog?.categories || [])
       .map((category) => ({
         ...category,
         products: (category.products || []).filter((product) => {
+          if (activeFilter !== 'ALL' && (product.scheduleLeadMinutes != null) !== (activeFilter === 'SCHEDULED')) return false;
           if (!term) return true;
           return `${product.name} ${product.observation || ''}`.toLowerCase().includes(term);
         }),
       }))
       .filter((category) => category.products.length > 0);
-  }, [catalog, query]);
+  }, [catalog, query, activeFilter]);
 
   const categoryIds = useMemo(
     () => filteredCategories.map((category) => category.id),
@@ -645,6 +675,17 @@ export default function PublicDelivery() {
     fulfillment: checkout.fulfillment,
   });
   const closed = catalog && (!catalog.acceptingOrders || !catalog.open);
+  const cartNeedsSchedule = cartScheduleLead(cart.items, productsById) != null;
+  // Loja fechada pelo horário ainda recebe encomenda, se ela permitir.
+  const schedulesWhileClosed = Boolean(closed && catalog.deliveryEnabled !== false && catalog.scheduling?.acceptOutsideHours);
+  const cartClosed = closed && !(schedulesWhileClosed && cartNeedsSchedule);
+  const productClosed = (product) => Boolean(closed)
+    && !(schedulesWhileClosed && (product.scheduleLeadMinutes != null || cartNeedsSchedule));
+  const scheduledMaxQuantity = catalog?.scheduling?.maxQuantity || READY_MAX_QUANTITY;
+  const cartMaxQuantity = (item) => (
+    productsById.get(String(item.productId))?.scheduleLeadMinutes != null ? scheduledMaxQuantity : null
+  );
+  const cartNotice = isMixedCart(cart.items, productsById) ? MIXED_CART_NOTICE : '';
   const fpPreview = useFirstPurchasePreview(slug, Boolean(customer?.token) && firstPurchase.potentiallyEligible, {
     subtotal: totals.subtotal,
     deliveryFee: totals.deliveryFee,
@@ -718,7 +759,7 @@ export default function PublicDelivery() {
   const deliverySelected = checkout.fulfillment === 'DELIVERY' && offersDelivery(fulfillmentModes);
 
   const openProduct = (product) => {
-    if (product.isAvailable === false || product.sellable === false || closed) return;
+    if (product.isAvailable === false || product.sellable === false || productClosed(product)) return;
     setSelected(product);
     setDraftQty(1);
     setDraftObs('');
@@ -836,6 +877,7 @@ export default function PublicDelivery() {
         return 'Preencha o endereço de entrega.';
       }
     }
+    if (cartNeedsSchedule && !schedule) return 'Escolha a data e o horário da sua encomenda.';
     if (Number(catalog?.minOrder || 0) > 0 && totals.subtotal < Number(catalog.minOrder)) {
       return `Pedido mínimo de ${formatCurrency(catalog.minOrder)}.`;
     }
@@ -951,6 +993,7 @@ export default function PublicDelivery() {
         applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual ? true : null),
         firstPurchaseExpectedSavings: fpApplied ? Number(fpPreview.savings || 0) : null,
         campaignSource: captureCampaignSource().source,
+        ...(cartNeedsSchedule ? { scheduledDate: schedule.date, scheduledTime: schedule.time } : {}),
         items: orderItemPayload(prepared.items),
       };
       const idempotencyKey = (window.crypto && window.crypto.randomUUID)
@@ -1040,7 +1083,13 @@ export default function PublicDelivery() {
         setCheckoutError(unavailable);
         refreshCatalogSilently();
       } else {
-        setCheckoutError(err?.response?.data?.message || 'Não foi possível enviar o pedido.');
+        const reason = err?.response?.data?.message || '';
+        setCheckoutError(reason || 'Não foi possível enviar o pedido.');
+        if (/encomenda/i.test(reason)) {
+          // Vaga perdida ou regra mudada pela loja: mostra as datas e o cardápio atuais.
+          setScheduleReloadKey((value) => value + 1);
+          refreshCatalogSilently();
+        }
       }
     } finally {
       setSubmitting(false);
@@ -1064,7 +1113,7 @@ export default function PublicDelivery() {
   }
 
   const scheduleRows = scheduleForDisplay(catalog.schedule);
-  const navCategories = query.trim() ? [] : (catalog.categories || []).filter((category) => (category.products || []).length > 0);
+  const navCategories = query.trim() ? [] : (activeFilter === 'ALL' ? catalog.categories || [] : filteredCategories).filter((category) => (category.products || []).length > 0);
   const pageClass = [
     'delivery-page',
     'has-bottom-nav',
@@ -1111,7 +1160,11 @@ export default function PublicDelivery() {
             {closed ? (
               <StoreClosedHoursCard
                 title="Loja fechada"
-                copy="Você pode ver o cardápio, mas não é possível enviar pedido agora."
+                copy={schedulesWhileClosed
+                  ? (catalog.scheduling.mode === SCHEDULING_MODES.SCHEDULED_ONLY
+                    ? 'Você já pode fazer sua encomenda e escolher a data e o horário.'
+                    : 'Agora só os produtos sob encomenda podem ser pedidos, com data e horário marcados.')
+                  : 'Você pode ver o cardápio, mas não é possível enviar pedido agora.'}
                 scheduleRows={scheduleRows}
                 variant="delivery"
               />
@@ -1140,7 +1193,17 @@ export default function PublicDelivery() {
               />
             ) : null}
 
-            {!query.trim() ? <DeliveryFeaturedRow products={featuredProducts} categoryNameByProduct={categoryNameByProduct} disabled={Boolean(closed)} onOpen={openProduct} /> : null}
+            {hasBothKinds ? (
+              <div className="delivery-schedule-filters" role="group" aria-label="Filtrar por disponibilidade">
+                {AVAILABILITY_FILTERS.map((filter) => (
+                  <button key={filter.value} type="button" aria-pressed={activeFilter === filter.value} onClick={() => setAvailabilityFilter(filter.value)}>
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {!query.trim() && activeFilter === 'ALL' ? <DeliveryFeaturedRow products={featuredProducts} categoryNameByProduct={categoryNameByProduct} isDisabled={productClosed} onOpen={openProduct} /> : null}
             {!query.trim() ? <DeliveryPromoBanners banners={promoBanners} /> : null}
 
             <main className="delivery-menu-content">
@@ -1179,7 +1242,7 @@ export default function PublicDelivery() {
                           key={product.id}
                           product={product}
                           categoryName={categoryLabelForIcon(category)}
-                          disabled={Boolean(closed)}
+                          disabled={productClosed(product)}
                           onOpen={openProduct}
                           priority={categoryIndex === 0 && productIndex < 3}
                         />
@@ -1200,7 +1263,9 @@ export default function PublicDelivery() {
                   items={cart.items}
                   totals={totals}
                   deliveryFeeText={distancePricing ? 'Calculada no endereço' : ''}
-                  closed={closed}
+                  closed={cartClosed}
+                  notice={cartNotice}
+                  maxQuantityFor={cartMaxQuantity}
                   showContinue={false}
                   promoLines={fpCartLines}
                   totalOverride={fpApplied ? displayTotal : null}
@@ -1313,6 +1378,12 @@ export default function PublicDelivery() {
                     ? `A partir de ${formatCurrency(fromPrice(selected))}`
                     : formatProductPrice(selected, formatCurrency)}
               </Typography>
+              {selected.scheduleLeadMinutes != null ? (
+                <div className="delivery-schedule-note">
+                  <ScheduleBadge leadMinutes={selected.scheduleLeadMinutes} />
+                  <div>{MADE_TO_ORDER_NOTICE}</div>
+                </div>
+              ) : null}
               {selectedVariations.length > 0 ? (
                 <Box sx={{ mb: 1.5 }}>
                   <Typography variant="subtitle2">Escolha uma variação</Typography>
@@ -1368,8 +1439,10 @@ export default function PublicDelivery() {
                 <IconButton onClick={() => setDraftQty((qty) => Math.max(1, qty - 1))} aria-label="Diminuir quantidade">
                   <RemoveIcon />
                 </IconButton>
-                <Typography aria-live="polite">{draftQty}</Typography>
-                <IconButton onClick={() => setDraftQty((qty) => Math.min(20, qty + 1))} aria-label="Aumentar quantidade">
+                {selected.scheduleLeadMinutes != null ? (
+                  <QuantityInput value={draftQty} max={scheduledMaxQuantity} onChange={setDraftQty} label="Quantidade" />
+                ) : <Typography aria-live="polite">{draftQty}</Typography>}
+                <IconButton onClick={() => setDraftQty((qty) => Math.min(selected.scheduleLeadMinutes != null ? scheduledMaxQuantity : READY_MAX_QUANTITY, qty + 1))} aria-label="Aumentar quantidade">
                   <AddIcon />
                 </IconButton>
               </Box>
@@ -1397,7 +1470,9 @@ export default function PublicDelivery() {
             items={cart.items}
             totals={totals}
             deliveryFeeText={distancePricing ? 'Calculada no endereço' : ''}
-            closed={closed}
+            closed={cartClosed}
+            notice={cartNotice}
+            maxQuantityFor={cartMaxQuantity}
             onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
             onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
             onClear={() => { clearCart(slug); setCart({ items: [] }); }}
@@ -1730,6 +1805,16 @@ export default function PublicDelivery() {
             </>
             )
           ) : null}
+          {cartNeedsSchedule ? (
+            <DeliverySchedulePicker
+              slug={slug}
+              fulfillment={checkout.fulfillment}
+              items={cart.items}
+              value={schedule}
+              onChange={setSchedule}
+              reloadKey={scheduleReloadKey}
+            />
+          ) : null}
           <DeliveryPaymentGroups
             checkout={checkout}
             onChange={setCheckout}
@@ -1745,6 +1830,9 @@ export default function PublicDelivery() {
             onOnlineNudgeShown={() => setOnlineNudgeShown(true)}
           />
           <Box className="delivery-checkout-summary">
+            {cartNeedsSchedule && schedule ? (
+              <ScheduleSummary pickup={!deliverySelected} isoDate={schedule.date} time={schedule.time} />
+            ) : null}
             <Box className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></Box>
             {fpApplied && Number(fpPreview.discount) > 0 ? (
               <Box className="delivery-line"><span>Desconto primeira compra</span><span>− {formatCurrency(fpPreview.discount)}</span></Box>
@@ -1781,7 +1869,7 @@ export default function PublicDelivery() {
           ) : null}
         </DialogContent>
         <DialogActions className="delivery-checkout-actions">
-          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting || closed || !customer || (deliverySelected && distancePricing && distanceQuote?.status !== 'AVAILABLE')} onClick={submitOrder}>
+          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting || cartClosed || !customer || (deliverySelected && distancePricing && distanceQuote?.status !== 'AVAILABLE')} onClick={submitOrder}>
             {submitting ? 'Enviando...' : 'Confirmar pedido'}
           </Button>
         </DialogActions>

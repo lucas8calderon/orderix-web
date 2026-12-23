@@ -101,6 +101,8 @@ export const PATHS = {
   APP: '/app',
   APP_DASHBOARD: '/app/dashboard',
   APP_ATENDIMENTO: '/app/atendimento',
+  /** Agenda de encomendas. No menu só da loja que trabalha com encomendas. */
+  APP_ENCOMENDAS: '/app/encomendas',
   APP_PRODUTOS: '/app/produtos',
   APP_ESTOQUE: '/app/estoque',
   APP_FIDELIZACAO: '/app/fidelizacao',
@@ -168,6 +170,7 @@ const PLATFORM_ROLES = [ROLES.MASTER, ROLES.SUPER_ADMIN];
 const STORE_ADMIN_APP_ROUTES = [
   PATHS.APP_DASHBOARD,
   PATHS.APP_ATENDIMENTO,
+  PATHS.APP_ENCOMENDAS,
   PATHS.APP_PRODUTOS,
   PATHS.APP_ESTOQUE,
   PATHS.APP_FIDELIZACAO,
@@ -224,7 +227,7 @@ export const ROLE_ROUTES = {
   },
   [ROLES.CASHIER]: {
     home: PATHS.APP_ATENDIMENTO,
-    routes: [PATHS.APP_ATENDIMENTO],
+    routes: [PATHS.APP_ATENDIMENTO, PATHS.APP_ENCOMENDAS],
   },
   [ROLES.KITCHEN]: {
     home: PATHS.APP_COZINHA,

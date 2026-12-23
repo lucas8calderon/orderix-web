@@ -1,5 +1,6 @@
 import { parseApiDateTime } from '../services/apiDateTime';
 import { deliveryForecastText, receiptClockParts } from './deliveryForecast';
+import { orderSchedule } from '../services/orderSchedule';
 import { getCurrentUser } from '../services/session';
 import { formatCurrency } from '../services/accessControl';
 import { orderNumberLabel } from '../services/salesChannel';
@@ -271,6 +272,17 @@ function productArticles(order, { prices = true } = {}) {
   }).join('');
 }
 
+/** Cabeçalho da encomenda. Vazio em pedido imediato, que imprime como sempre. */
+function scheduleBlock(order) {
+  const schedule = orderSchedule(order);
+  if (!schedule) return '';
+  const mode = fulfillmentMode(order) === 'PICKUP' ? 'Retirada' : 'Entrega';
+  return `<p style="text-align:center;font-size:14pt;border:2px solid #000;padding:1mm"><strong>PEDIDO AGENDADO</strong></p>
+    <p><strong>DATA AGENDADA: ${escape(schedule.date)}</strong></p>
+    <p><strong>HORÁRIO: ${escape(schedule.time)}</strong></p>
+    <p><strong>MODALIDADE: ${mode}</strong></p>`;
+}
+
 function fulfillmentBlock(order) {
   const mode = fulfillmentMode(order);
   if (mode === 'PICKUP') {
@@ -390,7 +402,7 @@ function deliveryOrderBlock(order, options) {
   const reason = text(order?.cancelReason);
   const qr = routeQrFor(order, options);
   const fee = deliveryFeeAmount(order);
-  return `<section class="delivery-order">
+  return `<section class="delivery-order">${scheduleBlock(order)}
     <h2>PEDIDO ${number ? `#${escape(number)}` : ''}</h2>
     ${when ? `<p class="center">${escape(when)}</p>` : ''}
     ${forecast}
@@ -425,7 +437,7 @@ function kitchenOrderBlock(order, options) {
   const cancelled = String(order?.status || '').toUpperCase() === 'CANCELLED';
   const reason = text(order?.cancelReason);
   return `<section class="delivery-order">
-    <p class="center"><strong>VIA COZINHA</strong></p>
+    <p class="center"><strong>VIA COZINHA</strong></p>${scheduleBlock(order)}
     <h2>PEDIDO ${number ? `#${escape(number)}` : ''}</h2>
     ${when ? `<p class="center">${escape(when)}</p>` : ''}
     ${forecast}
@@ -618,7 +630,7 @@ export function receiptHtml(account, options = {}) {
     const heading = orderHeading(order);
     const cancelled = String(order?.status || '').toUpperCase() === 'CANCELLED';
     const reason = text(order?.cancelReason);
-    return `<section><h2>${escape(heading.title)}</h2>
+    return `<section>${scheduleBlock(order)}<h2>${escape(heading.title)}</h2>
     ${heading.codeLine ? `<p>${escape(heading.codeLine)}</p>` : ''}
     ${fulfillmentBlock(order)}
     ${cancelled ? `<strong>Cancelado${reason ? `: ${escape(reason)}` : ''}</strong>` : ''}

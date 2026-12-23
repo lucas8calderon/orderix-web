@@ -39,6 +39,7 @@ import { SubscriptionBillingCenter } from './components/SubscriptionBillingCente
 import { SettingsSectionCard } from './components/SettingsSectionCard';
 import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsCard';
 import { OrderAutomationSection } from './components/OrderAutomationSection';
+import { OrderSchedulingSection } from './components/OrderSchedulingSection';
 import './Settings.css';
 import { isDesktop } from '../../../desktop/desktopBridge';
 import { DESKTOP_RELEASE, isDesktopReleaseAvailable } from '../../../config/desktopRelease';
@@ -297,6 +298,7 @@ export function Settings() {
       sectionContent = (
         <div className="settings-section-stack">
           {hoursCard}
+          <OrderSchedulingSection />
           <FeesSection
             settings={settings}
             onSettingChange={updateSetting}
@@ -350,6 +352,9 @@ export function Settings() {
       break;
     case 'horarios':
       sectionContent = hoursCard;
+      break;
+    case 'encomendas':
+      sectionContent = <OrderSchedulingSection />;
       break;
     case 'vendas':
     case 'pagamentos':

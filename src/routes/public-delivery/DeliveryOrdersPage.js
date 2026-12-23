@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { formatCurrency } from '../../services/accessControl';
+import { orderSchedule } from '../../services/orderSchedule';
 import { formatApiDateTime } from '../../services/apiDateTime';
 import { listDeliveryCustomerOrders } from '../../services/deliveryCustomerService';
 import { readDeliveryCustomerSession } from '../../services/deliveryCustomerSession';
@@ -98,6 +99,7 @@ export default function DeliveryOrdersPage() {
         <ul className="delivery-orders-list">
           {orders.map((order) => {
             const card = getCurrentStatusCard(order);
+            const schedule = orderSchedule(order);
             return (
               <li key={order.publicToken || order.id}>
                 <Link
@@ -107,6 +109,7 @@ export default function DeliveryOrdersPage() {
                   <div>
                     <strong>{order.storeName || 'Pedido'}</strong>
                     <span>{formatWhen(order.createdAt)}</span>
+                    {schedule ? <span>Agendado para {schedule.date} às {schedule.time}</span> : null}
                   </div>
                   <div>
                     <em>{card.title}</em>

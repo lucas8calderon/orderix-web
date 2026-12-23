@@ -925,3 +925,13 @@
     transform: none;
   }
 }
+
+/* Encomendas: total, pagamento e ação por extenso. O aviso do agendamento não cabe na altura fixa. */
+.kds-card--compact.kds-card--scheduled .kds-card__inner { height: auto; min-height: var(--kds-card-height); }
+.kds-card__line-total { margin-left: auto; padding-left: 8px; flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.kds-card__scheduled-total { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.82rem; }
+.kds-card__scheduled-total span { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-secondary); }
+.kds-card__scheduled-total span.is-paid { color: var(--status-success-text); font-weight: 600; }
+.kds-card__scheduled-total strong { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.kds-card__footer--start { flex-wrap: wrap; row-gap: 6px; }
+.kds-advance-button.kds-advance-button--start { width: auto; flex: 1 0 100%; white-space: nowrap; padding: 0 12px; background: #15803D; color: #fff; font: inherit; font-size: 0.85rem; font-weight: 700; }

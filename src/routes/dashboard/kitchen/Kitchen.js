@@ -61,6 +61,7 @@ import {
 } from './kitchenFilters';
 import { KitchenOrderCard } from './components/KitchenOrderCard';
 import { KitchenOrderDialog } from './components/KitchenOrderDialog';
+import { matchesScheduleFilter, ScheduleFilter, upcomingLast } from '../encomendas/ScheduleFilter';
 import {
     DEFAULT_KITCHEN_PERIOD,
     isKitchenPeriod,
@@ -180,6 +181,7 @@ export function Kitchen({ initialFilter }) {
     const [filterState, setFilterState] = useState(() => createKitchenFilterState(initialFilter));
     const [showFinalized, setShowFinalized] = useState(readShowFinalizedPref);
     const [period, setPeriod] = useState(readPeriodPref);
+    const [scheduleFilter, setScheduleFilter] = useState('ALL');
     const [displayMode, setDisplayMode] = useState(KDS_CARD_DISPLAY_MODES.COMPACT);
     const [slaPrefs, setSlaPrefs] = useState({
         monitoring: true,
@@ -297,21 +299,25 @@ export function Kitchen({ initialFilter }) {
     }, []);
 
     const selectedFilters = kitchenFilterSelection(filterState);
+    // Sem encomenda no quadro, o filtro some e a tela é a de sempre.
+    const hasScheduled = orders.some((order) => order.scheduledFor);
+    const activeScheduleFilter = hasScheduled ? scheduleFilter : 'ALL';
 
     const ordersByStatus = useMemo(() => {
         if (slaDragging && groupedRef.current) return groupedRef.current;
         const now = orderNow();
         const visible = filterKitchenOrders(orders, filterState, now)
-            .filter((order) => isWithinKitchenPeriod(order, period, now));
+            .filter((order) => isWithinKitchenPeriod(order, period, now))
+            .filter((order) => matchesScheduleFilter(order, activeScheduleFilter, now));
         const grouped = {};
         KITCHEN_COLUMNS.forEach((column) => {
             const list = visible.filter((order) => order.status === column.key);
             const bySla = resolveSlaColumnOrder(list, now, { prioritize: slaPrefs.prioritize });
-            grouped[column.key] = bySla || sortKitchenOrdersNewestFirst(list);
+            grouped[column.key] = upcomingLast(bySla || sortKitchenOrdersNewestFirst(list), now);
         });
         groupedRef.current = grouped;
         return grouped;
-    }, [orders, filterState, period, slaPrefs.prioritize, slaDragging, slaMinute]);
+    }, [orders, filterState, activeScheduleFilter, period, slaPrefs.prioritize, slaDragging, slaMinute]);
 
     useEffect(() => {
         if (!slaPrefs.sound) {
@@ -594,6 +600,9 @@ export function Kitchen({ initialFilter }) {
                     ))}
                 </ToggleButtonGroup>
                 <div className="kds-filters__side">
+                    {hasScheduled ? (
+                        <ScheduleFilter value={activeScheduleFilter} onChange={setScheduleFilter} className="kds-filters__period" />
+                    ) : null}
                     <FormControl size="small" className="kds-filters__period">
                         <Select
                             value={period}

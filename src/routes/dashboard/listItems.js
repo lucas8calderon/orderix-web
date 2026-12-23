@@ -12,6 +12,7 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
+import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
 import { PATHS, ROLES } from '../../services/accessControl';
 
 export const dashboardItems = [
@@ -27,6 +28,13 @@ export const dashboardItems = [
     slug: 'atendimento',
     path: PATHS.APP_ATENDIMENTO,
     icon: <TableRestaurantOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN, ROLES.CASHIER],
+  },
+  {
+    title: 'Encomendas',
+    slug: 'encomendas',
+    path: PATHS.APP_ENCOMENDAS,
+    icon: <EventAvailableOutlinedIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN, ROLES.CASHIER],
   },
   {

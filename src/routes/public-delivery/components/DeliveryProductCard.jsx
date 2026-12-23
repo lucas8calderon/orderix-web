@@ -4,6 +4,7 @@ import { formatCurrency } from '../../../services/accessControl';
 import MenuItemPlaceholder from '../../../commons/menuPlaceholder/MenuItemPlaceholder';
 import { isUserProvidedImage } from '../../dashboard/menu/utils/defaultMenuImage';
 import { formatProductPrice } from '../../dashboard/menu/utils/productVariations';
+import ScheduleBadge from './ScheduleBadge';
 import {
   productHighlightBadge,
   productTags,
@@ -70,6 +71,7 @@ export default function DeliveryProductCard({
               ))}
             </div>
           ) : null}
+          <ScheduleBadge leadMinutes={product.scheduleLeadMinutes} />
           {unavailable ? (
             <span className="delivery-product-unavailable">{product.availabilityMessage || 'Indisponível'}</span>
           ) : null}

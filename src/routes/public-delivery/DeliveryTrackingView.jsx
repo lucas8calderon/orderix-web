@@ -42,6 +42,7 @@ import {
   STEP_STATE,
   TRACKING_STATUS,
 } from './orderTrackingConfig';
+import { orderSchedule } from '../../services/orderSchedule';
 import ServiceFeeLine from './components/ServiceFeeLine';
 import { copyText } from '../../commons/clipboard';
 
@@ -94,8 +95,13 @@ export default function DeliveryTrackingView({
   const statusCard = order ? getCurrentStatusCard(order) : null;
   const steps = order ? getTrackingSteps(order) : [];
   const badge = getFulfillmentBadge(fulfillment);
-  const estimateLabel = getEstimateCopy(fulfillment);
-  const estimateWindow = formatEstimateWindow(order?.estimatedReadyFrom, order?.estimatedReadyTo);
+  const schedule = orderSchedule(order);
+  const estimateLabel = schedule
+    ? (isPickup ? 'Retirada agendada' : 'Entrega agendada')
+    : getEstimateCopy(fulfillment);
+  const estimateWindow = schedule
+    ? `${schedule.date} às ${schedule.time}`
+    : formatEstimateWindow(order?.estimatedReadyFrom, order?.estimatedReadyTo);
   const derivedHelpUrl = helpUrlProp !== undefined
     ? helpUrlProp
     : (buildWhatsAppUrl(order?.storePhone) || buildTelUrl(order?.storePhone));

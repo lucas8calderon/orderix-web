@@ -1,0 +1,13 @@
+.scheduled-notice {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+}
+.scheduled-notice__title { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 700; }
+.scheduled-notice__title svg { font-size: 1.15rem; color: var(--color-warning); }
+.scheduled-notice dl { display: grid; grid-template-columns: max-content max-content; gap: 8px 20px; margin: 6px 0 0; }
+.scheduled-notice dt { white-space: nowrap; font-size: 0.75rem; color: var(--color-text-secondary); }
+.scheduled-notice dd { margin: 0; font-size: 0.95rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.scheduled-notice.is-compact { padding: 8px 10px; }

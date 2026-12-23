@@ -12,6 +12,7 @@ const LOADERS = {
   marketing: () => import('./marketing/MarketingHub'),
   'primeira-compra': () => import('./marketing/FirstPurchaseAdmin'),
   atendimento: named(() => import('./atendimento/Atendimento'), 'Atendimento'),
+  encomendas: () => import('./encomendas/ScheduledOrders'),
   cozinha: named(() => import('./kitchen/Kitchen'), 'Kitchen'),
   garcom: () => import('./WaiterHome'),
   configuracoes: named(() => import('./settings/Settings'), 'Settings'),

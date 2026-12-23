@@ -10,6 +10,7 @@ import {
   BusinessOutlined as BusinessIcon,
   BoltOutlined as BoltIcon,
   InfoOutlined as InfoIcon,
+  EventAvailableOutlined as CalendarIcon,
 } from '@mui/icons-material';
 import { settingsGroups, sectionGroup } from '../settingsSections';
 
@@ -22,6 +23,7 @@ const SECTION_ICONS = {
   equipe: PeopleIcon,
   empresa: BusinessIcon,
   horarios: ScheduleIcon,
+  encomendas: CalendarIcon,
   pagamentos: CreditCardIcon,
   delivery: DeliveryIcon,
   automacao: BoltIcon,

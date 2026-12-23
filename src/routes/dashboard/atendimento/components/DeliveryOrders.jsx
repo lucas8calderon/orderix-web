@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { useEffect, useState } from 'react';
 import { Box, Button, Card, CardActionArea, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Grid, Typography } from '@mui/material';
+import { ScheduledOrderNotice } from '../../../../commons/components/ScheduledOrderNotice';
+import { matchesScheduleFilter, ScheduleFilter, upcomingLast } from '../../encomendas/ScheduleFilter';
 import { EmptyState } from '../../../../commons/components/EmptyState';
 import { Loading } from '../../../../commons/components/Loading';
 import { formatCurrency } from '../../../../services/accessControl';
@@ -41,6 +43,7 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
   const [unpaidAction, setUnpaidAction] = useState(null);
   const [discardBusy, setDiscardBusy] = useState(false);
   const [discardError, setDiscardError] = useState('');
+  const [scheduleFilter, setScheduleFilter] = useState('ALL');
 
   useEffect(() => {
     let cancelled = false;
@@ -148,7 +151,10 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
   }
 
   const unpaidOrders = orders.filter(isAwaitingOnlinePayment);
-  const storeOrders = orders.filter((order) => !isAwaitingOnlinePayment(order));
+  const paidOrOpen = orders.filter((order) => !isAwaitingOnlinePayment(order));
+  const hasScheduled = paidOrOpen.some((order) => order.scheduledFor);
+  const activeScheduleFilter = hasScheduled ? scheduleFilter : 'ALL';
+  const storeOrders = upcomingLast(paidOrOpen.filter((order) => matchesScheduleFilter(order, activeScheduleFilter)));
   const receivingUnpaid = unpaidAction?.type === 'receive';
 
   const renderOrder = (order) => {
@@ -180,6 +186,7 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
             {order.customerPhone}
           </Typography>
         ) : null}
+        <ScheduledOrderNotice order={order} pickup={isPickupOrder(order)} compact />
         <Box sx={{ mt: 1 }}>
           {lines.length ? lines.map((line, index) => (
             <Typography key={`${order.id}-${index}`} variant="body2">
@@ -322,6 +329,14 @@ export function DeliveryOrders({ onOpenAccount, onCountChange, floorVersion = 0 
           title="Nenhum pedido de delivery em aberto"
           description="Pedidos de entrega e retirada ainda em produção aparecem aqui para cobrança na retirada."
         />
+      ) : null}
+      {hasScheduled ? (
+        <Box sx={{ mb: 2 }}>
+          <ScheduleFilter value={activeScheduleFilter} onChange={setScheduleFilter} />
+          {storeOrders.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>Nenhum pedido com esse filtro.</Typography>
+          ) : null}
+        </Box>
       ) : null}
       <Grid container spacing={2}>
         {storeOrders.map(renderOrder)}

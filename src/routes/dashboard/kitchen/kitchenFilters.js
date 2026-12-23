@@ -1,4 +1,5 @@
 import { calculateOrderSla } from '../../../services/orderSla';
+import { isScheduledOrder, scheduleLateMinutes } from '../../../services/orderSchedule';
 import { isSalesChannel } from '../../../services/salesChannel';
 
 export const KITCHEN_ALL_FILTER = 'todos';
@@ -76,6 +77,8 @@ export function isLateKitchenOrder(order, now = Date.now()) {
   if (!order || (order.status !== 'novo' && order.status !== 'em_producao')) {
     return false;
   }
+  // Encomenda só atrasa depois do horário combinado, nunca pela hora em que foi feita.
+  if (isScheduledOrder(order)) return scheduleLateMinutes(order, now) > 0;
   if (order.slaDeadlineAt) {
     const sla = calculateOrderSla(order, now);
     if (sla.visible && !sla.completed) return sla.severity === 'OVERDUE';
