@@ -7,8 +7,17 @@ const ACTION_PATH = {
   startPreparation: 'start-preparation',
   ready: 'ready',
   dispatch: 'dispatch',
+  conclude: 'conclude',
   cancel: 'cancel',
 };
+
+/** "Outro motivo" na lista oficial da 99Food: exige o detalhe escrito. */
+export const FOOD99_OTHER_REASON = '1080';
+
+/** Retirada e entrega da loja terminam com avisos diferentes para a 99Food. */
+export function food99ConcludeLabel(order) {
+  return order?.deliveryMode === 'PICKUP' ? 'Cliente retirou' : 'Pedido entregue';
+}
 
 function newIdempotencyKey() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -33,6 +42,9 @@ export function food99StatusLabel(connection) {
   if (connection?.mode === 'MOCK') return 'Ambiente simulado';
   if (connection?.connectionStatus === 'DISABLED') return 'Desativado';
   if (connection?.connectionStatus === 'NOT_CONFIGURED') return 'Não configurado';
+  if (connection?.connectionStatus === 'CONNECTED') {
+    return connection.mode === 'PRODUCTION' ? 'Conectado' : 'Conectado à loja de teste';
+  }
   return connection?.connectionStatus ? String(connection.connectionStatus) : 'Não configurado';
 }
 
@@ -67,6 +79,23 @@ export async function updateFood99Options({ autoConfirm, marketplacePrints } = {
 export async function testFood99Connection() {
   const response = await axios.post('/api/connect/food99/test-connection');
   return response.data;
+}
+
+/** Página da 99Food em que o dono da loja autoriza a Weper. Só abre endereço da própria 99. */
+export async function getFood99AuthorizationUrl() {
+  const response = await axios.get('/api/connect/food99/authorization-url');
+  const url = String(response.data?.url || '');
+  if (!/^https:\/\/([a-z0-9-]+\.)*(99app|99food)\.com\//.test(url)) {
+    throw new Error('A 99Food não devolveu a página de autorização.');
+  }
+  return url;
+}
+
+export async function getFood99CancellationReasons(orderId) {
+  const response = await axios.get(
+    `/api/connect/food99/orders/${encodeURIComponent(orderId)}/cancellation-reasons`,
+  );
+  return Array.isArray(response.data) ? response.data.filter((reason) => reason && reason.code) : [];
 }
 
 export async function postFood99OrderAction(orderId, action, body) {

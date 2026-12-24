@@ -213,7 +213,7 @@ function ifoodOrderBlock(order) {
     ${payment ? `<p>Pagamento: ${escape(payment)}</p>` : ''}
     ${delivery ? `<p>Entrega: ${escape(delivery)}</p>` : ''}
     ${marketplaceDetailLines(order, { forCourierPaper: true }).map((detail) => (
-      detail.key === 'pickupCode'
+      detail.key === 'pickupCode' || detail.key === 'locator'
         ? `<p><strong>${escape(detail.label)}: ${escape(detail.value)}</strong></p>`
         : `<p>${escape(detail.label)}: ${escape(detail.value)}</p>`
     )).join('')}

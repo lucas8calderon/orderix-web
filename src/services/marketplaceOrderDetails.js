@@ -2,6 +2,8 @@
 // cupom e quem paga, código de coleta, CPF/CNPJ na nota e endereço da entrega própria.
 // Aceita o pedido do painel Connect (cardBrand…) e o do KDS/impressão (externalCardBrand…).
 
+import { isFood99Order } from './food99Connect';
+
 function text(value) {
   const result = String(value ?? '').trim();
   return result;
@@ -70,8 +72,27 @@ export function marketplaceDetailLines(order, { forCourierPaper = false } = {}) 
   const benefits = text(order.benefits ?? order.externalBenefits);
   if (benefits) lines.push({ key: 'benefits', label: 'Cupom', value: benefits });
 
+  const serviceFee = amount(order.serviceFee ?? order.externalServiceFee);
+  if (serviceFee && serviceFee > 0) lines.push({ key: 'serviceFee', label: 'Taxa de serviço', value: brl(serviceFee) });
+  const extraFees = amount(order.extraFees ?? order.externalExtraFees);
+  if (extraFees && extraFees > 0) lines.push({ key: 'extraFees', label: 'Gorjeta e outros acréscimos', value: brl(extraFees) });
+
+  // Na 99Food o código só existe na retirada e o cliente é quem apresenta; no iFood é o da coleta.
   const pickupCode = text(order.pickupCode ?? order.externalPickupCode);
-  if (pickupCode) lines.push({ key: 'pickupCode', label: 'Código de coleta', value: pickupCode });
+  if (pickupCode) {
+    lines.push({
+      key: 'pickupCode',
+      label: isFood99Order(order) ? 'Código de retirada' : 'Código de coleta',
+      value: pickupCode,
+    });
+  }
+  const locator = text(order.locator ?? order.externalLocator);
+  if (locator) lines.push({ key: 'locator', label: 'Localizador', value: locator });
+
+  const cutlery = order.needCutlery ?? order.externalNeedCutlery;
+  if (typeof cutlery === 'boolean') {
+    lines.push({ key: 'needCutlery', label: 'Talheres', value: cutlery ? 'Enviar' : 'Não enviar' });
+  }
 
   const hidePersonal = forCourierPaper && deliveredByPlatform(order);
   const document = text(order.customerDocument ?? order.externalCustomerDocument);
@@ -80,5 +101,9 @@ export function marketplaceDetailLines(order, { forCourierPaper = false } = {}) 
   }
   const address = text(order.deliveryAddress ?? order.externalDeliveryAddress);
   if (address && !hidePersonal) lines.push({ key: 'deliveryAddress', label: 'Endereço', value: address });
+  const cancelReason = isFood99Order(order) && text(order.status).toUpperCase() === 'CANCELLED'
+    ? text(order.cancelReason)
+    : '';
+  if (cancelReason) lines.push({ key: 'cancelReason', label: 'Cancelamento', value: cancelReason });
   return lines;
 }

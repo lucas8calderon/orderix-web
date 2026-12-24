@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Food99IntegrationPanel } from './Food99IntegrationPanel';
-import { FOOD99_TEST_NOTICE, getFood99Connection, updateFood99Options } from '../../../services/food99Connect';
+import { FOOD99_TEST_NOTICE, getFood99Connection, updateFood99Merchant, updateFood99Options } from '../../../services/food99Connect';
 
 jest.mock('../../../services/session', () => ({
   getCurrentUser: () => ({ role: 'STORE_ADMIN', storeId: 3 }),
@@ -50,6 +50,28 @@ describe('Food99IntegrationPanel', () => {
     expect(screen.queryByText(/conectado oficialmente/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Keeta/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abrir simulador de testes' })).toBeInTheDocument();
+  });
+
+  it('vincula a loja em produção com o código próprio, sem aviso de teste', async () => {
+    getFood99Connection.mockResolvedValue(connection({
+      mode: 'PRODUCTION',
+      merchantId: null,
+      merchantName: null,
+      connectionStatus: 'NOT_CONFIGURED',
+      simulatedEnvironment: false,
+      storeCode: 'weper-3',
+      storeCodeEditable: false,
+    }));
+    updateFood99Merchant.mockResolvedValue({});
+    render(<Food99IntegrationPanel />);
+    expect(await screen.findByText('weper-3')).toBeInTheDocument();
+    expect(screen.queryByText(FOOD99_TEST_NOTICE)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Código da loja na 99Food')).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Receber pedidos' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Já autorizei, confirmar vínculo' }));
+    await waitFor(() => expect(updateFood99Merchant).toHaveBeenCalledWith({
+      merchantId: 'weper-3', merchantName: '', receivingEnabled: false,
+    }));
   });
 
   it('abre o simulador existente com o seletor na 99Food', async () => {

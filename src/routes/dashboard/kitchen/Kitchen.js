@@ -132,13 +132,18 @@ function readPeriodPref() {
 
 const STATUS_FLOW = ['novo', 'em_producao', 'feito', 'entregue'];
 
+/** Entrega da loja pela 99Food: o último passo avisa a 99 de que o pedido foi entregue. */
+function concludesOnFood99(order) {
+    return order?.orderType === 'food99' && order.status === 'entregue' && order.deliveredBy === 'MERCHANT';
+}
+
 function nextStatusOf(order) {
     const status = order?.status;
     const index = STATUS_FLOW.indexOf(status);
     if (index >= 0 && index < STATUS_FLOW.length - 1) {
         return STATUS_FLOW[index + 1];
     }
-    if (status === 'entregue' && canFinalizeDeliveryOrder(order)) {
+    if (status === 'entregue' && (canFinalizeDeliveryOrder(order) || concludesOnFood99(order))) {
         return 'finalizado';
     }
     return null;
@@ -146,7 +151,7 @@ function nextStatusOf(order) {
 
 function canAdvanceOrder(order) {
     if (!order || order.status === 'finalizado') return false;
-    if (order.status === 'entregue') return canFinalizeDeliveryOrder(order);
+    if (order.status === 'entregue') return canFinalizeDeliveryOrder(order) || concludesOnFood99(order);
     return true;
 }
 
@@ -383,7 +388,9 @@ export function Kitchen({ initialFilter }) {
      */
     const persistMarketplace = useCallback((order, uiStatus, previousStatus) => {
         const name = MARKETPLACE_NAMES[order.orderType] || 'marketplace';
-        const action = ifoodActionForKitchenStatus(uiStatus);
+        const action = order.orderType === 'food99' && uiStatus === 'finalizado'
+            ? 'conclude'
+            : ifoodActionForKitchenStatus(uiStatus);
         const revert = (message, severity = 'info') => {
             if (previousStatus) setOrderStatus(order.id, previousStatus);
             showToastMessage(message, severity);
@@ -417,7 +424,7 @@ export function Kitchen({ initialFilter }) {
 
     const persistStatus = useCallback((orderId, uiStatus, previousStatus) => {
         const current = ordersRef.current.find((order) => order.id === orderId);
-        if (current?.marketplace && uiStatus !== 'finalizado') {
+        if (current?.marketplace && (uiStatus !== 'finalizado' || current.orderType === 'food99')) {
             persistMarketplace(current, uiStatus, previousStatus);
             return;
         }

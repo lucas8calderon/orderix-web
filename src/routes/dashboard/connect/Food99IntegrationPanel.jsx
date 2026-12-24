@@ -15,6 +15,7 @@ import { isPlatformAdmin, isStoreAdmin } from '../../../services/accessControl';
 import { connectErrorMessage } from '../../../services/ifoodConnect';
 import {
   food99StatusLabel,
+  getFood99AuthorizationUrl,
   getFood99Connection,
   showFood99Simulator,
   testFood99Connection,
@@ -36,6 +37,8 @@ function formatWhen(value) {
   return date.toLocaleString('pt-BR');
 }
 
+const MODE_LABELS = { MOCK: 'Simulado', SANDBOX: 'Teste', PRODUCTION: 'Produção' };
+
 export function Food99IntegrationPanel() {
   const [connection, setConnection] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -48,7 +51,7 @@ export function Food99IntegrationPanel() {
 
   const applyConnection = (data) => {
     setConnection(data || null);
-    setMerchantId(data?.merchantId || '');
+    setMerchantId(data?.merchantId || (data?.mode === 'MOCK' ? '' : data?.storeCode || ''));
     setMerchantName(data?.merchantName || '');
   };
 
@@ -87,6 +90,8 @@ export function Food99IntegrationPanel() {
 
   const simulatorVisible = showFood99Simulator(connection) && canOpenStoreSimulator(getCurrentUser());
   const mockMode = connection?.mode === 'MOCK';
+  const production = connection?.mode === 'PRODUCTION';
+  const linked = Boolean(connection?.merchantId);
 
   const run = async (task, fallback) => {
     setBusy(true);
@@ -131,6 +136,38 @@ export function Food99IntegrationPanel() {
     setFeedback({ severity: 'success', text: 'Identificação fictícia salva.' });
   }, 'Não foi possível salvar a identificação.');
 
+  // A janela abre no clique; abrir depois da resposta cairia no bloqueador de pop-up.
+  const openAuthorization = () => run(async () => {
+    const popup = window.open('', '_blank');
+    try {
+      const url = await getFood99AuthorizationUrl();
+      if (popup) {
+        popup.opener = null;
+        popup.location.href = url;
+      } else {
+        window.location.assign(url);
+      }
+    } catch (error) {
+      if (popup) popup.close();
+      throw error;
+    }
+  }, 'Não foi possível abrir a autorização da 99Food.');
+
+  const linkStore = () => run(async () => {
+    await updateFood99Merchant({
+      merchantId: (connection?.storeCodeEditable ? merchantId : connection?.storeCode || '').trim(),
+      merchantName: '',
+      receivingEnabled: connection?.receivingEnabled === true,
+    });
+    const data = await reload();
+    setFeedback({
+      severity: 'success',
+      text: `Loja ${data?.merchantName || ''} vinculada. ${data?.receivingEnabled
+        ? 'Os pedidos já chegam na Weper.'
+        : 'Ligue "Receber pedidos" para começar.'}`,
+    });
+  }, 'A 99Food ainda não confirmou a autorização desta loja.');
+
   const testConnection = () => run(async () => {
     const result = await testFood99Connection();
     if (result?.ok === true) {
@@ -155,19 +192,19 @@ export function Food99IntegrationPanel() {
             {mockMode ? <Chip size="small" variant="outlined" label="Ambiente simulado" /> : null}
           </Box>
           <Typography variant="body2" color="text.secondary">
-            Recebe pedidos da integração em desenvolvimento e normaliza o que chega na loja.
+            Os pedidos da 99Food chegam no painel, na cozinha e na impressão da Weper.
           </Typography>
         </Box>
       </Box>
-      <Food99TestNotice />
+      {production ? null : <Food99TestNotice />}
       {loading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box> : null}
       {loadError ? <Alert severity="warning" sx={{ mb: 2 }}>{loadError}</Alert> : null}
       {!loading && connection ? (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, mb: 2 }}>
           <Info label="Status" value={food99StatusLabel(connection)} />
-          <Info label="Modo" value={connection.mode || '—'} />
-          <Info label="Merchant ID" value={connection.merchantId || '—'} />
-          <Info label="Loja no provedor" value={connection.merchantName || '—'} />
+          <Info label="Ambiente" value={MODE_LABELS[connection.mode] || '—'} />
+          <Info label="Código da loja" value={connection.merchantId || '—'} />
+          <Info label="Loja na 99Food" value={connection.merchantName || '—'} />
           <Info label="Última sincronização" value={formatWhen(connection.lastSyncAt)} />
           <Info label="Pedidos recebidos" value={connection.ordersReceived ?? 0} />
           <Info label="Falhas" value={connection.failureCount ?? 0} />
@@ -176,12 +213,54 @@ export function Food99IntegrationPanel() {
       ) : null}
       {!loading && connection?.enabled === true ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {mockMode ? null : (
+            <Box component="section" aria-label="Vínculo com a 99Food">
+              <Typography component="h3" sx={{ fontWeight: 700, mb: 0.5 }}>
+                {linked ? 'Loja vinculada' : 'Conectar a loja'}
+              </Typography>
+              {linked ? (
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  Refaça os passos só se a 99Food pedir uma nova autorização.
+                </Typography>
+              ) : null}
+              <Typography variant="body2">
+                1. Abra a página da 99Food e entre com a conta de dono da loja (administrador principal).
+              </Typography>
+              <Typography variant="body2">
+                2. Escolha a loja e, no código da loja no sistema, informe <strong>{connection.storeCode}</strong>.
+              </Typography>
+              <Typography variant="body2">3. Volte aqui e confirme o vínculo.</Typography>
+              {connection.storeCodeEditable ? (
+                <TextField
+                  sx={{ mt: 1.5 }}
+                  size="small"
+                  label="Código da loja na 99Food"
+                  value={merchantId}
+                  onChange={(event) => setMerchantId(event.target.value)}
+                  helperText="Editável só no ambiente de teste."
+                />
+              ) : null}
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+                <Button
+                  variant={linked ? 'outlined' : 'contained'}
+                  onClick={openAuthorization}
+                  disabled={busy}
+                  sx={{ textTransform: 'none' }}
+                >
+                  Autorizar na 99Food
+                </Button>
+                <Button variant="outlined" onClick={linkStore} disabled={busy} sx={{ textTransform: 'none' }}>
+                  {linked ? 'Confirmar vínculo de novo' : 'Já autorizei, confirmar vínculo'}
+                </Button>
+              </Box>
+            </Box>
+          )}
           <FormControlLabel
             control={(
               <Switch
                 checked={connection.receivingEnabled === true}
                 onChange={(event) => changeReceiving(event.target.checked)}
-                disabled={busy}
+                disabled={busy || !linked}
               />
             )}
             label="Receber pedidos"
@@ -235,7 +314,7 @@ export function Food99IntegrationPanel() {
             </Box>
           ) : null}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            <Button variant="outlined" onClick={testConnection} disabled={busy} sx={{ textTransform: 'none' }}>
+            <Button variant="outlined" onClick={testConnection} disabled={busy || !linked} sx={{ textTransform: 'none' }}>
               Testar conexão
             </Button>
             {mockMode ? (

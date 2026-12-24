@@ -32,7 +32,13 @@ import {
   syncFeedback,
   visibleOrderActions,
 } from '../../../../services/ifoodConnect';
-import { isFood99Order, postFood99OrderAction } from '../../../../services/food99Connect';
+import {
+  FOOD99_OTHER_REASON,
+  food99ConcludeLabel,
+  getFood99CancellationReasons,
+  isFood99Order,
+  postFood99OrderAction,
+} from '../../../../services/food99Connect';
 import {
   awaitingKeetaPickup,
   countOrdersByChannel,
@@ -116,7 +122,9 @@ function ConnectOrderCard({ order, feedback, busy, onAction, onCancel }) {
     : []
   ).filter((action) => !(action === 'dispatch' && order.deliveryMode === 'PLATFORM'));
   const channelName = keeta ? 'Keeta' : food99 ? '99Food' : ifood ? 'iFood' : 'Weper';
-  const actionLabels = keeta ? KEETA_ACTION_LABELS : IFOOD_ACTION_LABELS;
+  const actionLabels = keeta
+    ? KEETA_ACTION_LABELS
+    : { ...IFOOD_ACTION_LABELS, conclude: food99ConcludeLabel(order) };
   const code = textValue(order.externalDisplayCode);
   const when = formatWhen(order.receivedAt || order.createdAt);
   const printAccount = buildConnectPrintAccount(order);
@@ -200,7 +208,7 @@ function ConnectOrderCard({ order, feedback, busy, onAction, onCancel }) {
             <Typography
               key={detail.key}
               variant="body2"
-              sx={detail.key === 'pickupCode' ? { fontWeight: 700 } : undefined}
+              sx={['pickupCode', 'locator', 'cancelReason'].includes(detail.key) ? { fontWeight: 700 } : undefined}
             >
               {detail.label}: {detail.value}
             </Typography>
@@ -257,8 +265,8 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
   const [feedbackById, setFeedbackById] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
-  // iFood: { loading, list, error }. Nulo nos outros canais (motivo em texto livre).
-  const [ifoodReasons, setIfoodReasons] = useState(null);
+  // iFood e 99Food: { loading, list, error }. Nulo na Keeta (motivo em texto livre).
+  const [reasons, setReasons] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelReasonText, setCancelReasonText] = useState('');
 
@@ -357,10 +365,14 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
     }
   };
 
+  const cancelFood99 = isFood99Order(cancelTarget);
+  const cancelChannel = cancelFood99 ? '99Food' : 'iFood';
+  const detailRequired = cancelFood99 && cancelReason === FOOD99_OTHER_REASON;
+  const cancelReady = Boolean(cancelReason.trim()) && (!detailRequired || Boolean(cancelReasonText.trim()));
+
   const confirmCancel = () => {
-    if (!cancelTarget) return;
+    if (!cancelTarget || !cancelReady) return;
     const reason = cancelReason.trim();
-    if (!reason) return;
     runAction(cancelTarget, 'cancel', { reason, reasonText: cancelReasonText.trim() });
   };
 
@@ -422,35 +434,38 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
             setCancelTarget(target);
             setCancelReason('');
             setCancelReasonText('');
-            if (!isIfoodOrder(target) || isFood99Order(target) || isKeetaOrder(target)) {
-              setIfoodReasons(null);
+            const food99 = isFood99Order(target);
+            if ((!isIfoodOrder(target) && !food99) || isKeetaOrder(target)) {
+              setReasons(null);
               return;
             }
-            setIfoodReasons({ loading: true, list: [], error: '' });
-            getIfoodCancellationReasons(target.id)
-              .then((list) => setIfoodReasons({ loading: false, list, error: '' }))
-              .catch((error) => setIfoodReasons({
+            setReasons({ loading: true, list: [], error: '' });
+            (food99 ? getFood99CancellationReasons : getIfoodCancellationReasons)(target.id)
+              .then((list) => setReasons({ loading: false, list, error: '' }))
+              .catch((error) => setReasons({
                 loading: false,
                 list: [],
-                error: connectErrorMessage(error, 'Não foi possível buscar os motivos no iFood.'),
+                error: connectErrorMessage(error, food99
+                  ? 'Não foi possível buscar os motivos da 99Food.'
+                  : 'Não foi possível buscar os motivos no iFood.'),
               }));
           }}
         />
       ))}
       <Dialog open={Boolean(cancelTarget)} onClose={() => { if (busyId == null) setCancelTarget(null); }} fullWidth maxWidth="xs">
         <DialogTitle>Cancelar pedido</DialogTitle>
-        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
-          {ifoodReasons?.loading ? (
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+          {reasons?.loading ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
               <CircularProgress size={18} />
-              <Typography variant="body2">Buscando os motivos aceitos pelo iFood...</Typography>
+              <Typography variant="body2">Buscando os motivos aceitos {cancelFood99 ? 'pela' : 'pelo'} {cancelChannel}...</Typography>
             </Box>
           ) : null}
-          {ifoodReasons?.error ? <Alert severity="error">{ifoodReasons.error}</Alert> : null}
-          {ifoodReasons && !ifoodReasons.loading && !ifoodReasons.error && ifoodReasons.list.length === 0 ? (
-            <Alert severity="info">O iFood não permite cancelar este pedido agora pela integração.</Alert>
+          {reasons?.error ? <Alert severity="error">{reasons.error}</Alert> : null}
+          {reasons && !reasons.loading && !reasons.error && reasons.list.length === 0 ? (
+            <Alert severity="info">{cancelFood99 ? 'A' : 'O'} {cancelChannel} não permite cancelar este pedido agora pela integração.</Alert>
           ) : null}
-          {ifoodReasons && ifoodReasons.list.length > 0 ? (
+          {reasons && reasons.list.length > 0 ? (
             <TextField
               select
               autoFocus
@@ -459,14 +474,16 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
               onChange={(event) => setCancelReason(event.target.value)}
               fullWidth
             >
-              {ifoodReasons.list.map((reason) => (
+              {reasons.list.map((reason) => (
                 <MenuItem key={reason.code} value={reason.code}>
-                  {reason.description ? `${reason.code} · ${reason.description}` : reason.code}
+                  {!reason.description
+                    ? reason.code
+                    : cancelFood99 ? reason.description : `${reason.code} · ${reason.description}`}
                 </MenuItem>
               ))}
             </TextField>
           ) : null}
-          {ifoodReasons ? null : (
+          {reasons ? null : (
             <TextField
               autoFocus
               label="Motivo"
@@ -475,13 +492,15 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
               fullWidth
             />
           )}
-          {ifoodReasons ? (
+          {reasons ? (
             <Typography variant="caption" color="text.secondary">
-              Cancelar muitos pedidos pode gerar penalidade no iFood. O pedido só sai da fila quando o iFood confirmar.
+              {cancelFood99
+                ? 'Se a 99Food recusar, o pedido continua aberto aqui e lá.'
+                : 'Cancelar muitos pedidos pode gerar penalidade no iFood. O pedido só sai da fila quando o iFood confirmar.'}
             </Typography>
           ) : null}
           <TextField
-            label="Detalhe"
+            label={detailRequired ? 'Detalhe (obrigatório)' : 'Detalhe'}
             value={cancelReasonText}
             onChange={(event) => setCancelReasonText(event.target.value)}
             fullWidth
@@ -491,7 +510,7 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCancelTarget(null)} disabled={busyId != null}>Voltar</Button>
-          <Button color="warning" variant="contained" onClick={confirmCancel} disabled={busyId != null || !cancelReason.trim()}>
+          <Button color="warning" variant="contained" onClick={confirmCancel} disabled={busyId != null || !cancelReady}>
             {busyId != null ? 'Enviando...' : 'Confirmar cancelamento'}
           </Button>
         </DialogActions>

@@ -43,6 +43,28 @@ test('entrega da loja leva troco com valor a devolver, CPF e endereço', () => {
   expect(lines.deliveryAddress).toBe('Rua Fictícia, 10 · Centro');
 });
 
+test('pedido 99Food mostra taxa, localizador, talheres, código de retirada e quem cancelou', () => {
+  const lines = marketplaceDetailLines({
+    origin: 'FOOD99',
+    status: 'CANCELLED',
+    cancelReason: 'Cancelado pelo cliente',
+    serviceFee: 0.99,
+    extraFees: 3,
+    locator: '12345678',
+    needCutlery: false,
+    pickupCode: 'A77',
+  });
+  expect(values(lines)).toEqual({
+    serviceFee: 'R$ 0,99',
+    extraFees: 'R$ 3,00',
+    pickupCode: 'A77',
+    locator: '12345678',
+    needCutlery: 'Não enviar',
+    cancelReason: 'Cancelado pelo cliente',
+  });
+  expect(lines.find((line) => line.key === 'pickupCode').label).toBe('Código de retirada');
+});
+
 test('rótulos auxiliares', () => {
   expect(cardBrandLabel('MASTERCARD')).toBe('Mastercard');
   expect(cardBrandLabel('sodexo')).toBe('Sodexo');
