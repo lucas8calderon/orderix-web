@@ -13,6 +13,7 @@ import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
+import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import { PATHS, ROLES } from '../../services/accessControl';
 
 export const dashboardItems = [
@@ -21,6 +22,13 @@ export const dashboardItems = [
     slug: 'dashboard',
     path: PATHS.APP_DASHBOARD,
     icon: <DashboardOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Meu Crescimento',
+    slug: 'crescimento',
+    path: PATHS.APP_CRESCIMENTO,
+    icon: <TrendingUpOutlinedIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
   },
   {

@@ -1,0 +1,67 @@
+.recap { position: relative; display: grid; grid-template-rows: auto 1fr auto; box-sizing: border-box; width: 100%; height: min(720px, calc(100dvh - 64px)); overflow: hidden; background: var(--color-surface); color: var(--color-text-primary); transition: background-color 0.25s, color 0.25s; }
+.recap.is-brand { background: #1d4ed8; color: #fff; }
+.recap__top { z-index: 2; display: flex; align-items: center; gap: 8px; padding: 12px 10px 0 20px; }
+.recap__steps { flex: 1; display: flex; gap: 4px; }
+.recap__steps i { flex: 1; height: 4px; border-radius: 4px; background: currentColor; opacity: 0.2; }
+.recap__steps i.is-done { opacity: 1; background: var(--color-primary); }
+.recap.is-brand .recap__steps i.is-done { background: #fff; }
+
+.recap__body { display: grid; overflow-y: auto; scrollbar-width: thin; }
+.recap__story { display: grid; align-content: center; justify-items: center; gap: 14px; padding: 20px 32px; text-align: center; animation: recap-in 0.35s ease-out both; }
+.recap__story h2 { margin: 0 0 8px; max-width: 16ch; font-size: 1.75rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; outline: none; }
+.recap__story p { margin: 0; max-width: 34ch; font-size: 1.0625rem; line-height: 1.5; color: var(--color-text-secondary); text-wrap: pretty; }
+.recap.is-brand .recap__story p, .recap.is-brand dt { color: #dbeafe; }
+.recap__story .recap__value { font-size: clamp(2.5rem, 11vw, 3.5rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.04em; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.recap__story .recap__strong { font-size: 1.5rem; font-weight: 750; line-height: 1.25; color: var(--color-text-primary); overflow-wrap: anywhere; }
+.recap__story .recap__strong::first-letter { text-transform: uppercase; }
+.recap__story .recap__caption { font-weight: 600; color: var(--color-text-primary); }
+.recap__story .recap__note { font-weight: 700; color: var(--color-text-primary); }
+.recap.is-brand .recap__story :is(.recap__value, .recap__strong, .recap__caption, .recap__note) { color: #fff; }
+.recap__photo { width: 200px; height: 200px; border-radius: 24px; object-fit: cover; }
+.recap__story .growth-bar { width: 100%; max-width: 300px; }
+.recap.is-brand .growth-bar { background: rgba(255, 255, 255, 0.25); }
+.recap.is-brand .growth-bar span { background: #fff; }
+.recap__story dl { display: grid; width: 100%; max-width: 340px; margin: 4px 0; }
+.recap__story dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--color-border); text-align: left; }
+.recap.is-brand dl > div { border-color: rgba(255, 255, 255, 0.25); }
+.recap__story dl > div:last-child { border-bottom: 0; }
+.recap__story dt { color: var(--color-text-secondary); }
+.recap__story dd { margin: 0; font-weight: 700; text-align: right; }
+.recap__story .MuiButton-root, .recap footer .MuiButton-root, .recap-week > .MuiButton-root { min-height: 46px; border-radius: 12px; text-transform: none; font-weight: 700; }
+
+.recap footer { z-index: 2; display: flex; justify-content: space-between; padding: 8px 16px 18px; }
+.recap footer.recap__end { display: grid; justify-content: stretch; gap: 4px; padding: 8px 24px 18px; }
+.recap.is-brand .recap__end .MuiButton-contained { background: #fff; color: #1d4ed8; }
+.recap__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.recap-loading { display: grid; place-items: center; min-height: 320px; }
+
+.recap-week { display: grid; gap: 16px; padding: 24px; background: var(--color-surface); color: var(--color-text-primary); }
+.recap-week header { position: relative; padding-right: 40px; }
+.recap-week header .MuiIconButton-root { position: absolute; top: -8px; right: -8px; }
+.recap-week h2 { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
+.recap-week p { margin: 4px 0 0; line-height: 1.5; color: var(--color-text-secondary); }
+.recap-week__revenue { display: grid; gap: 2px; color: var(--color-text-secondary); font-size: 0.875rem; }
+.recap-week__revenue strong { font-size: 2.125rem; font-weight: 800; line-height: 1.15; letter-spacing: -0.03em; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.recap-week dl { display: grid; margin: 0; }
+.recap-week dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.recap-week dt { color: var(--color-text-secondary); }
+.recap-week dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.recap-week dd::first-letter { text-transform: uppercase; }
+.recap-week small { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--color-text-secondary); }
+.recap-week section { padding: 14px 16px; border-radius: 14px; background: var(--color-surface-muted); }
+.recap-week h3 { margin: 0; font-size: 0.9375rem; font-weight: 700; }
+.recap-week section p::first-letter { text-transform: uppercase; }
+
+@keyframes recap-in { from { opacity: 0; transform: translateX(24px); } }
+
+@media (max-width: 600px) {
+  .recap { height: 100dvh; }
+  .recap__story { padding: 16px 24px; }
+}
+@media (max-height: 560px) {
+  .recap__photo { width: 120px; height: 120px; }
+  .recap__story { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recap, .recap__story { transition: none; animation: none; }
+}

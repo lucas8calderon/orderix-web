@@ -14,7 +14,10 @@ const overview = {
     enabled: false, rolloutMode: 'SELECTED', goalsEnabled: true, monthCloseEnabled: true, offersEnabled: true, renewalOfferEnabled: true,
     recoveryOfferEnabled: false, offerIntervalDays: 7, promptGapHours: 4, monthCloseDays: 10, attributionDays: 14,
     milestones: [{ percent: 50, enabled: true, offer: true }],
+    recapsEnabled: true, recapFrequency: 'ALL', achievementsEnabled: true, insightsEnabled: true, maxInsights: 3,
+    achievements: [{ code: 'FIRST_STEPS', title: 'Primeiros passos', metric: 'ORDERS', threshold: 10, recurrence: 'ONCE', category: 'ORDERS', enabled: true }],
   },
+  engagement: { recaps: [{ kind: 'MONTH', created: 4, opened: 2, finished: 1, completionRate: 50 }], achievements: 7, insightsSeen: 9, insightsActed: 3, insightsDismissed: 1 },
   eligibleStores: 3, total: { ...row, trigger: 'TOTAL' }, triggers: [row], months: [{ month: '2026-12', started: 2, activated: 1 }],
   stores: [{ storeId: 1, storeName: 'Hamburgueria Azul', plan: 'PLAN_02', choice: null, included: false, goal: 5000 }],
 };

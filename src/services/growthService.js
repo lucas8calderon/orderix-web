@@ -38,3 +38,38 @@ export async function getGrowthPreferences() {
 export async function saveGrowthPreferences(commercialMessages) {
   return (await axios.put(`${root}/preferences`, { commercialMessages })).data;
 }
+
+/** A loja participa do Meu Crescimento? Falha conta como não. */
+export async function getGrowthStatus() {
+  return Boolean((await axios.get(`${root}/status`))?.data?.enabled);
+}
+
+export async function getGrowthCenter() {
+  return (await axios.get(`${root}/overview`)).data;
+}
+
+export async function getGrowthInsights() {
+  const rows = (await axios.get(`${root}/insights`))?.data;
+  return Array.isArray(rows) ? rows : [];
+}
+
+/** SEEN, ACTED ou DISMISSED. Como toda medição, falha em silêncio. */
+export async function markInsight(id, action) {
+  try {
+    await axios.post(`${root}/insights/${id}/actions`, { action });
+  } catch {
+    // Sem registro, a sugestão só aparece de novo.
+  }
+}
+
+export async function openRecap(id) {
+  return (await axios.post(`${root}/recaps/${id}/open`, { platform: growthPlatform() })).data;
+}
+
+export async function saveRecapProgress(id, slide, finished) {
+  try {
+    await axios.put(`${root}/recaps/${id}/progress`, { slide, finished });
+  } catch {
+    // Sem registro, a próxima abertura começa do início.
+  }
+}

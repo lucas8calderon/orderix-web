@@ -16,6 +16,7 @@ import SetupChecklist from './onboarding/SetupChecklist';
 import HelpMenu from './onboarding/HelpMenu';
 import { useOnboarding } from './onboarding/useOnboarding';
 import { useSchedulingMode } from './encomendas/useSchedulingMode';
+import { useGrowthStatus } from './growth/useGrowthStatus';
 import { SCHEDULING_MODES } from '../../services/orderSchedule';
 import { useWeperConnect } from '../../services/addonService';
 import { trackGrowth } from '../../services/growthService';
@@ -30,7 +31,7 @@ const WeperConnectOffer = React.lazy(() => import('../billing/addons/WeperConnec
   .then((module) => ({ default: module.WeperConnectOffer })));
 
 const GROUPS = [
-  { label: 'Visão geral', slugs: ['dashboard'] },
+  { label: 'Visão geral', slugs: ['dashboard', 'crescimento'] },
   { label: 'Operação', slugs: ['atendimento', 'encomendas', 'cozinha', 'garcom'] },
   { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
   { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra', 'whatsapp'] },
@@ -56,12 +57,15 @@ export default function Dashboard() {
   const schedulingMode = useSchedulingMode(allowedItems.some((item) => item.slug === 'encomendas'));
   // Enquanto o modelo da loja carrega, o item só existe para quem já abriu o endereço da agenda.
   const showScheduling = schedulingMode ? schedulingMode !== SCHEDULING_MODES.READY_ONLY : section === 'encomendas';
-  const visibleItems = allowedItems.filter((item) => item.slug !== 'encomendas' || showScheduling);
+  const growthOn = useGrowthStatus(allowedItems.some((item) => item.slug === 'crescimento'));
+  const showGrowth = growthOn ?? section === 'crescimento';
+  const visibleItems = allowedItems.filter((item) => (item.slug !== 'encomendas' || showScheduling)
+    && (item.slug !== 'crescimento' || showGrowth));
   const connect = useWeperConnect(allowedItems.some((item) => CONNECT_SLUGS.includes(item.slug)));
   // Consulta do que ficou salvo. As alterações continuam bloqueadas no servidor.
   const [browseConnect, setBrowseConnect] = React.useState('');
   const navigate = useNavigate();
-  const growthPromptId = useLocation().state?.growthPromptId;
+  const { growthPromptId, growthTrigger } = useLocation().state || {};
   const [navIntent, setNavIntent] = React.useState(null);
   const selectedItem = visibleItems.find((item) => item.slug === section);
   const onboarding = useOnboarding(user);
@@ -93,15 +97,17 @@ export default function Dashboard() {
 
   const screenProps = {
     // Quem está nas boas-vindas não recebe outro aviso por cima.
-    dashboard: { onNavigate: goToScreen, growthEnabled: !onboarding.welcomeOpen },
+    dashboard: { onNavigate: goToScreen, growthEnabled: !onboarding.welcomeOpen, growthCenter: Boolean(growthOn) },
     cozinha: { initialFilter: navIntent?.kitchenFilter },
     garcom: { user },
   };
 
   const offerVisible = Boolean(selectedItem) && connect.locked && CONNECT_SLUGS.includes(selectedItem.slug);
   React.useEffect(() => {
-    if (offerVisible && growthPromptId) trackGrowth('CONNECT_VIEWED', { promptId: growthPromptId });
-  }, [offerVisible, growthPromptId]);
+    if (offerVisible && (growthPromptId || growthTrigger)) {
+      trackGrowth('CONNECT_VIEWED', { promptId: growthPromptId, trigger: growthTrigger });
+    }
+  }, [offerVisible, growthPromptId, growthTrigger]);
 
   if (!selectedItem) return <Navigate to={getPostLoginPath(user)} replace />;
   const Screen = DASHBOARD_SCREENS[selectedItem.slug];
