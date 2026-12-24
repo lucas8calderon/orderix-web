@@ -118,7 +118,7 @@ function PhoneCard({ conversation, paused }) {
 }
 
 /** Grade no desktop; no celular vira carrossel com encaixe, movido pelo dedo, pelo teclado ou pelos pontos. */
-export function WhatsAppDemoCarousel({ paused, onPause }) {
+export function WhatsAppDemoCarousel({ conversations = CONVERSATIONS, paused, onPause }) {
   const track = useRef(null);
   const [current, setCurrent] = useState(0);
 
@@ -146,10 +146,10 @@ export function WhatsAppDemoCarousel({ paused, onPause }) {
     <div>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <ul className="cx-phones" ref={track} onScroll={onScroll} tabIndex={0} aria-label="Exemplos de automação no WhatsApp">
-        {CONVERSATIONS.map((conversation) => <PhoneCard key={conversation.id} conversation={conversation} paused={paused} />)}
+        {conversations.map((conversation) => <PhoneCard key={conversation.id} conversation={conversation} paused={paused} />)}
       </ul>
       <div className="cx-dots">
-        {CONVERSATIONS.map((conversation, index) => (
+        {conversations.map((conversation, index) => (
           <button
             key={conversation.id}
             type="button"

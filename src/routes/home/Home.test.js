@@ -47,11 +47,33 @@ test('a comanda e a captura de contato seguem o plano escolhido no catálogo', (
 test('a abertura diz o que é a Weper, quanto custa e mostra telas reais', () => {
   setup();
   expect(screen.getByRole('heading', { level: 1, name: 'O pedido sai da mesa, chega à cozinha e fecha no caixa' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Ver planos e preços' })).toHaveAttribute('href', '#plans');
+  screen.getAllByRole('link', { name: 'Ver planos e preços' }).forEach((link) => expect(link).toHaveAttribute('href', '#plans'));
   expect(screen.getByRole('link', { name: 'Testar um cardápio' })).toHaveAttribute('href', '#demo');
   expect(screen.getByText(/^A partir de/)).toHaveTextContent('A partir de R$ 39,90 por mês, sem comissão por pedido.');
   expect(screen.getByRole('img', { name: /Tela do caixa da Weper/ })).toBeInTheDocument();
   expect(document.title).toBe('Weper | Sistema para salão, delivery e cozinha');
+});
+
+test('o Weper Connect tem seção própria, com o preço que vem do servidor e atalho em Funcionalidades', async () => {
+  axios.get.mockImplementation((url) => Promise.resolve({
+    data: url === '/api/public/billing/addons' ? [{ code: 'WEPER_CONNECT', monthlyPrice: 21.5 }] : null,
+  }));
+  setup();
+  const section = screen.getByRole('region', { name: 'Seu WhatsApp responde enquanto você cozinha' });
+  expect(await within(section).findByText('R$ 21,50/mês')).toBeInTheDocument();
+  expect(await within(section).findAllByRole('img', { name: /Exemplo de conversa no WhatsApp/ })).toHaveLength(2);
+  expect(await within(section).findByRole('img', { name: /Exemplo da tela de Cozinha/ })).toBeInTheDocument();
+  expect(section).not.toHaveTextContent(/7, 14 e 30 dias|promoção/);
+  expect(section).toHaveTextContent('conforme a liberação da própria plataforma');
+  screen.getAllByRole('link', { name: /Weper Connect/ }).forEach((link) => expect(link).toHaveAttribute('href', '#connect'));
+  axios.get.mockReset();
+});
+
+test('sem a venda aberta, a seção do Weper Connect não mostra preço', () => {
+  setup();
+  const section = document.getElementById('connect');
+  expect(section).not.toHaveTextContent('/mês');
+  expect(within(section).getByRole('link', { name: 'Ver planos e preços' })).toHaveAttribute('href', '#plans');
 });
 
 test('other contact points stay on WhatsApp', () => {
