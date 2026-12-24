@@ -155,6 +155,30 @@ describe('Encomendas no cardápio público', () => {
     expect(await screen.findByRole('button', { name: 'Adicionar Bolo' })).toBeDisabled();
   });
 
+  it('ajusta o peso com − e + e envia a variação escolhida', async () => {
+    const weights = [['500 g', 45], ['1 kg', 90], ['1,5 kg', 135]].map(([name, price], index) => ({ id: 20 + index, name, price, available: true }));
+    const [category] = catalog.categories;
+    open({ ...catalog, categories: [{ ...category, products: [{ ...category.products[0], value: 45, variations: weights }] }] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Adicionar Bolo' }));
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Diminuir peso' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /adicionar ao carrinho/i })).toHaveTextContent('45,00');
+    const more = screen.getByRole('button', { name: 'Aumentar peso' });
+    await userEvent.click(more);
+    await userEvent.click(more);
+    expect(more).toBeDisabled();
+    const submit = screen.getByRole('button', { name: /adicionar ao carrinho/i });
+    expect(submit).toHaveTextContent('135,00');
+    await userEvent.click(submit);
+    await waitFor(() => expect(submit).not.toBeInTheDocument());
+    await checkout();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sábado, 26 de dezembro de 2026' }));
+    await userEvent.click(screen.getByRole('button', { name: '14:00' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
+    await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalled());
+    expect(JSON.stringify(createDeliveryOrder.mock.calls[0])).toContain('"variationId":22');
+  });
+
   it('aceita quantidade digitada em produto sob encomenda', async () => {
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Adicionar Bolo' }));

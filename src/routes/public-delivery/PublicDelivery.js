@@ -79,11 +79,13 @@ import DeliveryPaymentGroups from './components/DeliveryPaymentGroups';
 import DeliverySchedulePicker from './components/DeliverySchedulePicker';
 import QuantityInput from './components/QuantityInput';
 import ScheduleBadge from './components/ScheduleBadge';
+import WeightStepper from './components/WeightStepper';
 import ScheduleSummary from './components/ScheduleSummary';
 import DeliveryPixCheckout from './components/DeliveryPixCheckout';
 import ManualPixCheckout from './components/ManualPixCheckout';
 import { collectFeaturedProducts, collectPromoBanners } from './utils/catalogHighlights';
 import { draftLineTotal } from './utils/draftLineTotal';
+import { weightSteps } from './utils/weightSteps';
 import { activeVariations, formatProductPrice } from '../dashboard/menu/utils/productVariations';
 import {
   defaultFulfillment,
@@ -752,6 +754,7 @@ export default function PublicDelivery() {
     if (checkoutOpen && firstPurchase.potentiallyEligible) trackFirstPurchaseEvent(slug, 'CHECKOUT_STARTED');
   }, [checkoutOpen, firstPurchase.potentiallyEligible, slug]);
   const selectedVariations = selected ? activeVariations(selected) : [];
+  const selectedWeights = weightSteps(selectedVariations);
   const selectedTotal = selected
     ? draftLineTotal(selected, draftQty, draftExtras, draftSelections, draftVariationId)
     : 0;
@@ -766,7 +769,8 @@ export default function PublicDelivery() {
     setDraftExtras({});
     setDraftSelections({});
     const variations = activeVariations(product);
-    setDraftVariationId(variations.length === 1 ? String(variations[0].id) : '');
+    const first = weightSteps(variations)?.options[0] || (variations.length === 1 ? variations[0] : null);
+    setDraftVariationId(first ? String(first.id) : '');
   };
 
   const addSelected = () => {
@@ -1384,7 +1388,15 @@ export default function PublicDelivery() {
                   <div>{MADE_TO_ORDER_NOTICE}</div>
                 </div>
               ) : null}
-              {selectedVariations.length > 0 ? (
+              {selectedWeights ? (
+                <WeightStepper
+                  steps={selectedWeights}
+                  value={draftVariationId}
+                  onChange={setDraftVariationId}
+                  formatCurrency={formatCurrency}
+                />
+              ) : null}
+              {selectedVariations.length > 0 && !selectedWeights ? (
                 <Box sx={{ mb: 1.5 }}>
                   <Typography variant="subtitle2">Escolha uma variação</Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
@@ -1436,6 +1448,7 @@ export default function PublicDelivery() {
                 sx={{ mt: 2 }}
               />
               <Box className="delivery-sheet-qty" sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
+                {selectedWeights ? <Typography variant="subtitle2" sx={{ mr: 'auto' }}>Unidades</Typography> : null}
                 <IconButton onClick={() => setDraftQty((qty) => Math.max(1, qty - 1))} aria-label="Diminuir quantidade">
                   <RemoveIcon />
                 </IconButton>

@@ -1,0 +1,42 @@
+.delivery-weight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.delivery-weight-info {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.875rem;
+}
+
+.delivery-weight-info span,
+.delivery-weight-value span {
+  font-size: 0.8125rem;
+  opacity: 0.72;
+}
+
+.delivery-weight-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.delivery-weight-control .MuiIconButton-root {
+  width: 44px;
+  height: 44px;
+}
+
+.delivery-weight-value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 92px;
+  font-variant-numeric: tabular-nums;
+}
