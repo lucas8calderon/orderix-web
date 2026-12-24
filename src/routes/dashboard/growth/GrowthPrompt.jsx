@@ -8,7 +8,7 @@ import { formatDay, formatMoney } from '../../billing/subscriptionBillingModel';
 import { formatPercent, isLight, monthName, offerCopy, promptCopy, TIPS } from './growthCopy';
 import { Confetti, Progress, useCountUp } from './growthMotion';
 import { RecapDialog } from './RecapDialog';
-import { achievementText } from './recapCopy';
+import { achievementText, timeWithWeper } from './recapCopy';
 import './GrowthPrompt.css';
 
 const ICONS = { start: Rocket, half: Rocket, close: Flame, final: Target, goal: Trophy, beyond: Trophy, closing: TrendingUp };
@@ -26,6 +26,8 @@ function facts(prompt, kind) {
 
 const RECAP_INVITES = {
   MONTH_RECAP: (prompt) => ({ title: `Sua retrospectiva de ${monthName(prompt.month)} chegou`, text: 'Veja em um minuto o que seu estabelecimento conquistou.', action: 'Ver retrospectiva' }),
+  YEAR_RECAP: (prompt) => ({ title: `Sua retrospectiva de ${String(prompt.month).slice(0, 4)} chegou`, text: 'Relembre o ano do seu estabelecimento em poucos minutos.', action: 'Ver meu ano' }),
+  ANNIVERSARY: ({ anniversary }) => ({ title: `Você completou ${timeWithWeper(anniversary)} com a Weper!`, text: 'Veja tudo o que seu estabelecimento construiu nesse tempo.', action: 'Ver comemoração' }),
   WEEK_RECAP: () => ({ title: 'Seu resumo da semana chegou', text: 'Veja como foi a semana passada, de segunda a domingo.', action: 'Ver resumo' }),
 };
 

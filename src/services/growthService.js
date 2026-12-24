@@ -66,6 +66,20 @@ export async function openRecap(id) {
   return (await axios.post(`${root}/recaps/${id}/open`, { platform: growthPlatform() })).data;
 }
 
+/** Nome, logo e cor da loja para a arte. */
+export async function getGrowthBrand() {
+  return (await axios.get(`${root}/brand`)).data;
+}
+
+/** EXPORTED ou SHARE_STARTED. O servidor não recebe a imagem nem os números escolhidos. */
+export async function trackShare(id, action, format) {
+  try {
+    await axios.post(`${root}/recaps/${id}/shares`, { action, format, platform: growthPlatform() });
+  } catch {
+    // Sem registro, só a estatística perde.
+  }
+}
+
 export async function saveRecapProgress(id, slide, finished) {
   try {
     await axios.put(`${root}/recaps/${id}/progress`, { slide, finished });

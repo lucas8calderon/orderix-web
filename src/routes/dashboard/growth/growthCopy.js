@@ -84,7 +84,8 @@ export function offerCopy(prompt) {
     },
     GOAL_GAP: { title: 'Mais tempo para vender neste mês', text: automation },
   }[offer.reason] || { title: 'Que tal acelerar seus resultados?', text: automation };
-  return { ...copy, primary: labels[0], secondary: labels[1] };
+  // Com teste A/B em andamento, o servidor manda o texto da versão desta loja.
+  return { title: offer.title || copy.title, text: offer.text || copy.text, primary: labels[0], secondary: labels[1] };
 }
 
 export const TIPS = {
