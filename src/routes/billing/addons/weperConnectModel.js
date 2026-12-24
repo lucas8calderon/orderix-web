@@ -46,9 +46,10 @@ export function rememberRenewalOffer() {
   }
 }
 
-/** Oferece na renovação só para quem ainda não tem e pode incluir agora. */
+/** Oferece na renovação só para quem ainda não tem e pode incluir agora, com a oferta ligada no Master. */
 export function shouldOfferOnRenewal(addon) {
-  return Boolean(addon?.offerAvailable && addon?.renewal?.available && !addon?.contract) && !renewalOfferSeen();
+  return Boolean(addon?.offerAvailable && addon?.renewal?.available && !addon?.contract
+    && addon?.renewalOfferEnabled !== false) && !renewalOfferSeen();
 }
 
 export function cancelScheduledText(date) {

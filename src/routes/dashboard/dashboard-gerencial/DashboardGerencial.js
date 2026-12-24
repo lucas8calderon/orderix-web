@@ -27,6 +27,9 @@ import { Loading } from '../../../commons/components/Loading';
 import { useDashboardOverview } from './hook/useDashboardOverview';
 import { useStoreGoal } from './hook/useStoreGoal';
 import { StoreGoalCard } from './StoreGoalCard';
+import { StoreGoalDialog } from './StoreGoalDialog';
+import { GrowthPrompt } from '../growth/GrowthPrompt';
+import { useGrowthPrompt } from '../growth/useGrowthPrompt';
 import { PeriodFilter } from './PeriodFilter';
 import { comparisonKind, DEFAULT_SELECTION, previousLabel } from './dashboardPeriod';
 import './DashboardGerencial.css';
@@ -122,12 +125,15 @@ function CountTooltip({ active, payload, label }) {
   );
 }
 
-export function DashboardGerencial({ onNavigate }) {
+export function DashboardGerencial({ onNavigate, growthEnabled = false }) {
   const [selection, setSelection] = useState(DEFAULT_SELECTION);
   const [productSort, setProductSort] = useState('qty');
   const [showAllAlerts, setShowAllAlerts] = useState(false);
   const { overview, loading, updating, error, refetch } = useDashboardOverview(selection);
   const { goal, refetch: refetchGoal, save: saveGoal } = useStoreGoal();
+  const [definingGoal, setDefiningGoal] = useState(false);
+  // Só depois de o painel carregar: o aviso nunca disputa com a primeira tela.
+  const growth = useGrowthPrompt(growthEnabled && !loading && !error);
   const refreshAll = () => {
     refetch();
     refetchGoal();
@@ -206,6 +212,8 @@ export function DashboardGerencial({ onNavigate }) {
     <div className={`dashboard-gerencial ${updating ? 'is-updating' : ''}`} aria-busy={updating}>
 <PageHeader title="Visão geral" description="Vendas do período e prioridades da operação." actions={<Button variant="outlined" startIcon={<RefreshIcon />} onClick={refreshAll}>Atualizar</Button>} />
       <StoreGoalCard goal={goal} onSave={saveGoal} />
+      {growth.prompt ? <GrowthPrompt prompt={growth.prompt} onClose={growth.clear} onNewGoal={() => setDefiningGoal(true)} /> : null}
+      {definingGoal && goal ? <StoreGoalDialog goal={goal} onClose={() => setDefiningGoal(false)} onSave={saveGoal} /> : null}
       {periodFilter}
 
       <Box className="overview-metrics">

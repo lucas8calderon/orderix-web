@@ -371,3 +371,12 @@ html[data-theme="dark"] .cx-laptop__base { background: linear-gradient(#64748b, 
 @keyframes cx-slide { 0%, 18% { transform: none; } 32%, 52% { transform: translateX(calc(-72% - 8px)); } 66%, 86% { transform: translateX(calc(-116% - 16px)); } 100% { transform: none; } }
 @keyframes cx-dot { from { transform: translateY(1px); opacity: 0.45; } to { transform: translateY(-2px); opacity: 1; } }
 @keyframes cx-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.cx-sim { display: grid; gap: 14px; max-width: 560px; }
+.cx-sim p { margin: 0; line-height: 1.5; }
+.cx-sim__row { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; }
+.cx-sim__row strong { font-variant-numeric: tabular-nums; }
+.cx-sim__row div { grid-column: 1 / -1; height: 10px; border-radius: 99px; background: var(--color-surface-muted, #f1f5f9); }
+.cx-sim__row i { display: block; height: 100%; border-radius: 99px; background: var(--color-outline, #64748b); transition: width 0.2s ease-out; }
+.cx-sim__row.is-strong i { background: var(--color-primary, #2563eb); }
+@media (prefers-reduced-motion: reduce) { .cx-sim__row i { transition: none; } }
