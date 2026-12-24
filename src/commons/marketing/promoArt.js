@@ -21,7 +21,7 @@ export function formatByKey(key) {
   return ART_FORMATS.find((f) => f.key === key) || ART_FORMATS[0];
 }
 
-function hexToRgb(hex) {
+export function hexToRgb(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
   if (!m) return { r: 37, g: 99, b: 235 };
   const n = parseInt(m[1], 16);
@@ -67,7 +67,7 @@ function wrap(ctx, text, maxWidth) {
   return lines;
 }
 
-function drawLines(ctx, fitted, x, y, { align = 'left', color, lineHeight = 1.12, weight = 800 }) {
+export function drawLines(ctx, fitted, x, y, { align = 'left', color, lineHeight = 1.12, weight = 800 }) {
   ctx.fillStyle = color;
   ctx.textAlign = align;
   ctx.textBaseline = 'top';
@@ -76,7 +76,7 @@ function drawLines(ctx, fitted, x, y, { align = 'left', color, lineHeight = 1.12
   return y + fitted.lines.length * fitted.size * lineHeight;
 }
 
-function roundRect(ctx, x, y, w, h, r) {
+export function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);

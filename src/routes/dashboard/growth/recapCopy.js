@@ -22,8 +22,17 @@ export function dayInWords(date) {
   return `${Number(date.slice(8, 10))} de ${monthName(date)}`;
 }
 
-export function recapTitle({ kind, from, to }) {
-  return kind === 'WEEK' ? `Semana de ${shortDay(from)} a ${shortDay(to)}` : `${monthName(from)} de ${from.slice(0, 4)}`;
+/** Tempo desde a contratação da Weper, não desde a abertura do estabelecimento. */
+export function timeWithWeper({ unit, amount }) {
+  if (unit === 'DAYS') return count(amount, 'dia', 'dias');
+  return unit === 'MONTHS' ? count(amount, 'mês', 'meses') : count(amount, 'ano', 'anos');
+}
+
+export function recapTitle({ kind, from, to, anniversary }) {
+  if (kind === 'WEEK') return `Semana de ${shortDay(from)} a ${shortDay(to)}`;
+  if (kind === 'YEAR') return `Retrospectiva de ${from.slice(0, 4)}`;
+  if (kind === 'ANNIVERSARY') return `${timeWithWeper(anniversary)} com a Weper`;
+  return `${monthName(from)} de ${from.slice(0, 4)}`;
 }
 
 /** Condição da conquista. O alvo é configurável no Master, então o texto sai do número. */
@@ -38,14 +47,16 @@ export function achievementText({ metric }, value) {
   }
 }
 
-function changeText(change, period) {
+function changeText(change, period, unit = 'mês') {
   if (change == null) return null;
   if (Number(change) > 0) return `Você faturou ${formatPercent(change)} a mais que ${period}.`;
   if (Number(change) === 0) return `O mesmo faturamento de ${period}.`;
-  return `Foram ${formatPercent(Math.abs(change))} a menos que ${period}. Cada mês traz novas oportunidades, e agora você sabe onde focar.`;
+  return `Foram ${formatPercent(Math.abs(change))} a menos que ${period}. Cada ${unit} traz novas oportunidades, e agora você sabe onde focar.`;
 }
 
-function connectSlide(view, month) {
+const plain = (value) => Math.round(value).toLocaleString('pt-BR');
+
+function connectSlide(view, when) {
   const { connect } = view.recap;
   if (view.offer) {
     // O mesmo texto do aviso de fechamento, para as duas ofertas nunca prometerem coisas diferentes.
@@ -61,7 +72,7 @@ function connectSlide(view, month) {
     const rows = (connect.marketplaces || []).map((row) => [CHANNELS[row.origin] || row.origin,
       `${count(row.orders, 'pedido', 'pedidos')} · ${formatMoney(row.revenue)}`]);
     if (connect.messages > 0) rows.unshift(['WhatsApp', count(connect.messages, 'mensagem automática', 'mensagens automáticas')]);
-    return { key: 'connect', title: 'Seu Weper Connect em ação! ⚡', text: `O que ele fez por você em ${month}.`, rows };
+    return { key: 'connect', title: 'Seu Weper Connect em ação! ⚡', text: `O que ele fez por você ${when}.`, rows };
   }
   const tip = TIPS[view.tip];
   return tip?.path ? {
@@ -69,12 +80,27 @@ function connectSlide(view, month) {
   } : null;
 }
 
+function productSlide({ recap: { product }, productImage }) {
+  return product && {
+    key: 'product', title: 'O favorito dos seus clientes! 🍔', image: productImage, strong: product.name,
+    caption: count(product.quantity, 'unidade vendida', 'unidades vendidas'),
+    text: Number(product.revenue) > 0 ? `${formatMoney(product.revenue)} em vendas.` : null,
+  };
+}
+
+function peakSlide({ recap: { peak } }) {
+  return peak && {
+    key: 'peak', title: 'Hora de preparar a equipe! ⏰', strong: `Das ${peak.fromHour}h às ${peak.toHour}h`,
+    bar: Number(peak.percent), barLabel: 'Pedidos no horário de pico', text: `${formatPercent(peak.percent)} dos pedidos aconteceram nesse intervalo.`,
+  };
+}
+
 /** Stories do mês. Indicador ausente ou zerado simplesmente não gera story. */
 export function monthSlides(view) {
   const { recap } = view;
   const month = monthName(recap.from);
   const previous = monthName(`2000-${String((Number(recap.from.slice(5, 7)) + 10) % 12 + 1).padStart(2, '0')}-01`);
-  const { product, bestDay, peak, customers, goal, achievements } = recap;
+  const { bestDay, customers, goal, achievements } = recap;
   const reached = goal && Number(goal.percent) >= 100;
   return [
     { key: 'opening', tone: 'brand', title: 'Olha só o que você conquistou! 🎉', text: `Confira tudo o que seu estabelecimento realizou durante ${month}.` },
@@ -87,19 +113,12 @@ export function monthSlides(view) {
       caption: `${recap.orders === 1 ? 'pedido realizado' : 'pedidos realizados'} durante o mês`,
       text: recap.averageTicket ? `Ticket médio de ${formatMoney(recap.averageTicket)}.` : null,
     },
-    product && {
-      key: 'product', title: 'O favorito dos seus clientes! 🍔', image: view.productImage, strong: product.name,
-      caption: count(product.quantity, 'unidade vendida', 'unidades vendidas'),
-      text: Number(product.revenue) > 0 ? `${formatMoney(product.revenue)} em vendas.` : null,
-    },
+    productSlide(view),
     bestDay && {
       key: 'bestDay', title: 'Um dia para ficar na memória! 📅', strong: `${weekdayName(bestDay.date)}, ${dayInWords(bestDay.date)}`,
       caption: `${count(bestDay.orders, 'pedido', 'pedidos')} e ${formatMoney(bestDay.revenue)}`, text: 'Foi o dia de maior faturamento do mês.',
     },
-    peak && {
-      key: 'peak', title: 'Hora de preparar a equipe! ⏰', strong: `Das ${peak.fromHour}h às ${peak.toHour}h`,
-      bar: Number(peak.percent), barLabel: 'Pedidos no horário de pico', text: `${formatPercent(peak.percent)} dos pedidos aconteceram nesse intervalo.`,
-    },
+    peakSlide(view),
     customers?.returning > 0 && {
       key: 'customers', title: 'Seus clientes voltaram! ❤️', value: customers.returning, format: (value) => Math.round(value).toLocaleString('pt-BR'),
       caption: `${customers.returning === 1 ? 'cliente comprou' : 'clientes compraram'} novamente durante o mês`,
@@ -116,12 +135,72 @@ export function monthSlides(view) {
       key: 'achievements', celebrate: true, title: achievements.length === 1 ? 'Você desbloqueou uma conquista! 🏅' : 'Suas conquistas do mês! 🏅',
       rows: achievements.map((row) => [row.title, achievementText(row, row.amount)]),
     },
-    connectSlide(view, month),
+    connectSlide(view, `em ${month}`),
     {
       key: 'end', tone: 'brand', title: 'Obrigado por fazer parte dessa história! 💚',
       text: 'Estamos juntos para conquistar resultados ainda maiores.', note: 'Weper — Do pedido ao resultado.',
     },
   ].filter(Boolean);
+}
+
+/** Ano e aniversário contam a mesma história; muda o período e a abertura. */
+function longSlides(view) {
+  const { recap } = view;
+  const { anniversary, bestMonth, bestDay, customers, goals, records, achievements } = recap;
+  const year = recap.from.slice(0, 4);
+  const when = anniversary ? 'desde que chegou à Weper' : `em ${year}`;
+  const time = anniversary && timeWithWeper(anniversary);
+  return [
+    anniversary ? {
+      key: 'opening', tone: 'brand', celebrate: true, title: `${time} de parceria! 🎉`,
+      text: `Seu estabelecimento completou ${time} com a Weper em ${dayInWords(anniversary.date)}. Veja o que você construiu nesse tempo.`,
+    } : { key: 'opening', tone: 'brand', title: `Que ano! Este foi o seu ${year}. 🎉`, text: 'Relembre tudo o que seu estabelecimento realizou.' },
+    Number(recap.revenue) > 0 && {
+      key: 'revenue', title: 'Seu esforço virou resultado! 💰', value: Number(recap.revenue), format: formatMoney,
+      caption: `faturados ${when}`, text: changeText(recap.change, String(Number(year) - 1), 'ano'),
+    },
+    {
+      key: 'orders', title: 'Sua cozinha não parou! 🛍️', value: recap.orders, format: plain,
+      caption: `${recap.orders === 1 ? 'pedido realizado' : 'pedidos realizados'} ${when}`,
+      text: recap.averageTicket ? `Ticket médio de ${formatMoney(recap.averageTicket)}.` : null,
+    },
+    bestMonth && {
+      key: 'bestMonth', title: 'Seu mês inesquecível! 🌟', strong: `${monthName(bestMonth.month)} de ${bestMonth.month.slice(0, 4)}`,
+      caption: `${count(bestMonth.orders, 'pedido', 'pedidos')} e ${formatMoney(bestMonth.revenue)}`, text: 'Foi o mês de maior faturamento.',
+    },
+    bestDay && {
+      key: 'bestDay', title: 'Um dia para ficar na memória! 📅', strong: `${weekdayName(bestDay.date)}, ${dayInWords(bestDay.date)} de ${bestDay.date.slice(0, 4)}`,
+      caption: `${count(bestDay.orders, 'pedido', 'pedidos')} e ${formatMoney(bestDay.revenue)}`,
+      text: records > 1 ? `Você superou o próprio recorde diário ${records} vezes.` : 'Foi o dia de maior faturamento.',
+    },
+    productSlide(view),
+    peakSlide(view),
+    customers && (customers.returning > 0 || customers.fresh > 0) && {
+      key: 'customers', title: 'Gente que escolheu você! ❤️', value: customers.fresh || customers.returning, format: plain,
+      caption: customers.fresh > 0 ? `${customers.fresh === 1 ? 'cliente conquistado' : 'clientes conquistados'} ${when}`
+        : `${customers.returning === 1 ? 'cliente recorrente' : 'clientes recorrentes'}`,
+      text: customers.fresh > 0 && customers.returning > 0 ? `E ${count(customers.returning, 'cliente voltou', 'clientes voltaram')} a comprar.` : null,
+    },
+    goals && (goals.reached > 0 ? {
+      key: 'goals', tone: 'brand', celebrate: true, title: 'Metas que viraram realidade! 🏆', value: goals.reached, format: plain,
+      caption: goals.reached === 1 ? 'meta mensal alcançada' : 'metas mensais alcançadas', text: `De ${count(goals.months, 'mês', 'meses')} com meta definida.`,
+    } : {
+      key: 'goals', title: 'Novas metas pela frente! 💪', text: `Você acompanhou sua meta em ${count(goals.months, 'mês', 'meses')}. O próximo objetivo pode ser o primeiro alcançado.`,
+    }),
+    achievements?.length > 0 && {
+      key: 'achievements', celebrate: true, title: achievements.length === 1 ? 'Você desbloqueou uma conquista! 🏅' : 'Suas conquistas! 🏅',
+      rows: achievements.map((row) => [row.title, achievementText(row, row.amount)]),
+    },
+    connectSlide(view, when),
+    {
+      key: 'end', tone: 'brand', title: 'Obrigado por fazer parte dessa história! 💚',
+      text: anniversary ? 'É um orgulho crescer ao seu lado.' : `Que ${Number(year) + 1} traga resultados ainda maiores.`, note: 'Weper — Do pedido ao resultado.',
+    },
+  ].filter(Boolean);
+}
+
+export function recapSlides(view) {
+  return view.kind === 'YEAR' || view.kind === 'ANNIVERSARY' ? longSlides(view) : monthSlides(view);
 }
 
 /** Resumo compacto: de quatro a seis indicadores, em uma tela. */

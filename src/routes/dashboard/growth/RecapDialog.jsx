@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Button, CircularProgress, Dialog, IconButton, useMediaQuery } from '@mui/material';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Share2, X } from 'lucide-react';
 import { openRecap, saveRecapProgress, trackGrowth } from '../../../services/growthService';
 import { formatMoney } from '../../billing/subscriptionBillingModel';
 import { Confetti, Progress, useCountUp } from './growthMotion';
-import { monthSlides, recapTitle, suggestionText, weekChange, weekRows } from './recapCopy';
+import { recapSlides, recapTitle, suggestionText, weekChange, weekRows } from './recapCopy';
+import { RecapShare } from './RecapShare';
 import './Recap.css';
 
 const SWIPE = 48;
@@ -38,9 +39,9 @@ function Story({ slide, onAction }) {
   );
 }
 
-function MonthRecap({ view, onClose, backLabel }) {
+function StoryRecap({ view, onClose, backLabel, onShare }) {
   const navigate = useNavigate();
-  const slides = monthSlides(view);
+  const slides = recapSlides(view);
   const last = slides.length - 1;
   const [index, setIndex] = useState(view.finished ? 0 : Math.min(view.lastSlide || 0, last));
   const touch = useRef(null);
@@ -86,7 +87,7 @@ function MonthRecap({ view, onClose, backLabel }) {
       className={`recap ${slide.tone === 'brand' ? 'is-brand' : ''}`}
       role="group"
       aria-roledescription="retrospectiva"
-      aria-label={recapTitle({ kind: 'MONTH', ...view.recap })}
+      aria-label={recapTitle({ kind: view.kind, ...view.recap })}
       onKeyDown={onKeyDown}
       onTouchStart={(event) => { touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
       onTouchEnd={onTouchEnd}
@@ -103,7 +104,8 @@ function MonthRecap({ view, onClose, backLabel }) {
       </div>
       {index === last ? (
         <footer className="recap__end">
-          <Button variant="contained" size="large" disableElevation onClick={onClose}>{backLabel}</Button>
+          {onShare ? <Button variant="contained" size="large" disableElevation startIcon={<Share2 size={18} />} onClick={onShare}>Compartilhar meus resultados</Button> : null}
+          <Button variant={onShare ? 'text' : 'contained'} color={onShare ? 'inherit' : 'primary'} size="large" disableElevation onClick={onClose}>{backLabel}</Button>
           <Button size="large" color="inherit" onClick={() => go(0)}>Rever retrospectiva</Button>
         </footer>
       ) : (
@@ -116,7 +118,7 @@ function MonthRecap({ view, onClose, backLabel }) {
   );
 }
 
-function WeekRecap({ view, onClose }) {
+function WeekRecap({ view, onClose, onShare }) {
   const { recap, id, finished } = view;
   const revenue = useCountUp(Number(recap.revenue));
   const change = weekChange(recap.change);
@@ -140,6 +142,7 @@ function WeekRecap({ view, onClose }) {
       </dl>
       {suggestion ? <section><h3>Para a próxima semana</h3><p>{suggestion}</p></section> : null}
       <Button variant="contained" size="large" disableElevation fullWidth onClick={onClose}>Entendi</Button>
+      {onShare ? <Button size="large" fullWidth startIcon={<Share2 size={18} />} onClick={onShare}>Compartilhar resultados</Button> : null}
     </div>
   );
 }
@@ -149,6 +152,7 @@ export function RecapDialog({ id, kind = 'MONTH', onClose, backLabel = 'Voltar a
   const small = useMediaQuery('(max-width: 600px)');
   const [view, setView] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -157,20 +161,22 @@ export function RecapDialog({ id, kind = 'MONTH', onClose, backLabel = 'Voltar a
     return () => { alive = false; };
   }, [id]);
 
-  const month = (view?.kind || kind) === 'MONTH';
+  const stories = (view?.kind || kind) !== 'WEEK';
+  const share = view?.shareable ? () => setSharing(true) : null;
   return (
     <Dialog
       open
       onClose={onClose}
       fullWidth
-      fullScreen={small && month}
-      PaperProps={{ sx: { maxWidth: month ? 460 : 440, borderRadius: small && month ? 0 : 4, backgroundImage: 'none' } }}
+      fullScreen={small && stories}
+      PaperProps={{ sx: { maxWidth: stories ? 460 : 440, borderRadius: small && stories ? 0 : 4, backgroundImage: 'none' } }}
       {...(view ? { 'aria-labelledby': 'recap-title' } : { 'aria-label': 'Retrospectiva' })}
     >
       {failed ? <Alert severity="error" onClose={onClose}>Não foi possível abrir agora. Ela continua salva no Meu Crescimento.</Alert> : null}
       {!view && !failed ? <div className="recap-loading"><CircularProgress aria-label="Abrindo a retrospectiva" /></div> : null}
-      {view && month ? <MonthRecap view={view} onClose={onClose} backLabel={backLabel} /> : null}
-      {view && !month ? <WeekRecap view={view} onClose={onClose} /> : null}
+      {view && stories ? <StoryRecap view={view} onClose={onClose} backLabel={backLabel} onShare={share} /> : null}
+      {view && !stories ? <WeekRecap view={view} onClose={onClose} onShare={share} /> : null}
+      {sharing ? <RecapShare view={view} onClose={() => setSharing(false)} /> : null}
     </Dialog>
   );
 }

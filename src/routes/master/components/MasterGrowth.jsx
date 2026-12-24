@@ -6,6 +6,7 @@ import {
 import { PageHeader } from '../../../commons/components/PageHeader';
 import { formatCurrency } from '../../../services/accessControl';
 import { getGrowthOverview, saveGrowthSettings, saveGrowthStore } from '../service/growthAdminService';
+import { MasterGrowthExperiments } from './MasterGrowthExperiments';
 import { MasterGrowthSettings } from './MasterGrowthSettings';
 
 const PANEL = { p: { xs: 2, sm: 2.5 }, border: '1px solid', borderColor: 'divider', borderRadius: 2.5 };
@@ -17,9 +18,10 @@ const FUNNEL = [
 ];
 const TRIGGERS = {
   MONTH_CLOSED: 'Fechamento do mês', RENEWAL: 'Renovação', MONTH_RECAP: 'Retrospectiva do mês', WEEK_RECAP: 'Resumo da semana',
-  ACHIEVEMENT: 'Conquista', INSIGHT_CHANNELS: 'Sugestão de canais', MY_GROWTH: 'Meu Crescimento',
+  YEAR_RECAP: 'Retrospectiva do ano', ANNIVERSARY: 'Aniversário na Weper', ACHIEVEMENT: 'Conquista', INSIGHT_CHANNELS: 'Sugestão de canais', MY_GROWTH: 'Meu Crescimento',
 };
-const RECAP_KINDS = { MONTH: 'Mensal', WEEK: 'Semanal' };
+const RECAP_KINDS = { MONTH: 'Mensal', WEEK: 'Semanal', YEAR: 'Anual', ANNIVERSARY: 'Aniversário' };
+const ART_FORMATS = { STORIES: 'Stories', FEED: 'Feed', SQUARE: 'Quadrado' };
 
 export function triggerLabel(code) {
   if (TRIGGERS[code]) return TRIGGERS[code];
@@ -128,6 +130,24 @@ function Engagement({ data }) {
           </Table>
         </Box>
       )}
+      {data.shares?.length > 0 ? (
+        <Box sx={{ overflowX: 'auto', mt: 2 }}>
+          <Table size="small">
+            <TableHead><TableRow>{['Arte', 'Salvas', 'Compartilhamentos iniciados', 'Lojas'].map((title, index) => <TableCell key={title} align={index ? 'right' : 'left'}>{title}</TableCell>)}</TableRow></TableHead>
+            <TableBody>
+              {data.shares.map((row) => (
+                <TableRow key={row.format}>
+                  <TableCell>{ART_FORMATS[row.format] || row.format}</TableCell>
+                  <TableCell align="right">{row.exported}</TableCell>
+                  <TableCell align="right">{row.started}</TableCell>
+                  <TableCell align="right">{row.stores}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Salvar ou abrir o compartilhamento não confirma que a arte foi publicada.</Typography>
+        </Box>
+      ) : null}
     </Paper>
   );
 }
@@ -200,8 +220,10 @@ export function MasterGrowth() {
       await action();
       await load();
       setNotice({ severity: 'success', text });
+      return true;
     } catch (error) {
       setNotice({ severity: 'error', text: message(error) });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -269,6 +291,7 @@ export function MasterGrowth() {
           </Box>
           <Engagement data={data.engagement} />
           <TriggerTable rows={data.triggers} />
+          <MasterGrowthExperiments rows={data.experiments || []} busy={busy} run={run} />
           <MasterGrowthSettings settings={data.settings} busy={busy} onSave={(body) => run(() => saveGrowthSettings(body), 'Configuração salva.')} />
           <Stores stores={data.stores} busy={busy} onChange={(id, enabled) => run(() => saveGrowthStore(id, enabled), 'Participação atualizada.')} />
         </Stack>
