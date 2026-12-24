@@ -26,6 +26,8 @@ test('situação de cada plataforma: simulador nunca aparece como conectado', ()
   expect(integrationState({ merchantId: 'm', receivingEnabled: true, environment: 'MOCK' })).toMatchObject({ connected: false, label: 'Simulador' });
   expect(integrationState({ merchantId: 'm', receivingEnabled: true, environment: 'SANDBOX' })).toMatchObject({ connected: true, label: 'Conectado · teste' });
   expect(integrationState({ merchantId: 'm', receivingEnabled: true, environment: 'PRODUCTION' })).toMatchObject({ connected: true, label: 'Conectado' });
+  // A 99Food informa o ambiente em "mode".
+  expect(integrationState({ merchantId: 'm', receivingEnabled: true, mode: 'SANDBOX' })).toMatchObject({ connected: true, label: 'Conectado · teste' });
 });
 
 test('mostra as plataformas, os contadores e abre o painel da integração', async () => {

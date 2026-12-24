@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { getCurrentUser } from '../../../services/session';
 import { isPlatformAdmin, isStoreAdmin } from '../../../services/accessControl';
+import { parseApiDateTime } from '../../../services/apiDateTime';
 import { connectErrorMessage } from '../../../services/ifoodConnect';
 import {
   food99StatusLabel,
@@ -30,7 +31,8 @@ function canOpenStoreSimulator(user) {
   return isStoreAdmin(user) || isPlatformAdmin(user);
 }
 
-function formatWhen(value) {
+function formatWhen(raw) {
+  const value = parseApiDateTime(raw);
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';

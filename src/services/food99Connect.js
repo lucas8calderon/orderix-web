@@ -42,9 +42,8 @@ export function food99StatusLabel(connection) {
   if (connection?.mode === 'MOCK') return 'Ambiente simulado';
   if (connection?.connectionStatus === 'DISABLED') return 'Desativado';
   if (connection?.connectionStatus === 'NOT_CONFIGURED') return 'Não configurado';
-  if (connection?.connectionStatus === 'CONNECTED') {
-    return connection.mode === 'PRODUCTION' ? 'Conectado' : 'Conectado à loja de teste';
-  }
+  if (connection?.connectionStatus === 'SANDBOX_CONNECTED') return 'Conectado à loja de teste';
+  if (connection?.connectionStatus === 'PRODUCTION_CONNECTED') return 'Conectado';
   return connection?.connectionStatus ? String(connection.connectionStatus) : 'Não configurado';
 }
 
