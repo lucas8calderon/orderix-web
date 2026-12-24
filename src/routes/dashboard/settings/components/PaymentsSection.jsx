@@ -15,6 +15,7 @@ import {
   PAYMENT_FALLBACK_OPTIONS,
   PAYMENT_METHOD_ORDER,
   PAYMENT_MODE_OPTIONS,
+  TERMINAL_PROVIDER_LABELS,
 } from '../../../../services/paymentConfigService';
 import { SettingsSectionCard } from './SettingsSectionCard';
 
@@ -186,9 +187,10 @@ function ChannelPolicy({
   const hideTiming = resolvedMode === 'ORDER_ONLY';
   const showFallback = resolvedMode === 'INTEGRATED_PAYMENT';
   const fallback = PAYMENT_FALLBACK_OPTIONS.find((option) => option.id === (fallbackMode || 'BLOCK'));
-  const providerLabel = String(provider || '').toUpperCase() === 'GETNET'
+  const terminal = TERMINAL_PROVIDER_LABELS[String(provider || '').toUpperCase()];
+  const providerLabel = terminal === TERMINAL_PROVIDER_LABELS.GETNET
     ? 'Getnet (legado neste canal — não convertida automaticamente)'
-    : 'InfinitePay';
+    : terminal || 'InfinitePay';
 
   return (
     <Box className="payment-channel-timing">
@@ -221,7 +223,7 @@ function ChannelPolicy({
           <Box className="setting-item">
             <TextField
               select
-              label="Se o InfinitePay não estiver disponível"
+              label={`Se ${terminal ? `a maquininha ${terminal}` : 'o InfinitePay'} não estiver disponível`}
               value={fallbackMode || 'BLOCK'}
               onChange={(e) => onFallbackChange(e.target.value)}
               className="setting-input"

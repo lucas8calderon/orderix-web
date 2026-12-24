@@ -56,7 +56,19 @@ export const PAYMENT_FALLBACK_OPTIONS = [
 
 export const INTEGRATED_PROVIDER = 'INFINITEPAY';
 
-export const QUICK_SALE_PROVIDERS = ['GETNET', 'INFINITEPAY'];
+/**
+ * Adquirentes que cobram dentro da própria maquininha. MERCADOPAGO_POS é a Point; MERCADOPAGO é só o
+ * delivery online. A tela preserva e identifica o que a loja já tem, mas não oferece adquirente
+ * que ainda não foi homologada.
+ */
+export const TERMINAL_PROVIDER_LABELS = {
+  GETNET: 'Getnet',
+  STONE: 'Stone',
+  CIELO: 'Cielo',
+  MERCADOPAGO_POS: 'Mercado Pago Point',
+};
+
+export const QUICK_SALE_PROVIDERS = [...Object.keys(TERMINAL_PROVIDER_LABELS), 'INFINITEPAY'];
 
 export function isQuickCounterProvider(provider) {
   return QUICK_SALE_PROVIDERS.includes(String(provider || '').toUpperCase());
@@ -86,8 +98,8 @@ export function toPaymentProvider(value, fallback = 'NONE') {
   if (raw === 'INFINITEPAY' || raw === 'INFINITE_PAY') {
     return 'INFINITEPAY';
   }
-  if (raw === 'GETNET') {
-    return 'GETNET';
+  if (TERMINAL_PROVIDER_LABELS[raw]) {
+    return raw;
   }
   if (raw === 'MANUAL' || raw === 'NONE' || raw === '') {
     return 'NONE';
@@ -100,7 +112,7 @@ export function toPaymentMode(value, fallback = 'MANUAL_CONFIRMATION') {
   if (raw === 'ORDER_ONLY' || raw === 'ONLY_ORDERS' || raw === 'LAUNCH_ONLY') {
     return 'ORDER_ONLY';
   }
-  if (raw === 'INTEGRATED_PAYMENT' || raw === 'INTEGRATED' || raw === 'GETNET' || raw === 'INFINITEPAY') {
+  if (raw === 'INTEGRATED_PAYMENT' || raw === 'INTEGRATED' || isQuickCounterProvider(raw)) {
     return 'INTEGRATED_PAYMENT';
   }
   if (raw === 'MANUAL_CONFIRMATION' || raw === 'MANUAL' || raw === 'EXTERNAL') {
@@ -120,7 +132,7 @@ function modeFromLegacy(dto, channel) {
   if ((channel === 'table' || channel === 'comanda') && dto.waiterPaymentEnabled === false) {
     return 'ORDER_ONLY';
   }
-  if (provider === 'GETNET' || provider === 'INFINITEPAY') {
+  if (isQuickCounterProvider(provider)) {
     return 'INTEGRATED_PAYMENT';
   }
   return 'MANUAL_CONFIRMATION';
@@ -289,24 +301,24 @@ function providerForMode(mode, configured, legacyDefault) {
     return 'NONE';
   }
   const fromChannel = toPaymentProvider(configured, '');
-  if (fromChannel === 'INFINITEPAY' || fromChannel === 'GETNET') {
+  if (isQuickCounterProvider(fromChannel)) {
     return fromChannel;
   }
   const fromLegacy = toPaymentProvider(legacyDefault, 'NONE');
-  if (fromLegacy === 'INFINITEPAY' || fromLegacy === 'GETNET') {
+  if (isQuickCounterProvider(fromLegacy)) {
     return fromLegacy;
   }
   return 'NONE';
 }
 
 function inferDefaultProvider(tableMode, comandaMode, counterMode, tableProvider, comandaProvider, counterProvider) {
-  if (tableMode === 'INTEGRATED_PAYMENT' && (tableProvider === 'INFINITEPAY' || tableProvider === 'GETNET')) {
+  if (tableMode === 'INTEGRATED_PAYMENT' && isQuickCounterProvider(tableProvider)) {
     return tableProvider;
   }
-  if (comandaMode === 'INTEGRATED_PAYMENT' && (comandaProvider === 'INFINITEPAY' || comandaProvider === 'GETNET')) {
+  if (comandaMode === 'INTEGRATED_PAYMENT' && isQuickCounterProvider(comandaProvider)) {
     return comandaProvider;
   }
-  if (counterMode === 'INTEGRATED_PAYMENT' && (counterProvider === 'INFINITEPAY' || counterProvider === 'GETNET')) {
+  if (counterMode === 'INTEGRATED_PAYMENT' && isQuickCounterProvider(counterProvider)) {
     return counterProvider;
   }
   return 'NONE';

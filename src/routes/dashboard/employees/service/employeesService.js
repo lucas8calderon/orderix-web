@@ -24,11 +24,14 @@ export const CHARGE_PROVIDER_OPTIONS = [
   { id: 'MANUAL', label: 'Manual' },
   { id: 'INFINITEPAY', label: 'InfinitePay' },
   { id: 'GETNET', label: 'Getnet' },
+  { id: 'STONE', label: 'Stone' },
+  { id: 'CIELO', label: 'Cielo' },
+  { id: 'MERCADOPAGO_POS', label: 'Mercado Pago Point' },
 ];
 
 export function toChargeProvider(value) {
   const raw = String(value || '').toUpperCase();
-  if (raw === 'MANUAL' || raw === 'INFINITEPAY' || raw === 'GETNET') {
+  if (CHARGE_PROVIDER_OPTIONS.some((option) => option.id === raw)) {
     return raw;
   }
   return 'NONE';

@@ -27,10 +27,20 @@ describe('channel charge timing', () => {
     expect(toChannelTiming(undefined, 'BEFORE_KITCHEN')).toBe('BEFORE_KITCHEN');
   });
 
-  it('identifica venda rápida só em Getnet e InfinitePay', () => {
+  it('identifica venda rápida em maquininha e InfinitePay', () => {
     expect(isQuickCounterProvider('GETNET')).toBe(true);
     expect(isQuickCounterProvider('INFINITEPAY')).toBe(true);
     expect(isQuickCounterProvider('MANUAL')).toBe(false);
+  });
+
+  it('preserva a adquirente da maquininha e não confunde Point com Mercado Pago online', () => {
+    ['GETNET', 'STONE', 'CIELO', 'MERCADOPAGO_POS'].forEach((id) => {
+      expect(toPaymentUi({ defaultProvider: id, waiterPaymentEnabled: true }).counterPaymentMode)
+        .toBe('INTEGRATED_PAYMENT');
+      expect(toPaymentUi({ counterPaymentMode: 'INTEGRATED_PAYMENT', counterPaymentProvider: id }).counterPaymentProvider)
+        .toBe(id);
+    });
+    expect(isQuickCounterProvider('MERCADOPAGO')).toBe(false);
   });
 
   it('toPaymentUi preenche os três canais e usa timing legado como fallback', () => {
