@@ -671,6 +671,12 @@
   color: var(--delivery-primary);
 }
 
+.delivery-product-price-from {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
 .delivery-product-unavailable {
   font-size: 0.7rem;
   font-weight: 700;

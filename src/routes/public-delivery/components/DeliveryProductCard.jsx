@@ -3,7 +3,7 @@ import AddIcon from '@mui/icons-material/Add';
 import { formatCurrency } from '../../../services/accessControl';
 import MenuItemPlaceholder from '../../../commons/menuPlaceholder/MenuItemPlaceholder';
 import { isUserProvidedImage } from '../../dashboard/menu/utils/defaultMenuImage';
-import { formatProductPrice } from '../../dashboard/menu/utils/productVariations';
+import { variationPriceBounds } from '../../dashboard/menu/utils/productVariations';
 import ScheduleBadge from './ScheduleBadge';
 import {
   productHighlightBadge,
@@ -24,6 +24,7 @@ export default function DeliveryProductCard({
   const badge = productHighlightBadge(product);
   const hasPhoto = isUserProvidedImage(product.image);
   const imageSrc = hasPhoto ? resolveDeliveryImage(product.image) : null;
+  const bounds = variationPriceBounds(product);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -75,7 +76,10 @@ export default function DeliveryProductCard({
           {unavailable ? (
             <span className="delivery-product-unavailable">{product.availabilityMessage || 'Indisponível'}</span>
           ) : null}
-          <p className="delivery-product-price">{formatProductPrice(product, formatCurrency)}</p>
+          <p className="delivery-product-price">
+            {bounds && bounds.min !== bounds.max ? <span className="delivery-product-price-from">A partir de </span> : null}
+            {formatCurrency(bounds ? bounds.min : product.value)}
+          </p>
         </div>
       </button>
 
