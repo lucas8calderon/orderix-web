@@ -217,8 +217,8 @@ export function AppShell({
                           primaryTypographyProps={{ noWrap: true }}
                         />
                       )}
+                      {expanded && item.badge && (!item.locked || item.badgeWhenLocked) ? <span className="weper-nav-badge">{item.badge}</span> : null}
                       {expanded && item.locked ? <LockOutlinedIcon className="weper-nav-lock" aria-hidden="true" /> : null}
-                      {expanded && item.badge && !item.locked ? <span className="weper-nav-badge">{item.badge}</span> : null}
                     </ListItemButton>
                   </Tooltip>
                 ))}
