@@ -152,10 +152,10 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
             <Chip size="small" label={shipping.statusLabel} color={shipping.status === 'FAILED' ? 'error' : 'default'} />
             {shipping.simulated ? <Chip size="small" variant="outlined" label="Teste" /> : null}
           </Box>
-          {shipping.pickupCode ? (
+          {active && shipping.pickupCode ? (
             <Typography variant="body2">Código de coleta: <strong>{shipping.pickupCode}</strong></Typography>
           ) : null}
-          {shipping.dropCode ? (
+          {active && shipping.dropCode ? (
             <Typography variant="body2">Código para o cliente: <strong>{shipping.dropCode}</strong></Typography>
           ) : null}
           {shipping.errorMessage ? (
