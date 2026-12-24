@@ -38,6 +38,9 @@ export function SubscriptionBillingCenter() {
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [canceling, setCanceling] = useState(false);
+  const [confirmResume, setConfirmResume] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     const response = await axios.get('/api/billing/subscription/center');
@@ -68,6 +71,11 @@ export function SubscriptionBillingCenter() {
   const rows = center?.installments || [];
   const visible = showAll ? [...rows].sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || ''))) : previewInstallments(rows);
   const price = formatMoney(center?.price);
+  const canResume = Boolean(center?.renewalResumeSupported) && !payable;
+  const contract = addon?.contract;
+  // Entra na próxima mensalidade: módulo ativo que renova, ou o que a loja deixou para a renovação.
+  const moduleRenews = Boolean(contract?.autoRenew)
+    && (contract.status === 'ACTIVE' || (contract.status === 'PENDING_PAYMENT' && !addon.checkout));
 
   async function refreshAccess() {
     try {
@@ -87,6 +95,7 @@ export function SubscriptionBillingCenter() {
     if (canceling) return;
     setCanceling(true);
     setError('');
+    setNotice('');
     try {
       await axios.post('/api/billing/subscription/cancel');
       setConfirmCancel(false);
@@ -96,6 +105,23 @@ export function SubscriptionBillingCenter() {
       setError(errorMessage(requestError, 'Não foi possível encerrar a renovação. Tente de novo.'));
     } finally {
       setCanceling(false);
+    }
+  }
+
+  async function resumeRenewal() {
+    if (resuming) return;
+    setResuming(true);
+    setError('');
+    try {
+      await axios.post('/api/billing/subscription/resume');
+      setConfirmResume(false);
+      setNotice('Renovação reativada. O Pix da próxima mensalidade aparece aqui alguns dias antes do vencimento.');
+      await load().catch(() => {});
+      await refreshAddon();
+    } catch (requestError) {
+      setError(errorMessage(requestError, 'Não foi possível reativar a renovação. Tente de novo.'));
+    } finally {
+      setResuming(false);
     }
   }
 
@@ -111,10 +137,14 @@ export function SubscriptionBillingCenter() {
           {payable && banner.action ? (
             <Button variant="contained" onClick={renewal.start}>{banner.action}</Button>
           ) : null}
+          {canResume ? (
+            <Button variant="contained" onClick={() => { setError(''); setConfirmResume(true); }}>Reativar renovação</Button>
+          ) : null}
         </div>
       ) : null}
 
-      {error ? <p className="billing-center__error" role="alert">{error}</p> : null}
+      {notice ? <p className="billing-center__notice" role="status">{notice}</p> : null}
+      {error && !confirmResume ? <p className="billing-center__error" role="alert">{error}</p> : null}
 
       <div className="billing-grid">
         <article className="billing-card">
@@ -198,6 +228,26 @@ export function SubscriptionBillingCenter() {
           <div className="billing-dialog__actions">
             <Button variant="text" disabled={canceling} onClick={() => setConfirmCancel(false)}>Manter renovação</Button>
             <Button variant="contained" disabled={canceling} onClick={cancelRenewal}>Encerrar renovação</Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog open={confirmResume} onClose={resuming ? undefined : () => setConfirmResume(false)} aria-labelledby="resume-renewal-title">
+        <div className="billing-dialog">
+          <h2 id="resume-renewal-title">Reativar renovação</h2>
+          <p>
+            Nada é cobrado agora. A próxima mensalidade vence em {formatDay(center?.nextChargeDate)}
+            {price ? `, no valor de ${price}` : ''}
+            {moduleRenews ? ` mais ${formatMoney(contract.monthlyPrice)} do Weper Connect` : ''}.
+            O Pix aparece nesta página alguns dias antes.
+          </p>
+          {contract?.status === 'CANCEL_AT_PERIOD_END' ? (
+            <p>O Weper Connect continua com o encerramento marcado. Para mantê-lo, reative também em Módulos adicionais.</p>
+          ) : null}
+          {error ? <p className="billing-center__error" role="alert">{error}</p> : null}
+          <div className="billing-dialog__actions">
+            <Button variant="text" disabled={resuming} onClick={() => setConfirmResume(false)}>Voltar</Button>
+            <Button variant="contained" disabled={resuming} onClick={resumeRenewal}>Reativar renovação</Button>
           </div>
         </div>
       </Dialog>

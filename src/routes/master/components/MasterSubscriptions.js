@@ -26,6 +26,7 @@ const ACTION_LABEL = {
   EXEMPT: 'Isenção',
   STORE_CANCEL: 'Cancelamento da loja',
   ADMIN_CANCEL: 'Cancelamento administrativo',
+  RENEWAL_RESUMED: 'Renovação reativada',
 };
 
 function pendingLabel(row) {
