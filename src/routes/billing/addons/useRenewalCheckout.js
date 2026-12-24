@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { announceAddonChange } from '../../../services/addonService';
+import { trackGrowth } from '../../../services/growthService';
 import { rememberRenewalOffer, shouldOfferOnRenewal } from './weperConnectModel';
 
 /**
@@ -13,6 +14,7 @@ export function useRenewalCheckout({ addon, reload, openPayment }) {
     if (shouldOfferOnRenewal(addon)) {
       rememberRenewalOffer();
       setOfferOpen(true);
+      trackGrowth('OFFER_SHOWN', { trigger: 'RENEWAL' });
       return;
     }
     openPayment();
@@ -23,10 +25,12 @@ export function useRenewalCheckout({ addon, reload, openPayment }) {
     addon,
     onClose: () => setOfferOpen(false),
     onContinue: () => {
+      trackGrowth('DISMISSED', { trigger: 'RENEWAL' });
       setOfferOpen(false);
       openPayment();
     },
     onAccepted: async () => {
+      trackGrowth('OFFER_CLICKED', { trigger: 'RENEWAL' });
       await reload().catch(() => {});
       announceAddonChange();
       setOfferOpen(false);

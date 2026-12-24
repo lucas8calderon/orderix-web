@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
 import { dashboardItems } from './listItems';
 import { DASHBOARD_SCREENS, preloadScreens } from './dashboardScreens';
@@ -18,6 +18,7 @@ import { useOnboarding } from './onboarding/useOnboarding';
 import { useSchedulingMode } from './encomendas/useSchedulingMode';
 import { SCHEDULING_MODES } from '../../services/orderSchedule';
 import { useWeperConnect } from '../../services/addonService';
+import { trackGrowth } from '../../services/growthService';
 import { ConnectOfferSkeleton } from '../billing/addons/ConnectOfferSkeleton';
 import weperLogo from '../../assets/images/weper-logo.png';
 import weperMark from '../../assets/images/weper-mark-w.png';
@@ -60,6 +61,7 @@ export default function Dashboard() {
   // Consulta do que ficou salvo. As alterações continuam bloqueadas no servidor.
   const [browseConnect, setBrowseConnect] = React.useState('');
   const navigate = useNavigate();
+  const growthPromptId = useLocation().state?.growthPromptId;
   const [navIntent, setNavIntent] = React.useState(null);
   const selectedItem = visibleItems.find((item) => item.slug === section);
   const onboarding = useOnboarding(user);
@@ -90,10 +92,16 @@ export default function Dashboard() {
   };
 
   const screenProps = {
-    dashboard: { onNavigate: goToScreen },
+    // Quem está nas boas-vindas não recebe outro aviso por cima.
+    dashboard: { onNavigate: goToScreen, growthEnabled: !onboarding.welcomeOpen },
     cozinha: { initialFilter: navIntent?.kitchenFilter },
     garcom: { user },
   };
+
+  const offerVisible = Boolean(selectedItem) && connect.locked && CONNECT_SLUGS.includes(selectedItem.slug);
+  React.useEffect(() => {
+    if (offerVisible && growthPromptId) trackGrowth('CONNECT_VIEWED', { promptId: growthPromptId });
+  }, [offerVisible, growthPromptId]);
 
   if (!selectedItem) return <Navigate to={getPostLoginPath(user)} replace />;
   const Screen = DASHBOARD_SCREENS[selectedItem.slug];

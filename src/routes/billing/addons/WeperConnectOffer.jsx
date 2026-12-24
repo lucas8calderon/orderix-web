@@ -13,6 +13,7 @@ import {
 import { OrdersDashboardPreview } from './ConnectOrdersDemo';
 import { WhatsAppDemoCarousel } from './ConnectPhones';
 import { amountToday, ConnectPricingCard } from './ConnectPricingCard';
+import { ConnectSimulator } from './ConnectSimulator';
 import { useConnectContract } from './useConnectContract';
 import { useInView } from './useInView';
 import { CHANNEL_NOTE, REVIEW_TEXT } from './weperConnectModel';
@@ -181,6 +182,8 @@ export function WeperConnectOffer({ addon, onChange, onBrowse }) {
               {VALUE_POINTS.map((item) => <li key={item}><CheckIcon aria-hidden="true" />{item}</li>)}
             </ul>
           </section>
+
+          <ConnectSimulator />
         </div>
 
         <div className="cx-aside">

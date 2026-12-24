@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, Stack, TextField, Typography,
+  Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, InputAdornment, Stack, Switch, TextField, Typography,
 } from '@mui/material';
+import { getGrowthPreferences, saveGrowthPreferences } from '../../../services/growthService';
 import { formatCurrencyInput, parseCurrencyInput } from '../../../utils/currencyInput';
 
 /** Montada só enquanto aberta, para sempre partir do valor salvo. */
@@ -9,6 +10,28 @@ export function StoreGoalDialog({ goal, onClose, onSave }) {
   const [value, setValue] = useState(Number(goal.target) || '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [offers, setOffers] = useState(null);
+
+  // Sem resposta, a opção não aparece e a meta continua editável.
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve().then(getGrowthPreferences)
+      .then((data) => { if (alive && typeof data?.commercialMessages === 'boolean') setOffers(data.commercialMessages); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  const changeOffers = async (event) => {
+    const next = event.target.checked;
+    setOffers(next);
+    try {
+      await saveGrowthPreferences(next);
+    } catch {
+      setOffers(!next);
+      setError('Não foi possível salvar a preferência de ofertas.');
+    }
+  };
+
   const invalid = value === 0;
   const removing = value === '' && Number(goal.target) > 0;
   const helper = (invalid && 'A meta precisa ser maior que zero.') || (removing && 'Ao salvar em branco, a meta é removida.') || '';
@@ -50,6 +73,12 @@ export function StoreGoalDialog({ goal, onClose, onSave }) {
               inputProps={{ inputMode: 'numeric' }}
               InputProps={{ startAdornment: <InputAdornment position="start">R$</InputAdornment> }}
             />
+            {offers !== null && (
+              <FormControlLabel
+                control={<Switch checked={offers} onChange={changeOffers} />}
+                label="Receber sugestões de módulos da Weper"
+              />
+            )}
             {error && <Alert severity="error">{error}</Alert>}
           </Stack>
         </DialogContent>
