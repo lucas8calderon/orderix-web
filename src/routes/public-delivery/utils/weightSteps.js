@@ -8,8 +8,9 @@ function toGrams(name) {
 }
 
 /**
- * Pesos em degraus iguais de peso e de preço (500 g R$ 45, 1 kg R$ 90, 1,5 kg R$ 135...).
+ * Pesos em degraus iguais, com preço sempre crescente (500 g R$ 45, 1 kg R$ 80, 1,5 kg R$ 125...).
  * Só nesse caso o cliente ajusta com − e +; qualquer outra variação continua em lista.
+ * stepPrice só existe quando todo degrau soma o mesmo valor.
  */
 export function weightSteps(variations) {
   const options = (variations || []).map((variation) => ({
@@ -21,14 +22,16 @@ export function weightSteps(variations) {
   options.sort((a, b) => a.grams - b.grams);
   const stepGrams = options[1].grams - options[0].grams;
   const stepCents = options[1].cents - options[0].cents;
-  if (stepGrams <= 0 || !(stepCents > 0)) return null;
+  if (stepGrams <= 0) return null;
   const regular = options.every((option, index) => index === 0
     || (option.grams - options[index - 1].grams === stepGrams
-      && option.cents - options[index - 1].cents === stepCents));
+      && option.cents > options[index - 1].cents));
   if (!regular) return null;
+  const samePrice = options.every((option, index) => index === 0
+    || option.cents - options[index - 1].cents === stepCents);
   return {
     options: options.map((option) => option.variation),
     stepLabel: stepGrams < 1000 ? `${stepGrams} g` : `${String(stepGrams / 1000).replace('.', ',')} kg`,
-    stepPrice: stepCents / 100,
+    stepPrice: samePrice ? stepCents / 100 : null,
   };
 }

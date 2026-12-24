@@ -70,6 +70,8 @@ async function checkout() {
   await userEvent.click(await screen.findByRole('button', { name: /finalizar pedido/i }));
 }
 
+jest.setTimeout(15000);
+
 describe('Encomendas no cardápio público', () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -100,9 +102,13 @@ describe('Encomendas no cardápio público', () => {
     const confirm = await screen.findByRole('button', { name: 'Confirmar pedido' });
     expect(await screen.findByRole('button', { name: /^Sexta-feira, 25 de dezembro.*indisponível/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /27 de dezembro.*agenda cheia/ })).toBeDisabled();
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(confirm);
-    expect(await screen.findByText('Escolha a data e o horário da sua encomenda.')).toBeInTheDocument();
+    const notice = await screen.findByRole('alertdialog', { name: 'Confira seu pedido' });
+    expect(notice).toHaveTextContent('Escolha a data e o horário da sua encomenda.');
     expect(createDeliveryOrder).not.toHaveBeenCalled();
+    await userEvent.click(within(notice).getByRole('button', { name: 'Entendi' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
 
     await userEvent.click(screen.getByRole('button', { name: 'Sábado, 26 de dezembro de 2026' }));
     expect(screen.getByRole('button', { name: '13:00' })).toBeDisabled();
@@ -115,6 +121,38 @@ describe('Encomendas no cardápio público', () => {
     expect(createDeliveryOrder.mock.calls[0][1]).toMatchObject({ scheduledDate: '2026-12-26', scheduledTime: '14:00' });
   });
 
+  it('lista de uma vez tudo o que falta e só acende o botão com tudo certo', async () => {
+    const scrollIntoView = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    open({ ...catalog, onlinePixEnabled: false });
+    await add('Bolo');
+    await checkout();
+    const confirm = await screen.findByRole('button', { name: 'Confirmar pedido' });
+    expect(await screen.findByText('Maria Silva')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Sábado, 26 de dezembro de 2026' });
+    await userEvent.click(await screen.findByRole('radio', { name: /Dinheiro/ }));
+    await userEvent.type(screen.getByRole('textbox', { name: /troco/i }), '10000');
+    await userEvent.click(confirm);
+    const notice = await screen.findByRole('alertdialog', { name: 'Falta completar o pedido' });
+    expect(within(notice).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Escolha a data e o horário da sua encomenda.',
+      'O troco precisa ser maior que o total.',
+    ]);
+    scrollIntoView.mockClear();
+    await userEvent.click(within(notice).getByRole('button', { name: 'Entendi' }));
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    expect(scrollIntoView.mock.contexts?.[0] ?? scrollIntoView.mock.instances[0]).toHaveAttribute('data-checkout-section', 'schedule');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Sábado, 26 de dezembro de 2026' }));
+    await userEvent.click(screen.getByRole('button', { name: '14:00' }));
+    expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: /Débito/ }));
+    expect(confirm).toHaveAttribute('aria-disabled', 'false');
+    expect(createDeliveryOrder).not.toHaveBeenCalled();
+    await userEvent.click(confirm);
+    await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalledTimes(1));
+  });
+
   it('avisa quando a vaga se perde e busca os horários de novo', async () => {
     createDeliveryOrder.mockRejectedValue({ response: { status: 409, data: { message: 'O horário selecionado não está mais disponível. Por favor, escolha outro horário para sua encomenda.' } } });
     open();
@@ -125,6 +163,7 @@ describe('Encomendas no cardápio público', () => {
     getScheduleAvailability.mockResolvedValue({ ...availability, days: [{ ...availability.days[1], times: [{ time: '14:00', available: false }, { time: '15:00', available: true }] }] });
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
     expect(await screen.findByText(/não está mais disponível/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Entendi' }));
     expect(await screen.findByRole('button', { name: '15:00' })).toBeEnabled();
     expect(screen.queryByText('Retirada agendada')).not.toBeInTheDocument();
   });

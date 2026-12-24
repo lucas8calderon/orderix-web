@@ -325,6 +325,42 @@
   background: #1d4ed8;
 }
 
+.delivery-checkout-confirm.MuiButton-root[aria-disabled="true"],
+.delivery-checkout-confirm.MuiButton-root[aria-disabled="true"]:hover {
+  background: #cbd5e1;
+  color: #475569;
+  box-shadow: none;
+}
+
+.delivery-checkout-notice-title.MuiDialogTitle-root {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.delivery-checkout-notice-title svg {
+  color: #dc2626;
+}
+
+.delivery-checkout-notice p {
+  margin: 0;
+}
+
+.delivery-checkout-notice ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.delivery-checkout-notice li + li {
+  margin-top: 8px;
+}
+
+.delivery-checkout-notice-actions.MuiDialogActions-root {
+  padding: 8px 24px 20px;
+}
+
 .delivery-checkout-back.MuiButton-root {
   min-height: 40px;
   color: var(--color-text-secondary);

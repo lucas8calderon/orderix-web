@@ -76,6 +76,7 @@ import DeliveryStoreHeader from './components/DeliveryStoreHeader';
 import DeliveryAccountBar from './components/DeliveryAccountBar';
 import DeliveryAuthDialog from './components/DeliveryAuthDialog';
 import DeliveryPaymentGroups from './components/DeliveryPaymentGroups';
+import CheckoutNotice from './components/CheckoutNotice';
 import DeliverySchedulePicker from './components/DeliverySchedulePicker';
 import QuantityInput from './components/QuantityInput';
 import ScheduleBadge from './components/ScheduleBadge';
@@ -222,7 +223,8 @@ export default function PublicDelivery() {
   const [availabilityFilter, setAvailabilityFilter] = useState('ALL');
   const [distanceQuote, setDistanceQuote] = useState(null);
   const [quotingDistance, setQuotingDistance] = useState(false);
-  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutNotice, setCheckoutNotice] = useState(null);
+  const setCheckoutError = (message) => setCheckoutNotice(message ? { title: 'Não foi possível enviar', items: [{ message }] } : null);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState({ open: false, message: '' });
   const [customer, setCustomer] = useState(() => readDeliveryCustomerSession());
@@ -861,30 +863,26 @@ export default function PublicDelivery() {
     openAuthenticatedCheckout();
   };
 
-  const validateCheckout = () => {
-    if (!customer) return 'Entre ou crie uma conta para continuar.';
-    if (!checkout.customerName.trim()) return 'Informe o nome.';
-    if (!isValidBrazilianPhone(checkout.customerPhone)) return 'Informe um telefone válido.';
-    if (deliverySelected && distancePricing) {
+  const addressIssue = () => {
+    if (!deliverySelected) return '';
+    if (distancePricing) {
       if (quotingDistance) return 'Calculando a taxa de entrega...';
       if (distanceQuote?.status !== 'AVAILABLE') {
-        return distanceQuote?.message || 'Calcule a taxa de entrega antes de confirmar.';
+        return distanceQuote?.message || 'Informe o endereço para calcular a taxa de entrega.';
       }
-    } else if (deliverySelected && catalog?.usesNeighborhoodPricing && !hasServiceNeighborhood(catalog, serviceAddress)) {
+    } else if (catalog?.usesNeighborhoodPricing && !hasServiceNeighborhood(catalog, serviceAddress)) {
       return openArea
         ? 'Informe o endereço e o bairro antes de confirmar.'
         : 'Escolha o endereço e um bairro atendido antes de confirmar.';
     }
-    if (deliverySelected) {
-      if (!isValidCep(checkout.postalCode)) return 'Informe um CEP válido.';
-      if (!checkout.street.trim() || !checkout.number.trim() || !checkout.neighborhood.trim() || !checkout.city.trim() || checkout.state.trim().length !== 2) {
-        return 'Preencha o endereço de entrega.';
-      }
+    if (!isValidCep(checkout.postalCode)) return 'Informe um CEP válido.';
+    if (!checkout.street.trim() || !checkout.number.trim() || !checkout.neighborhood.trim() || !checkout.city.trim() || checkout.state.trim().length !== 2) {
+      return 'Preencha o endereço de entrega.';
     }
-    if (cartNeedsSchedule && !schedule) return 'Escolha a data e o horário da sua encomenda.';
-    if (Number(catalog?.minOrder || 0) > 0 && totals.subtotal < Number(catalog.minOrder)) {
-      return `Pedido mínimo de ${formatCurrency(catalog.minOrder)}.`;
-    }
+    return '';
+  };
+
+  const paymentIssue = () => {
     const paymentOptions = channelPaymentOptions(catalog, checkout.fulfillment);
     if (checkout.manualPix && !paymentOptions.manualPix) {
       return 'O Pix desta loja não está disponível.';
@@ -901,15 +899,34 @@ export default function PublicDelivery() {
     if (!checkout.onlinePayment && !checkout.manualPix && !paymentOptions.showPayOnFulfillment) {
       return 'Esta loja exige pagamento online antes de produzir o pedido.';
     }
-    const changeError = deliveryChangeForError(checkout, displayTotal);
-    if (changeError) return changeError;
-    return '';
+    if (!checkout.paymentMethod) return 'Escolha a forma de pagamento.';
+    return deliveryChangeForError(checkout, displayTotal);
+  };
+
+  // Tudo o que falta, na ordem da tela. Vazio = pode confirmar.
+  const checkoutIssues = () => {
+    if (!customer) return [{ message: 'Entre ou crie uma conta para continuar.' }];
+    const minOrder = Number(catalog?.minOrder || 0);
+    return [
+      cartClosed && { message: 'A loja está fechada e não está recebendo pedidos agora.' },
+      !checkout.customerName.trim() && { message: 'Informe o nome.', section: 'contact' },
+      !isValidBrazilianPhone(checkout.customerPhone) && { message: 'Informe um telefone válido.', section: 'contact' },
+      { message: addressIssue(), section: 'address' },
+      cartNeedsSchedule && !schedule && { message: 'Escolha a data e o horário da sua encomenda.', section: 'schedule' },
+      { message: paymentIssue(), section: 'payment' },
+      minOrder > 0 && totals.subtotal < minOrder && { message: `Pedido mínimo de ${formatCurrency(minOrder)}.` },
+    ].filter((issue) => issue && issue.message);
+  };
+
+  const showCheckoutSection = (section) => {
+    if (!section) return;
+    document.querySelector(`[data-checkout-section="${section}"]`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
 
   const submitOrder = async () => {
-    const message = validateCheckout();
-    if (message) {
-      setCheckoutError(message);
+    const issues = checkoutIssues();
+    if (issues.length) {
+      setCheckoutNotice({ title: issues.length > 1 ? 'Falta completar o pedido' : 'Confira seu pedido', items: issues });
       return;
     }
     if (!openArea && catalog?.usesNeighborhoodPricing && deliverySelected && serviceAddress?.neighborhoodId) {
@@ -1099,6 +1116,9 @@ export default function PublicDelivery() {
       setSubmitting(false);
     }
   };
+
+  // Apagado, mas clicável: o toque mostra o que falta.
+  const checkoutIncomplete = checkoutOpen && checkoutIssues().length > 0;
 
   if (loading) {
     return <DeliveryMenuSkeleton />;
@@ -1530,7 +1550,6 @@ export default function PublicDelivery() {
           </span>
         </DialogTitle>
         <DialogContent className="delivery-checkout-content">
-          {checkoutError ? <Alert severity="error" sx={{ mb: 2 }}>{checkoutError}</Alert> : null}
           {!customer ? (
             <Alert
               severity="info"
@@ -1594,6 +1613,7 @@ export default function PublicDelivery() {
               </span>
             </Box>
           ) : null}
+          <div data-checkout-section="contact" />
           {contactSummaryOnly ? (
             <Box className="delivery-contact-summary">
               <div className="delivery-contact-summary__text">
@@ -1638,6 +1658,7 @@ export default function PublicDelivery() {
             label="Quero receber ofertas, novidades e benefícios exclusivos deste estabelecimento pelo WhatsApp."
           />
           ) : null}
+          <div data-checkout-section="address" />
           {deliverySelected ? (
             catalog?.usesNeighborhoodPricing && !distancePricing ? (
               <Box sx={{ mb: 2 }}>
@@ -1818,6 +1839,7 @@ export default function PublicDelivery() {
             </>
             )
           ) : null}
+          <div data-checkout-section="schedule" />
           {cartNeedsSchedule ? (
             <DeliverySchedulePicker
               slug={slug}
@@ -1828,6 +1850,7 @@ export default function PublicDelivery() {
               reloadKey={scheduleReloadKey}
             />
           ) : null}
+          <div data-checkout-section="payment" />
           <DeliveryPaymentGroups
             checkout={checkout}
             onChange={setCheckout}
@@ -1882,11 +1905,12 @@ export default function PublicDelivery() {
           ) : null}
         </DialogContent>
         <DialogActions className="delivery-checkout-actions">
-          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting || cartClosed || !customer || (deliverySelected && distancePricing && distanceQuote?.status !== 'AVAILABLE')} onClick={submitOrder}>
+          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting} aria-disabled={submitting || checkoutIncomplete} onClick={submitOrder}>
             {submitting ? 'Enviando...' : 'Confirmar pedido'}
           </Button>
         </DialogActions>
       </Dialog>
+      <CheckoutNotice notice={checkoutNotice} onClose={() => setCheckoutNotice(null)} onClosed={showCheckoutSection} />
       <ManualPixCheckout
         open={manualPixOpen}
         orderCode={manualPixOrder?.displayCode || manualPixOrder?.id}

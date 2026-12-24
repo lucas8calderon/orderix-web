@@ -13,7 +13,7 @@ export default function WeightStepper({ steps, value, onChange, formatCurrency }
     <div className="delivery-weight" role="group" aria-label="Peso">
       <div className="delivery-weight-info">
         <strong>Peso</strong>
-        <span>{`+ ${formatCurrency(stepPrice)} a cada ${stepLabel}`}</span>
+        <span>{stepPrice == null ? `Ajuste de ${stepLabel} em ${stepLabel}` : `+ ${formatCurrency(stepPrice)} a cada ${stepLabel}`}</span>
       </div>
       <div className="delivery-weight-control">
         <IconButton aria-label="Diminuir peso" disabled={index === 0} onClick={() => go(index - 1)}>
