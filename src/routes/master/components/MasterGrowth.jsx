@@ -15,10 +15,14 @@ const FUNNEL = [
   ['offers', 'Oferta exibida'], ['clicks', 'Clique na oferta'], ['views', 'Página do Connect vista'],
   ['started', 'Contratação iniciada'], ['paid', 'Pagamento confirmado'], ['activated', 'Módulo ativado'],
 ];
+const TRIGGERS = {
+  MONTH_CLOSED: 'Fechamento do mês', RENEWAL: 'Renovação', MONTH_RECAP: 'Retrospectiva do mês', WEEK_RECAP: 'Resumo da semana',
+  ACHIEVEMENT: 'Conquista', INSIGHT_CHANNELS: 'Sugestão de canais', MY_GROWTH: 'Meu Crescimento',
+};
+const RECAP_KINDS = { MONTH: 'Mensal', WEEK: 'Semanal' };
 
 export function triggerLabel(code) {
-  if (code === 'MONTH_CLOSED') return 'Fechamento do mês';
-  if (code === 'RENEWAL') return 'Renovação';
+  if (TRIGGERS[code]) return TRIGGERS[code];
   return code?.startsWith('GOAL_') ? `${code.slice(5)}% da meta` : code;
 }
 
@@ -90,6 +94,40 @@ function TriggerTable({ rows }) {
           ))}
         </TableBody>
       </Table>
+    </Paper>
+  );
+}
+
+/** Visto, aberto e concluído: nada aqui significa venda. */
+function Engagement({ data }) {
+  if (!data) return null;
+  return (
+    <Paper elevation={0} sx={PANEL}>
+      <Typography component="h2" variant="subtitle1" fontWeight={700} sx={{ mb: 1.5 }}>Uso das retrospectivas, conquistas e sugestões</Typography>
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' } }}>
+        <Metric label="Conquistas novas" value={data.achievements} />
+        <Metric label="Sugestões vistas" value={data.insightsSeen} />
+        <Metric label="Sugestões acionadas" value={data.insightsActed} />
+        <Metric label="Sugestões dispensadas" value={data.insightsDismissed} />
+      </Box>
+      {data.recaps.length === 0 ? null : (
+        <Box sx={{ overflowX: 'auto', mt: 2 }}>
+          <Table size="small">
+            <TableHead><TableRow>{['Retrospectiva', 'Disponíveis', 'Abertas', 'Concluídas', 'Conclusão'].map((title, index) => <TableCell key={title} align={index ? 'right' : 'left'}>{title}</TableCell>)}</TableRow></TableHead>
+            <TableBody>
+              {data.recaps.map((row) => (
+                <TableRow key={row.kind}>
+                  <TableCell>{RECAP_KINDS[row.kind] || row.kind}</TableCell>
+                  <TableCell align="right">{row.created}</TableCell>
+                  <TableCell align="right">{row.opened}</TableCell>
+                  <TableCell align="right">{row.finished}</TableCell>
+                  <TableCell align="right">{percent(row.completionRate)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Box>
+      )}
     </Paper>
   );
 }
@@ -174,7 +212,7 @@ export function MasterGrowth() {
   });
   const total = data?.total;
   const plans = [...new Set((data?.stores || []).map((row) => row.plan).filter(Boolean))].sort();
-  const triggers = data ? [...data.settings.milestones.map((row) => `GOAL_${row.percent}`), 'MONTH_CLOSED', 'RENEWAL'] : [];
+  const triggers = data ? [...data.settings.milestones.map((row) => `GOAL_${row.percent}`), ...Object.keys(TRIGGERS)] : [];
 
   return (
     <Box>
@@ -229,6 +267,7 @@ export function MasterGrowth() {
               empty="Nenhuma contratação atribuída no período."
             />
           </Box>
+          <Engagement data={data.engagement} />
           <TriggerTable rows={data.triggers} />
           <MasterGrowthSettings settings={data.settings} busy={busy} onSave={(body) => run(() => saveGrowthSettings(body), 'Configuração salva.')} />
           <Stores stores={data.stores} busy={busy} onChange={(id, enabled) => run(() => saveGrowthStore(id, enabled), 'Participação atualizada.')} />

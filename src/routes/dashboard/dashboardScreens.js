@@ -5,6 +5,7 @@ const named = (loader, name) => () => loader().then((module) => ({ default: modu
 /** Uma entrada por tela do painel. Cada uma é um arquivo próprio: abrir o caixa não baixa o marketing. */
 const LOADERS = {
   dashboard: named(() => import('./dashboard-gerencial/DashboardGerencial'), 'DashboardGerencial'),
+  crescimento: () => import('./growth/GrowthCenter'),
   colaboradores: named(() => import('./employees/Employees'), 'Employees'),
   produtos: named(() => import('./menu/Menu'), 'Menu'),
   estoque: () => import('./inventory/Inventory'),

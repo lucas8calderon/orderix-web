@@ -29,6 +29,7 @@ import { useStoreGoal } from './hook/useStoreGoal';
 import { StoreGoalCard } from './StoreGoalCard';
 import { StoreGoalDialog } from './StoreGoalDialog';
 import { GrowthPrompt } from '../growth/GrowthPrompt';
+import { GrowthInsights } from '../growth/GrowthInsights';
 import { useGrowthPrompt } from '../growth/useGrowthPrompt';
 import { PeriodFilter } from './PeriodFilter';
 import { comparisonKind, DEFAULT_SELECTION, previousLabel } from './dashboardPeriod';
@@ -125,7 +126,7 @@ function CountTooltip({ active, payload, label }) {
   );
 }
 
-export function DashboardGerencial({ onNavigate, growthEnabled = false }) {
+export function DashboardGerencial({ onNavigate, growthEnabled = false, growthCenter = false }) {
   const [selection, setSelection] = useState(DEFAULT_SELECTION);
   const [productSort, setProductSort] = useState('qty');
   const [showAllAlerts, setShowAllAlerts] = useState(false);
@@ -214,6 +215,7 @@ export function DashboardGerencial({ onNavigate, growthEnabled = false }) {
       <StoreGoalCard goal={goal} onSave={saveGoal} />
       {growth.prompt ? <GrowthPrompt prompt={growth.prompt} onClose={growth.clear} onNewGoal={() => setDefiningGoal(true)} /> : null}
       {definingGoal && goal ? <StoreGoalDialog goal={goal} onClose={() => setDefiningGoal(false)} onSave={saveGoal} /> : null}
+      {growthCenter ? <GrowthInsights /> : null}
       {periodFilter}
 
       <Box className="overview-metrics">

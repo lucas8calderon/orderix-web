@@ -1,62 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Dialog, IconButton, Snackbar } from '@mui/material';
-import { Flame, Rocket, Target, TrendingUp, Trophy, X } from 'lucide-react';
+import { Award, Flame, Rocket, Target, TrendingUp, Trophy, X } from 'lucide-react';
 import { PATHS } from '../../../services/accessControl';
 import { saveGrowthPreferences, trackGrowth } from '../../../services/growthService';
 import { formatDay, formatMoney } from '../../billing/subscriptionBillingModel';
-import { formatPercent, isLight, offerCopy, promptCopy, TIPS } from './growthCopy';
+import { formatPercent, isLight, monthName, offerCopy, promptCopy, TIPS } from './growthCopy';
+import { Confetti, Progress, useCountUp } from './growthMotion';
+import { RecapDialog } from './RecapDialog';
+import { achievementText } from './recapCopy';
 import './GrowthPrompt.css';
 
 const ICONS = { start: Rocket, half: Rocket, close: Flame, final: Target, goal: Trophy, beyond: Trophy, closing: TrendingUp };
-const COUNT_MS = 900;
-const CONFETTI = Array.from({ length: 28 }, (_, index) => index);
-
-function reducedMotion() {
-  return !window.matchMedia || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/** Conta de zero ao valor. Com movimento reduzido, começa pronto. */
-function useCountUp(target) {
-  const [value, setValue] = useState(() => (reducedMotion() ? target : 0));
-  useEffect(() => {
-    if (reducedMotion()) { setValue(target); return undefined; }
-    let frame = 0;
-    const start = performance.now();
-    const step = (now) => {
-      const progress = Math.min(1, (now - start) / COUNT_MS);
-      setValue(target * (1 - (1 - progress) ** 3));
-      if (progress < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return value;
-}
-
-function Progress({ percent }) {
-  return (
-    <div
-      className="growth-bar"
-      role="progressbar"
-      aria-label="Progresso da meta"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.min(100, Math.floor(Number(percent)))}
-    >
-      <span style={{ '--growth-fill': `${Math.min(100, Number(percent))}%` }} />
-    </div>
-  );
-}
-
-function Confetti() {
-  return (
-    <div className="growth-confetti" aria-hidden="true">
-      {CONFETTI.map((index) => <i key={index} style={{ '--i': index, '--x': `${(index * 37) % 100}%` }} />)}
-    </div>
-  );
-}
-
 function facts(prompt, kind) {
   const rows = [
     ['Meta mensal', formatMoney(prompt.goal)],
@@ -69,7 +24,71 @@ function facts(prompt, kind) {
   return rows;
 }
 
-export function GrowthPrompt({ prompt, onClose, onNewGoal }) {
+const RECAP_INVITES = {
+  MONTH_RECAP: (prompt) => ({ title: `Sua retrospectiva de ${monthName(prompt.month)} chegou`, text: 'Veja em um minuto o que seu estabelecimento conquistou.', action: 'Ver retrospectiva' }),
+  WEEK_RECAP: () => ({ title: 'Seu resumo da semana chegou', text: 'Veja como foi a semana passada, de segunda a domingo.', action: 'Ver resumo' }),
+};
+
+/** Convite discreto. O conteúdo só é buscado se a loja quiser ver, e continua no Meu Crescimento. */
+function RecapInvite({ prompt, onClose }) {
+  const [open, setOpen] = useState(false);
+  const { title, text, action } = RECAP_INVITES[prompt.type](prompt);
+  if (open) return <RecapDialog id={prompt.recapId} onClose={onClose} />;
+  const dismiss = () => {
+    trackGrowth('DISMISSED', { promptId: prompt.id });
+    onClose();
+  };
+  return (
+    <Snackbar open anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+      <section className="growth-light" role="status" aria-label={title}>
+        <span className="growth-icon"><TrendingUp aria-hidden="true" /></span>
+        <div>
+          <h2>{title}</h2>
+          <p>{text}</p>
+          <Button size="small" variant="contained" disableElevation sx={{ mt: 1.25, textTransform: 'none' }} onClick={() => setOpen(true)}>{action}</Button>
+        </div>
+        <IconButton size="small" aria-label="Fechar aviso" onClick={dismiss}><X size={18} /></IconButton>
+      </section>
+    </Snackbar>
+  );
+}
+
+function AchievementPrompt({ prompt, onClose }) {
+  const navigate = useNavigate();
+  const many = prompt.achievements.length > 1;
+  const dismiss = () => {
+    trackGrowth('DISMISSED', { promptId: prompt.id });
+    onClose();
+  };
+  return (
+    <Dialog open onClose={dismiss} fullWidth PaperProps={{ sx: { maxWidth: 440, borderRadius: 4 } }} aria-labelledby="growth-title">
+      <div className="growth is-goal">
+        <Confetti />
+        <IconButton className="growth__close" aria-label="Fechar" onClick={dismiss}><X size={20} /></IconButton>
+        <header>
+          <span className="growth-icon"><Award aria-hidden="true" /></span>
+          <h2 id="growth-title">{many ? 'Novas conquistas!' : 'Conquista desbloqueada!'}</h2>
+        </header>
+        <ul className="growth__unlocked">
+          {prompt.achievements.map((row) => <li key={row.code}><strong>{row.title}</strong><span>{achievementText(row, row.amount)}</span></li>)}
+        </ul>
+        <footer>
+          <Button variant="contained" size="large" onClick={dismiss}>Continuar vendendo</Button>
+          <Button size="large" onClick={() => { onClose(); navigate(PATHS.APP_CRESCIMENTO); }}>Ver minhas conquistas</Button>
+        </footer>
+      </div>
+    </Dialog>
+  );
+}
+
+export function GrowthPrompt(props) {
+  const { type } = props.prompt;
+  if (RECAP_INVITES[type]) return <RecapInvite {...props} />;
+  if (type === 'ACHIEVEMENT') return <AchievementPrompt {...props} />;
+  return <GoalPrompt {...props} />;
+}
+
+function GoalPrompt({ prompt, onClose, onNewGoal }) {
   const navigate = useNavigate();
   const { kind, title, text } = promptCopy(prompt);
   const revenue = useCountUp(Number(prompt.revenue) || 0);
