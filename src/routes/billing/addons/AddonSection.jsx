@@ -5,7 +5,7 @@ import {
 } from '../../../services/addonService';
 import { formatDateTime, formatDay, formatMoney } from '../subscriptionBillingModel';
 import { ConnectLines } from './ConnectFeatures';
-import { WeperConnectOffer } from './WeperConnectOffer';
+import { WeperConnectSummary } from './WeperConnectOffer';
 import { cancelScheduledText, contractTone, FEATURES, monthly } from './weperConnectModel';
 import './WeperConnect.css';
 
@@ -142,7 +142,7 @@ export function AddonSection({ addon, onChange }) {
 
       <Dialog open={offerOpen && addon.offerAvailable} onClose={() => setOfferOpen(false)} fullWidth PaperProps={{ sx: { maxWidth: 960 } }} aria-label="Weper Connect">
         <div className="connect-dialog">
-          <WeperConnectOffer addon={addon} onChange={onChange} headingLevel="h2" />
+          <WeperConnectSummary addon={addon} onChange={onChange} />
           <div className="connect-dialog__actions"><Button variant="text" onClick={() => setOfferOpen(false)}>Fechar</Button></div>
         </div>
       </Dialog>

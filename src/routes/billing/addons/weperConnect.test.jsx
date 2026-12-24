@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axios from 'axios';
 import { AddonSection } from './AddonSection';
 import { RenewalOfferDialog } from './RenewalOfferDialog';
+import { WhatsAppConversationPreview } from './ConnectPhones';
 import { WeperConnectOffer } from './WeperConnectOffer';
 import { cancelScheduledText, rememberRenewalOffer, shouldOfferOnRenewal } from './weperConnectModel';
 
@@ -56,14 +57,114 @@ beforeEach(() => {
   window.sessionStorage.clear();
 });
 
-test('oferta mostra o proporcional do servidor e explica que é cobrança única', () => {
-  render(<WeperConnectOffer addon={offer} />);
-  expect(screen.getByRole('heading', { name: 'Desbloqueie todo o potencial da sua loja.' })).toBeInTheDocument();
-  expect(screen.getByText(/16,77/)).toBeInTheDocument();
-  expect(screen.getByText(/cobrança única, por 26 de 31 dias/)).toBeInTheDocument();
-  expect(screen.getByText('20/01/2027')).toBeInTheDocument();
-  expect(screen.getByText(/89,89/)).toBeInTheDocument();
+test('oferta mostra o valor de hoje do servidor e nunca o total da assinatura', () => {
+  const { container } = render(<WeperConnectOffer addon={offer} />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Mais vendas. Menos trabalho. Tudo conectado.' })).toBeInTheDocument();
+  const card = screen.getByRole('complementary', { name: 'Contratar o Weper Connect' });
+  expect(within(card).getByText(/^R\$\s19,99$/)).toBeInTheDocument();
+  expect(within(card).getByText(/^R\$\s16,77$/)).toBeInTheDocument();
+  expect(within(card).getByText(/0,67 por dia/)).toBeInTheDocument();
+  expect(within(card).getByText('Pague apenas pelos dias restantes da sua assinatura.')).toBeInTheDocument();
+  expect(within(card).getByText('Acesso até 20/01/2027.')).toBeInTheDocument();
+  expect(container).not.toHaveTextContent('89,89');
+  expect(container).not.toHaveTextContent('69,90');
   expect(axios.post).not.toHaveBeenCalled();
+});
+
+test('valor integral não explica proporcionalidade', () => {
+  render(<WeperConnectOffer addon={{ ...offer, quote: { ...offer.quote, amount: 19.99, remainingDays: 31 } }} />);
+  expect(screen.getByRole('button', { name: /Ativar agora por R\$\s19,99/ })).toBeInTheDocument();
+  expect(screen.queryByText(/dias restantes/)).not.toBeInTheDocument();
+});
+
+test('os exemplos são só demonstração: sem links nem chamadas à API', () => {
+  render(<WeperConnectOffer addon={offer} />);
+  expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  expect(screen.getAllByRole('img', { name: /Exemplo de conversa no WhatsApp/ })).toHaveLength(4);
+  expect(axios.get).not.toHaveBeenCalled();
+  expect(axios.post).not.toHaveBeenCalled();
+});
+
+test('a conversa acontece sozinha, pausa e não deixa temporizador ao sair', () => {
+  jest.useFakeTimers();
+  window.IntersectionObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  const messages = [{ from: 'client', text: 'Oi', time: '19:32' }, { from: 'store', text: 'Olá!', time: '19:32' }];
+  const next = () => act(() => { jest.runOnlyPendingTimers(); });
+  try {
+    const { container, rerender, unmount } = render(<WhatsAppConversationPreview conversation={{ messages }} playing />);
+    const bubbles = () => container.querySelectorAll('.cx-chat__bubble').length;
+    expect(bubbles()).toBe(0);
+    next();
+    expect(container.querySelector('.cx-chat__input b')).toHaveTextContent('Oi');
+    next();
+    expect(bubbles()).toBe(1);
+    next();
+    expect(screen.getByText('digitando...')).toBeInTheDocument();
+    rerender(<WhatsAppConversationPreview conversation={{ messages }} playing={false} />);
+    expect(jest.getTimerCount()).toBe(0);
+    rerender(<WhatsAppConversationPreview conversation={{ messages }} playing />);
+    next();
+    expect(bubbles()).toBe(2);
+    for (let i = 0; i < 4; i += 1) next();
+    expect(bubbles()).toBe(0);
+    unmount();
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    delete window.IntersectionObserver;
+    jest.useRealTimers();
+  }
+});
+
+test('sem animação no aparelho, a Cozinha de exemplo fica parada e completa', () => {
+  const { container } = render(<WeperConnectOffer addon={offer} />);
+  expect(screen.getByRole('img', { name: /tela de Cozinha/ })).toBeInTheDocument();
+  expect(container.querySelectorAll('.cx-order')).toHaveLength(6);
+  const pause = screen.getAllByRole('button', { name: 'Pausar demonstração' });
+  fireEvent.click(pause[0]);
+  expect(screen.getAllByRole('button', { name: 'Continuar demonstração' })).toHaveLength(2);
+});
+
+test('chamada final e barra do celular usam a mesma contratação do card', async () => {
+  axios.post.mockResolvedValue({ data: offer });
+  render(<WeperConnectOffer addon={offer} onChange={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Quero ativar o Weper Connect' }));
+  await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+  expect(axios.post).toHaveBeenLastCalledWith(
+    '/api/billing/addons/WEPER_CONNECT/contract',
+    { mode: 'NOW', accepted: true, expectedAmount: 16.77 },
+  );
+});
+
+test('incluir na renovação confirma ao servidor o total, sem exibi-lo na página', async () => {
+  const scheduled = {
+    ...offer, quote: { available: false }, renewal: { ...offer.renewal, available: false }, contract: { status: 'PENDING_PAYMENT' },
+  };
+  axios.post.mockResolvedValue({ data: scheduled });
+  const onChange = jest.fn();
+  const { rerender } = render(<WeperConnectOffer addon={offer} onChange={onChange} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Incluir só na próxima renovação' }));
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith(scheduled));
+  expect(axios.post).toHaveBeenCalledWith(
+    '/api/billing/addons/WEPER_CONNECT/contract',
+    { mode: 'RENEWAL', accepted: true, expectedAmount: 89.89 },
+  );
+  rerender(<WeperConnectOffer addon={scheduled} onChange={onChange} />);
+  expect(screen.getByText(/entra na sua próxima renovação, em 20\/01\/2027/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Ativar agora|Incluir só/ })).not.toBeInTheDocument();
+});
+
+test('sem os valores do servidor, avisa e permite consultar de novo', () => {
+  const refresh = jest.fn();
+  window.addEventListener('weper:addon-changed', refresh);
+  render(<WeperConnectOffer addon={{ ...offer, quote: null, renewal: null }} />);
+  expect(screen.getByText(/Não foi possível consultar o valor de hoje/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Ativar agora/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar de novo' }));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  window.removeEventListener('weper:addon-changed', refresh);
 });
 
 test('ativar confirma o valor exibido e abre o Pix avulso', async () => {
@@ -75,7 +176,7 @@ test('ativar confirma o valor exibido e abre o Pix avulso', async () => {
   axios.get.mockResolvedValue({ data: waiting });
   const onChange = jest.fn();
   const { rerender } = render(<WeperConnectOffer addon={offer} onChange={onChange} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ativar Weper Connect' }));
+  fireEvent.click(screen.getByRole('button', { name: /Ativar agora por/ }));
   await waitFor(() => expect(onChange).toHaveBeenCalledWith(waiting));
   expect(axios.post).toHaveBeenCalledWith(
     '/api/billing/addons/WEPER_CONNECT/contract',
@@ -90,14 +191,14 @@ test('ativar confirma o valor exibido e abre o Pix avulso', async () => {
 test('erro na contratação mostra a mensagem do servidor e não abre pagamento', async () => {
   axios.post.mockRejectedValue({ response: { data: { message: 'O valor mudou. Confira antes de continuar.' } } });
   render(<WeperConnectOffer addon={offer} onChange={jest.fn()} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Ativar Weper Connect' }));
-  expect(await screen.findByText('O valor mudou. Confira antes de continuar.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Ativar agora por/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('O valor mudou. Confira antes de continuar.');
   expect(screen.queryByText('Gerando pagamento...')).not.toBeInTheDocument();
 });
 
 test('abaixo do mínimo só oferece incluir na próxima renovação', () => {
   render(<WeperConnectOffer addon={{ ...offer, quote: { available: false, belowMinimum: true, unavailableReason: 'Faltam poucos dias.' } }} />);
-  expect(screen.queryByRole('button', { name: 'Ativar Weper Connect' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Ativar agora/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Incluir só na próxima renovação' })).toBeInTheDocument();
 });
 

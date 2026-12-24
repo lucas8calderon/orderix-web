@@ -26,6 +26,8 @@ export const FEATURES = 'Automação de WhatsApp e integração com iFood, 99Foo
 /** 99Food e Keeta dependem da liberação de cada plataforma. Dito antes da compra. */
 export const CHANNEL_NOTE = 'Cada aplicativo de entrega entra em funcionamento conforme a liberação da própria plataforma.';
 
+export const REVIEW_TEXT = 'Recebemos seu pagamento e estamos conferindo a ativação. Nossa equipe acompanha.';
+
 const OFFER_SEEN_KEY = 'weper.connectRenewalOffer';
 
 export function renewalOfferSeen() {

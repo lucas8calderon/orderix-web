@@ -18,11 +18,15 @@ import { useOnboarding } from './onboarding/useOnboarding';
 import { useSchedulingMode } from './encomendas/useSchedulingMode';
 import { SCHEDULING_MODES } from '../../services/orderSchedule';
 import { useWeperConnect } from '../../services/addonService';
-import { WeperConnectOffer } from '../billing/addons/WeperConnectOffer';
+import { ConnectOfferSkeleton } from '../billing/addons/ConnectOfferSkeleton';
 import weperLogo from '../../assets/images/weper-logo.png';
 import weperMark from '../../assets/images/weper-mark-w.png';
 import './Workspace.css';
 import './WorkspaceRebrand.css';
+
+/** Só baixa para quem vê a oferta. */
+const WeperConnectOffer = React.lazy(() => import('../billing/addons/WeperConnectOffer')
+  .then((module) => ({ default: module.WeperConnectOffer })));
 
 const GROUPS = [
   { label: 'Visão geral', slugs: ['dashboard'] },
@@ -168,11 +172,13 @@ export default function Dashboard() {
         <React.Suspense fallback={<ScreenLoading />}>
           {connectScreen && connect.loading ? <ScreenLoading /> : null}
           {showOffer ? (
-            <WeperConnectOffer
-              addon={connect.addon}
-              onChange={connect.setAddon}
-              onBrowse={() => setBrowseConnect(selectedItem.slug)}
-            />
+            <React.Suspense fallback={<ConnectOfferSkeleton />}>
+              <WeperConnectOffer
+                addon={connect.addon}
+                onChange={connect.setAddon}
+                onBrowse={() => setBrowseConnect(selectedItem.slug)}
+              />
+            </React.Suspense>
           ) : null}
           {Screen && !showOffer && !(connectScreen && connect.loading) ? <Screen {...screenProps[selectedItem.slug]} /> : null}
         </React.Suspense>
