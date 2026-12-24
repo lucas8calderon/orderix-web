@@ -34,7 +34,7 @@ describe('channel charge timing', () => {
   });
 
   it('preserva a adquirente da maquininha e não confunde Point com Mercado Pago online', () => {
-    ['GETNET', 'STONE', 'CIELO', 'MERCADOPAGO_POS'].forEach((id) => {
+    ['GETNET', 'STONE', 'CIELO', 'MERCADOPAGO_POS', 'PAGBANK_POS'].forEach((id) => {
       expect(toPaymentUi({ defaultProvider: id, waiterPaymentEnabled: true }).counterPaymentMode)
         .toBe('INTEGRATED_PAYMENT');
       expect(toPaymentUi({ counterPaymentMode: 'INTEGRATED_PAYMENT', counterPaymentProvider: id }).counterPaymentProvider)

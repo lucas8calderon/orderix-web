@@ -66,6 +66,7 @@ export const TERMINAL_PROVIDER_LABELS = {
   STONE: 'Stone',
   CIELO: 'Cielo',
   MERCADOPAGO_POS: 'Mercado Pago Point',
+  PAGBANK_POS: 'PagBank Moderninha',
 };
 
 export const QUICK_SALE_PROVIDERS = [...Object.keys(TERMINAL_PROVIDER_LABELS), 'INFINITEPAY'];

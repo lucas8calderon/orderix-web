@@ -27,6 +27,7 @@ export const CHARGE_PROVIDER_OPTIONS = [
   { id: 'STONE', label: 'Stone' },
   { id: 'CIELO', label: 'Cielo' },
   { id: 'MERCADOPAGO_POS', label: 'Mercado Pago Point' },
+  { id: 'PAGBANK_POS', label: 'PagBank Moderninha' },
 ];
 
 export function toChargeProvider(value) {
