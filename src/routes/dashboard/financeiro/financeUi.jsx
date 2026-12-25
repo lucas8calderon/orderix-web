@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, Stack, TextField } from '@mui/material';
 import { formatCurrency } from '../../../services/accessControl';
 import { apiErrorMessage } from '../../../services/deliveryRouteApi';
@@ -87,6 +87,7 @@ export function FormDialog({ title, submitLabel = 'Salvar', danger = false, disa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const key = useRef(null);
+  const titleId = useId();
   if (!key.current) key.current = newKey();
 
   const submit = async (event) => {
@@ -106,9 +107,9 @@ export function FormDialog({ title, submitLabel = 'Salvar', danger = false, disa
   };
 
   return (
-    <Dialog open fullWidth PaperProps={{ sx: { maxWidth: 560 } }} onClose={busy ? undefined : onClose} aria-labelledby="finance-dialog">
+    <Dialog open fullWidth PaperProps={{ sx: { maxWidth: 560 } }} onClose={busy ? undefined : onClose} aria-labelledby={titleId}>
       <form onSubmit={submit} noValidate>
-        <DialogTitle id="finance-dialog">{title}</DialogTitle>
+        <DialogTitle id={titleId}>{title}</DialogTitle>
         <DialogContent>
           <Stack spacing={2.5} sx={{ pt: 1 }}>
             {children}

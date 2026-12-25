@@ -4,7 +4,9 @@ import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Toolt
 import { Loading } from '../../../commons/components/Loading';
 import { getBreakEven, getDre, getEvolution, getInsights } from '../../../services/finance';
 import { formatDay } from '../dashboard-gerencial/dashboardPeriod';
-import { compact, LoadError, money, MoneyField, Panel, percent, Stat, useLoad } from './financeUi';
+import { saveStoreGoal } from '../dashboard-gerencial/service/dashboardService';
+import { Goals, Recap } from './Goals';
+import { compact, FormDialog, LoadError, money, MoneyField, Panel, percent, Stat, useLoad } from './financeUi';
 
 const monthName = (month) => new Date(`${month}T12:00:00Z`).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', '');
 
@@ -37,6 +39,8 @@ function MonthTooltip({ active, payload }) {
 
 function BreakEven() {
   const [profit, setProfit] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [adopted, setAdopted] = useState(null);
   const { data, error, reload } = useLoad(() => getBreakEven(profit), String(profit));
   if (error) return <LoadError message={error} onRetry={reload} />;
   if (!data) return null;
@@ -61,10 +65,23 @@ function BreakEven() {
           <div className="finance-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reached} aria-label="Ponto de equilíbrio alcançado"><span style={{ width: `${reached}%` }} /></div>
           <div className="finance-goal">
             <MoneyField size="small" label="Lucro desejado no mês" value={profit} onChange={setProfit} sx={{ maxWidth: 220 }} />
-            {Number(profit) > 0 && <p>Para isso, a loja precisa faturar cerca de <strong>{money(data.suggestedGoal)}</strong>. Sua meta atual não foi alterada.</p>}
+            {Number(profit) > 0 && <p>Para isso, a loja precisa faturar cerca de <strong>{money(data.suggestedGoal)}</strong>.</p>}
+            {Number(profit) > 0 && Number(data.suggestedGoal) > 0 && (adopted === data.suggestedGoal
+              ? <p>Meta de faturamento salva.</p>
+              : <Button size="small" onClick={() => setAsking(true)}>Usar como meta de faturamento</Button>)}
           </div>
           {!data.complete && <p className="finance-note">Estimativa parcial: faltam custos ou taxas, então o valor real tende a ser maior.</p>}
         </>
+      )}
+      {asking && (
+        <FormDialog
+          title="Usar como meta de faturamento"
+          submitLabel="Salvar meta"
+          onClose={() => setAsking(false)}
+          onSubmit={async () => { await saveStoreGoal(Number(data.suggestedGoal)); setAdopted(data.suggestedGoal); }}
+        >
+          <p className="finance-dialog-text">A meta mensal do painel passa a ser {money(data.suggestedGoal)}, no lugar da atual, e vale até você mudar.</p>
+        </FormDialog>
       )}
     </Panel>
   );
@@ -124,6 +141,7 @@ export function Summary({ onGo }) {
         </Panel>
         <BreakEven />
       </div>
+      <div className="finance-columns"><Goals /><Recap /></div>
     </>
   );
 }

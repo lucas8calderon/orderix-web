@@ -44,6 +44,14 @@ export const getRates = () => read('/rates');
 export const saveRate = (body) => put('/rates', body);
 export const getCosts = () => read('/costs');
 export const saveCosts = (body) => put('/costs', body);
+export const getIngredients = () => read('/ingredients');
+export const saveIngredient = (id, body) => (id ? put(`/ingredients/${id}`, body) : post('/ingredients', body));
+export const deleteIngredient = (id) => axios.delete(`${root}/ingredients/${id}`).then((response) => response.data);
+const recipeOf = (productId, variationId) => (variationId ? { productId, variationId } : { productId });
+export const getRecipe = (productId, variationId) => read('/recipes', recipeOf(productId, variationId));
+export const saveRecipe = (body) => put('/recipes', body);
+export const deleteRecipe = (productId, variationId) => axios.delete(`${root}/recipes`, { params: recipeOf(productId, variationId) })
+  .then((response) => response.data);
 
 /** `params` é o mesmo do dashboard: { period } ou { period, from, to }. */
 export const getDre = (params) => read('/dre', params);
@@ -52,6 +60,9 @@ export const getChannels = (params) => read('/channels', params);
 export const getProducts = (params) => read('/products', params);
 export const getBreakEven = (profit) => read('/break-even', profit ? { profit } : undefined);
 export const getInsights = () => read('/insights');
+export const getGoals = () => read('/goals');
+export const saveGoal = (body) => put('/goals', body);
+export const getRecap = (month) => read('/recap', { month });
 
 export async function downloadReport(report, params) {
   const { data } = await axios.get(`${root}/export/${report}`, { params, responseType: 'blob' });
