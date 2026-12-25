@@ -178,12 +178,12 @@ test('ficha técnica soma insumos com perda e rendimento antes de salvar', async
   const type = (label, value) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
   const submit = within(dialog).getByRole('button', { name: 'Salvar' });
   pick('Insumo 1', 'Carne');
-  type('Quantidade 1', '160');
+  type('Qtd. 1', '160');
   type('Perda 1', '20');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar insumo' }));
   expect(submit).toBeDisabled();
   pick('Insumo 2', 'Pão');
-  type('Quantidade 2', '1');
+  type('Qtd. 2', '1');
   expect(within(dialog).getByText(/9,50/)).toBeInTheDocument();
   fireEvent.click(submit);
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -230,7 +230,9 @@ test('meta de faturamento sugerida só é gravada depois de confirmar', async ()
   saveStoreGoal.mockResolvedValue({});
   open();
   fireEvent.change(await screen.findByLabelText('Lucro desejado no mês'), { target: { value: '5000,00' } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Usar como meta de faturamento' }));
+  // Enquanto recalcula, o valor na tela ainda é o anterior: não pode ser salvo.
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Usar como meta de faturamento' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Usar como meta de faturamento' }));
   expect(saveStoreGoal).not.toHaveBeenCalled();
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Salvar meta' }));
   await waitFor(() => expect(saveStoreGoal).toHaveBeenCalledWith(27272.73));

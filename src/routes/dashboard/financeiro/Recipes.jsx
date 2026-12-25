@@ -164,7 +164,7 @@ function RecipeForm({ row, recipe, ingredients, onIngredients, onClose, onSaved 
                 </TextField>
                 <TextField
                   size="small"
-                  label={`Quantidade ${number}`}
+                  label={`Qtd. ${number}`}
                   value={item.quantity}
                   error={item.quantity !== '' && !parseQuantity(item.quantity)}
                   inputProps={{ inputMode: 'decimal' }}
