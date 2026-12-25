@@ -27,7 +27,7 @@ export default function DeliveryStoreHeader({
   const typeLabel = storeTypeLabel(catalog);
   const openArea = servesAllNeighborhoods(catalog);
   const fee = openArea ? allNeighborhoodsFee(catalog) : Number(catalog.deliveryFee || 0);
-  const distancePricing = catalog.pricingMethod === 'BY_RADIUS';
+  const distancePricing = catalog.pricingMethod === 'BY_RADIUS' || catalog.ifoodFreight === true;
   const showFee = offersDelivery(fulfillmentModes)
     && !distancePricing
     && !catalog.usesNeighborhoodPricing

@@ -183,6 +183,7 @@ export default function PublicDelivery() {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkout, setCheckout] = useState(emptyCheckout);
   const [distanceQuote, setDistanceQuote] = useState(null);
+  const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [quotingDistance, setQuotingDistance] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -508,6 +509,13 @@ export default function PublicDelivery() {
   }, [checkoutOpen, checkout.fulfillment, checkout.addressId, checkout.postalCode]);
 
   const distancePricing = catalog?.pricingMethod === 'BY_RADIUS';
+  // Loja que usa o entregador iFood: o frete vem do iFood pelo endereço, em qualquer forma de cobrança.
+  const ifoodFreight = catalog?.ifoodFreight === true;
+  const quotedPricing = distancePricing || ifoodFreight;
+  // O iFood não respondeu: vale a taxa que a loja configurou.
+  const storeFeeQuote = distanceQuote?.status === 'STORE_FEE';
+  const freightQuoted = distanceQuote?.status === 'AVAILABLE';
+  const freightReady = freightQuoted || storeFeeQuote;
   const distanceAddressKey = [
     cepDigits(checkout.postalCode),
     checkout.street.trim(),
@@ -518,7 +526,7 @@ export default function PublicDelivery() {
   ].join('|');
 
   useEffect(() => {
-    if (!checkoutOpen || !distancePricing || checkout.fulfillment !== 'DELIVERY') {
+    if (!checkoutOpen || !quotedPricing || checkout.fulfillment !== 'DELIVERY') {
       return undefined;
     }
     const complete = isValidCep(checkout.postalCode)
@@ -563,7 +571,8 @@ export default function PublicDelivery() {
     };
   }, [
     checkoutOpen,
-    distancePricing,
+    quotedPricing,
+    quoteAttempt,
     checkout.fulfillment,
     distanceAddressKey,
     checkout.complement,
@@ -614,10 +623,10 @@ export default function PublicDelivery() {
   const promoBanners = useMemo(() => collectPromoBanners(catalog), [catalog]);
   const openArea = servesAllNeighborhoods(catalog);
   const flatFee = allNeighborhoodsFee(catalog);
-  const distanceFee = distancePricing && distanceQuote?.status === 'AVAILABLE'
+  const distanceFee = quotedPricing && freightQuoted
     ? Number(distanceQuote.deliveryFee || 0)
     : null;
-  const quotedFee = distancePricing
+  const quotedFee = quotedPricing && !storeFeeQuote
     ? (distanceFee ?? 0)
     : openArea
       ? flatFee
@@ -795,15 +804,16 @@ export default function PublicDelivery() {
     if (!customer) return 'Entre ou crie uma conta para continuar.';
     if (!checkout.customerName.trim()) return 'Informe o nome.';
     if (!isValidBrazilianPhone(checkout.customerPhone)) return 'Informe um telefone válido.';
-    if (deliverySelected && distancePricing) {
-      if (quotingDistance) return 'Calculando a taxa de entrega...';
-      if (distanceQuote?.status !== 'AVAILABLE') {
-        return distanceQuote?.message || 'Calcule a taxa de entrega antes de confirmar.';
-      }
-    } else if (deliverySelected && catalog?.usesNeighborhoodPricing && !hasServiceNeighborhood(catalog, serviceAddress)) {
+    if (deliverySelected && !distancePricing && catalog?.usesNeighborhoodPricing && !hasServiceNeighborhood(catalog, serviceAddress)) {
       return openArea
         ? 'Informe o endereço e o bairro antes de confirmar.'
         : 'Escolha o endereço e um bairro atendido antes de confirmar.';
+    }
+    if (deliverySelected && quotedPricing) {
+      if (quotingDistance) return 'Calculando a taxa de entrega...';
+      if (!freightReady) {
+        return distanceQuote?.message || 'Calcule a taxa de entrega antes de confirmar.';
+      }
     }
     if (deliverySelected) {
       if (!isValidCep(checkout.postalCode)) return 'Informe um CEP válido.';
@@ -854,7 +864,7 @@ export default function PublicDelivery() {
           setCheckoutError('Este bairro não está mais disponível para entrega. Escolha outro endereço.');
           return;
         }
-        if (moneyCents(match.effectiveFee) !== moneyCents(serviceAddress.effectiveFee)) {
+        if (!freightQuoted && moneyCents(match.effectiveFee) !== moneyCents(serviceAddress.effectiveFee)) {
           const next = {
             ...serviceAddress,
             neighborhood: match.name,
@@ -912,8 +922,8 @@ export default function PublicDelivery() {
             : (catalog?.usesNeighborhoodPricing && serviceAddress?.neighborhoodId
               ? Number(serviceAddress.neighborhoodId)
               : null)),
-        quoteId: deliverySelected && distancePricing ? distanceQuote?.quoteId : null,
-        expectedDeliveryFee: deliverySelected && distancePricing
+        quoteId: deliverySelected && quotedPricing ? distanceQuote?.quoteId : null,
+        expectedDeliveryFee: deliverySelected && quotedPricing && !storeFeeQuote
           ? Number(distanceQuote?.deliveryFee || 0)
           : deliverySelected && (openArea || (catalog?.usesNeighborhoodPricing && serviceAddress?.neighborhoodId))
             ? Number(openArea ? flatFee : (serviceAddress?.effectiveFee || 0))
@@ -1016,6 +1026,11 @@ export default function PublicDelivery() {
         refreshCatalogSilently();
       } else {
         setCheckoutError(err?.response?.data?.message || 'Não foi possível enviar o pedido.');
+        if (deliverySelected && err?.response?.status === 400) {
+          // O frete pode ter mudado ou vencido: busca o valor atual para a pessoa conferir antes de pagar.
+          if (quotedPricing) setQuoteAttempt((value) => value + 1);
+          else refreshCatalogSilently();
+        }
       }
     } finally {
       setSubmitting(false);
@@ -1037,6 +1052,16 @@ export default function PublicDelivery() {
       </Box>
     );
   }
+
+  let freightText = 'Informe o endereço para calcular o frete.';
+  if (quotingDistance) freightText = 'Calculando o frete...';
+  else if (freightReady) freightText = `Frete para este endereço: ${formatCurrency(totals.deliveryFee)}.`;
+  else if (distanceQuote?.message) freightText = distanceQuote.message;
+  const freightNotice = (
+    <Alert severity={freightReady ? 'success' : distanceQuote ? 'warning' : 'info'} sx={{ mb: 1.5 }}>
+      {freightText}
+    </Alert>
+  );
 
   const scheduleRows = scheduleForDisplay(catalog.schedule);
   const navCategories = query.trim() ? [] : (catalog.categories || []).filter((category) => (category.products || []).length > 0);
@@ -1174,7 +1199,7 @@ export default function PublicDelivery() {
                 <DeliveryCartPanel
                   items={cart.items}
                   totals={totals}
-                  deliveryFeeText={distancePricing ? 'Calculada no endereço' : ''}
+                  deliveryFeeText={quotedPricing ? 'Calculada no endereço' : ''}
                   closed={closed}
                   showContinue={false}
                   promoLines={fpCartLines}
@@ -1371,7 +1396,7 @@ export default function PublicDelivery() {
           <DeliveryCartPanel
             items={cart.items}
             totals={totals}
-            deliveryFeeText={distancePricing ? 'Calculada no endereço' : ''}
+            deliveryFeeText={quotedPricing ? 'Calculada no endereço' : ''}
             closed={closed}
             onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
             onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
@@ -1512,10 +1537,11 @@ export default function PublicDelivery() {
                       </div>
                       {deliveryCoverageLabel(
                         serviceAddress.neighborhood,
-                        openArea ? flatFee : serviceAddress.effectiveFee,
+                        ifoodFreight && !storeFeeQuote ? null : (openArea ? flatFee : serviceAddress.effectiveFee),
                         formatCurrency,
                       )}
                     </Alert>
+                    {ifoodFreight ? freightNotice : null}
                     <Button onClick={() => setAddressGateOpen(true)}>Trocar endereço</Button>
                   </>
                 ) : (
@@ -1526,7 +1552,7 @@ export default function PublicDelivery() {
               </Box>
             ) : (
             <>
-              {distancePricing ? (
+              {ifoodFreight ? freightNotice : distancePricing ? (
                 <Alert severity={distanceQuote?.status === 'AVAILABLE' ? 'success' : distanceQuote ? 'warning' : 'info'} sx={{ mb: 1.5 }}>
                   {quotingDistance ? 'Calculando a distância pelas ruas...' : (distanceQuote?.message || 'Informe o endereço para calcular a taxa.')}
                   {distanceQuote?.status === 'AVAILABLE'
@@ -1686,7 +1712,7 @@ export default function PublicDelivery() {
             <Box className="delivery-line">
               <span>Entrega</span>
               <span>
-                {deliverySelected && distancePricing && distanceFee == null
+                {deliverySelected && quotedPricing && !freightReady
                   ? 'A calcular'
                   : formatCurrency(totals.deliveryFee)}
               </span>
@@ -1704,7 +1730,7 @@ export default function PublicDelivery() {
           ) : null}
         </DialogContent>
         <DialogActions className="delivery-checkout-actions">
-          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting || closed || !customer || (deliverySelected && distancePricing && distanceQuote?.status !== 'AVAILABLE')} onClick={submitOrder}>
+          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting || closed || !customer || (deliverySelected && quotedPricing && !freightReady)} onClick={submitOrder}>
             {submitting ? 'Enviando...' : 'Confirmar pedido'}
           </Button>
           <Button className="delivery-checkout-back" onClick={() => setCheckoutOpen(false)}>Voltar</Button>

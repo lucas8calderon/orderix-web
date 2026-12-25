@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import axios from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import PublicDelivery from './PublicDelivery';
-import { createDeliveryOrder, getDeliveryCatalog } from '../../services/deliveryService';
+import { createDeliveryOrder, getDeliveryCatalog, quoteDeliveryDistance } from '../../services/deliveryService';
 import { readCart } from '../../services/deliveryCart';
 import { createDeliveryCustomerAddress, listDeliveryCustomerAddresses } from '../../services/deliveryCustomerService';
 import { listPublicNeighborhoods } from '../../services/deliveryNeighborhoodService';
@@ -18,6 +18,7 @@ import {
 jest.mock('../../services/deliveryService', () => ({
   getDeliveryCatalog: jest.fn(),
   createDeliveryOrder: jest.fn(),
+  quoteDeliveryDistance: jest.fn(),
 }));
 
 jest.mock('../../services/deliveryCustomerService', () => ({
@@ -553,6 +554,61 @@ describe('PublicDelivery', () => {
     expect(await screen.findByRole('heading', { name: /onde você quer receber/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /não encontrou seu bairro/i })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /^bairro$/i })).toBeInTheDocument();
+  });
+
+  describe('frete do iFood', () => {
+    beforeEach(() => {
+      seedCustomerSession();
+      quoteDeliveryDistance.mockReset();
+      createDeliveryOrder.mockReset();
+      listDeliveryCustomerAddresses.mockResolvedValue({
+        data: [{
+          id: 9, street: 'Avenida Paulista', number: '1000', neighborhood: 'Centro', neighborhoodId: 4,
+          effectiveFee: 8.5, postalCode: '01310100', city: 'São Paulo', state: 'SP', isDefault: true,
+        }],
+      });
+      listPublicNeighborhoods.mockResolvedValue({
+        data: [{ id: 4, name: 'Centro', city: 'São Paulo', state: 'SP', effectiveFee: 8.5 }],
+      });
+      getDeliveryCatalog.mockResolvedValue({
+        data: {
+          ...closedCatalog, open: true, acceptingOrders: true, usesNeighborhoodPricing: true, ifoodFreight: true,
+        },
+      });
+    });
+
+    it('soma o preço do iFood ao total e envia a cotação; se o preço muda, mostra o novo', async () => {
+      quoteDeliveryDistance
+        .mockResolvedValueOnce({ data: { quoteId: 'q1', status: 'AVAILABLE', deliveryFee: 13.99 } })
+        .mockResolvedValueOnce({ data: { quoteId: 'q2', status: 'AVAILABLE', deliveryFee: 16.49 } });
+      createDeliveryOrder.mockRejectedValue({
+        response: { status: 400, data: { message: 'A taxa de entrega mudou.' } },
+      });
+      renderDelivery();
+      await openCheckoutFromMenu();
+      expect(await screen.findByText(/Frete para este endereço: R\$\s13,99/, {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(screen.queryByText(/8,50/)).not.toBeInTheDocument();
+      expect(screen.getAllByText(/R\$\s15,49/).length).toBeGreaterThan(0);
+
+      await userEvent.click(screen.getByRole('button', { name: /confirmar pedido/i }));
+      await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalled());
+      expect(createDeliveryOrder.mock.calls[0][1]).toMatchObject({
+        quoteId: 'q1', expectedDeliveryFee: 13.99, neighborhoodId: 4,
+      });
+      expect(await screen.findByText('A taxa de entrega mudou.')).toBeInTheDocument();
+      expect(await screen.findByText(/Frete para este endereço: R\$\s16,49/, {}, { timeout: 4000 })).toBeInTheDocument();
+    });
+
+    it('sem resposta do iFood, cobra a taxa da loja', async () => {
+      quoteDeliveryDistance.mockResolvedValue({ data: { quoteId: 'q3', status: 'STORE_FEE' } });
+      createDeliveryOrder.mockRejectedValue({ response: { status: 500, data: {} } });
+      renderDelivery();
+      await openCheckoutFromMenu();
+      expect(await screen.findByText(/Frete para este endereço: R\$\s8,50/, {}, { timeout: 4000 })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /confirmar pedido/i }));
+      await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalled());
+      expect(createDeliveryOrder.mock.calls[0][1]).toMatchObject({ quoteId: 'q3', expectedDeliveryFee: 8.5 });
+    });
   });
 
   it('mostra a taxa única e aceita bairro fora da lista', async () => {

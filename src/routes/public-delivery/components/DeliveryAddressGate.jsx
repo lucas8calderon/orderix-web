@@ -69,6 +69,8 @@ export default function DeliveryAddressGate({
   addresses = [],
   initial = null,
 }) {
+  // Frete cotado pelo endereço: a taxa do bairro não é a que o cliente paga.
+  const quotedFreight = catalog?.ifoodFreight === true;
   const [form, setForm] = useState(emptyForm);
   const [neighborhoods, setNeighborhoods] = useState([]);
   const [areasReady, setAreasReady] = useState(false);
@@ -297,12 +299,12 @@ export default function DeliveryAddressGate({
       <DialogContent>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           {openArea
-            ? 'Informe o endereço. Se o bairro não estiver na lista, escreva o nome. A taxa é a mesma em qualquer bairro.'
+            ? `Informe o endereço. Se o bairro não estiver na lista, escreva o nome.${quotedFreight ? '' : ' A taxa é a mesma em qualquer bairro.'}`
             : 'Escolha o bairro onde o endereço realmente fica. A lista mostra somente os bairros ativos desta loja nesta cidade e UF.'}
         </Typography>
         {openArea ? (
           <Alert severity="info" sx={{ mb: 2 }}>
-            {allNeighborhoodsFeeLabel(flatFee, formatCurrency)}
+            {allNeighborhoodsFeeLabel(quotedFreight ? null : flatFee, formatCurrency)}
           </Alert>
         ) : null}
         {addresses.length > 0 ? (
@@ -425,8 +427,7 @@ export default function DeliveryAddressGate({
             return (
               <li {...props} key={item.id}>
                 {item.name}
-                {' · '}
-                {Number(itemFee) === 0 ? 'Entrega grátis' : formatCurrency(itemFee)}
+                {quotedFreight ? null : ` · ${Number(itemFee) === 0 ? 'Entrega grátis' : formatCurrency(itemFee)}`}
               </li>
             );
           }}
@@ -453,7 +454,7 @@ export default function DeliveryAddressGate({
               setCustomNeighborhood(event.target.value);
               setForm((prev) => ({ ...prev, neighborhoodId: '', addressId: '' }));
             }}
-            helperText="Use quando o bairro não aparecer na lista. A taxa não muda."
+            helperText={`Use quando o bairro não aparecer na lista.${quotedFreight ? '' : ' A taxa não muda.'}`}
             sx={{ mb: 1.5 }}
           />
         ) : null}
@@ -461,7 +462,7 @@ export default function DeliveryAddressGate({
           <Alert severity="success" sx={{ mb: 1.5 }}>
             {deliveryCoverageLabel(
               selected ? selected.name : customNeighborhood.trim(),
-              openArea ? flatFee : selected.effectiveFee,
+              quotedFreight ? null : (openArea ? flatFee : selected.effectiveFee),
               formatCurrency,
             )}
           </Alert>

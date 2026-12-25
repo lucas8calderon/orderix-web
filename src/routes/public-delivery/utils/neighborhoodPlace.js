@@ -52,7 +52,9 @@ export function effectiveNeighborhoodFee(mode, registeredFee, freeDelivery, open
   return registered / 100;
 }
 
+/** Taxa nula: o preço depende do endereço e aparece no checkout. */
 export function allNeighborhoodsFeeLabel(fee, formatCurrency) {
+  if (fee === null) return 'Entregamos em qualquer bairro. A taxa é calculada pelo endereço.';
   if (moneyCents(fee) === 0) {
     return 'Entregamos em qualquer bairro. A entrega é grátis.';
   }
@@ -63,6 +65,7 @@ export function allNeighborhoodsFeeLabel(fee, formatCurrency) {
 export function deliveryCoverageLabel(neighborhood, fee, formatCurrency) {
   const name = String(neighborhood || '').trim();
   if (!name) return '';
+  if (fee === null) return `Entregamos em ${name}`;
   if (moneyCents(fee) === 0) {
     return `Entregamos em ${name} • Entrega grátis`;
   }
