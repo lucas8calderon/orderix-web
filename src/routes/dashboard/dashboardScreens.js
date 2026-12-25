@@ -6,6 +6,7 @@ const named = (loader, name) => () => loader().then((module) => ({ default: modu
 const LOADERS = {
   dashboard: named(() => import('./dashboard-gerencial/DashboardGerencial'), 'DashboardGerencial'),
   crescimento: () => import('./growth/GrowthCenter'),
+  financeiro: () => import('./financeiro/Financeiro'),
   colaboradores: named(() => import('./employees/Employees'), 'Employees'),
   produtos: named(() => import('./menu/Menu'), 'Menu'),
   estoque: () => import('./inventory/Inventory'),

@@ -17,6 +17,7 @@ import HelpMenu from './onboarding/HelpMenu';
 import { useOnboarding } from './onboarding/useOnboarding';
 import { useSchedulingMode } from './encomendas/useSchedulingMode';
 import { useGrowthStatus } from './growth/useGrowthStatus';
+import { useFinanceStatus } from './financeiro/useFinanceStatus';
 import { SCHEDULING_MODES } from '../../services/orderSchedule';
 import { useWeperConnect } from '../../services/addonService';
 import { trackGrowth } from '../../services/growthService';
@@ -33,7 +34,7 @@ const WeperConnectOffer = React.lazy(() => import('../billing/addons/WeperConnec
 const GROUPS = [
   { label: 'Visão geral', slugs: ['dashboard', 'crescimento'] },
   { label: 'Operação', slugs: ['atendimento', 'encomendas', 'cozinha', 'garcom'] },
-  { label: 'Gestão', slugs: ['produtos', 'estoque', 'colaboradores'] },
+  { label: 'Gestão', slugs: ['financeiro', 'produtos', 'estoque', 'colaboradores'] },
   { label: 'Marketing e Vendas', slugs: ['marketing', 'fidelizacao', 'primeira-compra', 'whatsapp'] },
   { label: 'Sistema', slugs: ['integracoes', 'configuracoes'] },
 ];
@@ -59,8 +60,11 @@ export default function Dashboard() {
   const showScheduling = schedulingMode ? schedulingMode !== SCHEDULING_MODES.READY_ONLY : section === 'encomendas';
   const growthOn = useGrowthStatus(allowedItems.some((item) => item.slug === 'crescimento'));
   const showGrowth = growthOn ?? section === 'crescimento';
+  const financeOn = useFinanceStatus(allowedItems.some((item) => item.slug === 'financeiro'));
+  const showFinance = financeOn ?? section === 'financeiro';
   const visibleItems = allowedItems.filter((item) => (item.slug !== 'encomendas' || showScheduling)
-    && (item.slug !== 'crescimento' || showGrowth));
+    && (item.slug !== 'crescimento' || showGrowth)
+    && (item.slug !== 'financeiro' || showFinance));
   const connect = useWeperConnect(allowedItems.some((item) => CONNECT_SLUGS.includes(item.slug)));
   // Consulta do que ficou salvo. As alterações continuam bloqueadas no servidor.
   const [browseConnect, setBrowseConnect] = React.useState('');
