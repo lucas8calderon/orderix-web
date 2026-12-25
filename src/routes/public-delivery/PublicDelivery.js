@@ -66,6 +66,9 @@ import DeliveryCartBar from './components/DeliveryCartBar';
 import DeliveryCartPanel from './components/DeliveryCartPanel';
 import DeliveryCategoryNav from './components/DeliveryCategoryNav';
 import DeliveryFeaturedRow from './components/DeliveryFeaturedRow';
+import DeliveryRecommendations from './components/DeliveryRecommendations';
+import { useRecommendations } from './hooks/useRecommendations';
+import { needsChoices } from './utils/recommendations';
 import DeliveryMenuSearch from './components/DeliveryMenuSearch';
 import DeliveryMenuSkeleton from './components/DeliveryMenuSkeleton';
 import DeliveryProductCard from './components/DeliveryProductCard';
@@ -201,6 +204,9 @@ export default function PublicDelivery() {
   const [draftExtras, setDraftExtras] = useState({});
   const [draftSelections, setDraftSelections] = useState({});
   const [draftVariationId, setDraftVariationId] = useState('');
+  const [draftSource, setDraftSource] = useState(null);
+  // Produto que estava sendo montado quando o cliente abriu um recomendado: volta inteiro ao fechar.
+  const [draftParent, setDraftParent] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   // Incentivo ao pagamento online: no máximo uma vez por abertura do checkout.
@@ -689,6 +695,9 @@ export default function PublicDelivery() {
   const cartMaxQuantity = (item) => (
     productsById.get(String(item.productId))?.scheduleLeadMinutes != null ? scheduledMaxQuantity : null
   );
+  const recommended = useRecommendations({
+    slug, catalog, cartItems: cart.items, productsById, current: selected, isBlocked: productClosed,
+  });
   const cartNotice = isMixedCart(cart.items, productsById) ? MIXED_CART_NOTICE : '';
   const fpPreview = useFirstPurchasePreview(slug, Boolean(customer?.token) && firstPurchase.potentiallyEligible, {
     subtotal: totals.subtotal,
@@ -766,6 +775,8 @@ export default function PublicDelivery() {
   const openProduct = (product) => {
     if (product.isAvailable === false || product.sellable === false || productClosed(product)) return;
     setSelected(product);
+    setDraftSource(null);
+    setDraftParent(null);
     setDraftQty(1);
     setDraftObs('');
     setDraftExtras({});
@@ -774,6 +785,54 @@ export default function PublicDelivery() {
     const first = weightSteps(variations)?.options[0] || (variations.length === 1 ? variations[0] : null);
     setDraftVariationId(first ? String(first.id) : '');
   };
+
+  const closeProduct = () => {
+    const parent = draftParent;
+    setDraftParent(null);
+    setSelected(parent ? parent.selected : null);
+    if (!parent) return;
+    setDraftSource(parent.source);
+    setDraftQty(parent.qty);
+    setDraftObs(parent.obs);
+    setDraftExtras(parent.extras);
+    setDraftSelections(parent.selections);
+    setDraftVariationId(parent.variationId);
+  };
+
+  const addRecommended = (product, source) => {
+    if (needsChoices(product)) {
+      const parent = selected ? {
+        selected, source: draftSource, qty: draftQty, obs: draftObs, extras: draftExtras, selections: draftSelections, variationId: draftVariationId,
+      } : null;
+      openProduct(product);
+      setDraftSource(source);
+      setDraftParent(parent);
+      return;
+    }
+    setCart((prev) => addCartItem(prev, {
+      productId: product.id,
+      variationId: null,
+      name: product.name,
+      unitPrice: product.value,
+      quantity: 1,
+      observation: '',
+      extras: [],
+      mandatorySelections: [],
+      recommendationSource: source,
+    }));
+    recommended.added(product.id, 1, source);
+    setToast({ open: true, message: 'Adicionado ao carrinho' });
+  };
+  const cartRecommendations = (
+    <DeliveryRecommendations
+      title="Peça também 😋"
+      subtitle="Deixe seu pedido ainda mais gostoso."
+      products={recommended.forCart}
+      categoryNameByProduct={categoryNameByProduct}
+      onAdd={(product) => addRecommended(product, 'CART')}
+      onSeen={(ids) => recommended.seen(ids, 'CART')}
+    />
+  );
 
   const addSelected = () => {
     const extras = (selected.extras || [])
@@ -798,9 +857,11 @@ export default function PublicDelivery() {
       observation: draftObs.trim(),
       extras,
       mandatorySelections,
+      ...(draftSource ? { recommendationSource: draftSource } : {}),
     };
     setCart((prev) => addCartItem(prev, item));
-    setSelected(null);
+    if (draftSource) recommended.added(selected.id, draftQty, draftSource);
+    closeProduct();
     setToast({ open: true, message: 'Adicionado ao carrinho' });
   };
 
@@ -1016,11 +1077,13 @@ export default function PublicDelivery() {
         campaignSource: captureCampaignSource().source,
         ...(cartNeedsSchedule ? { scheduledDate: schedule.date, scheduledTime: schedule.time } : {}),
         items: orderItemPayload(prepared.items),
+        ...(recommended.active ? { recommendationSessionId: recommended.session() } : {}),
       };
       const idempotencyKey = (window.crypto && window.crypto.randomUUID)
         ? window.crypto.randomUUID()
         : `${Date.now()}-${Math.random()}`;
       const response = await createDeliveryOrder(slug, payload, idempotencyKey);
+      recommended.finish();
       if (payload.loyaltyRewardId) {
         selectLoyaltyReward(null);
         loyalty.reload();
@@ -1290,6 +1353,7 @@ export default function PublicDelivery() {
                   closed={cartClosed}
                   notice={cartNotice}
                   maxQuantityFor={cartMaxQuantity}
+                  recommendationSlot={cartRecommendations}
                   showContinue={false}
                   promoLines={fpCartLines}
                   totalOverride={fpApplied ? displayTotal : null}
@@ -1364,7 +1428,7 @@ export default function PublicDelivery() {
 
       <Dialog
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={closeProduct}
         fullWidth
         maxWidth="sm"
         fullScreen={isMobile}
@@ -1384,7 +1448,7 @@ export default function PublicDelivery() {
               )}
             </div>
             <DialogTitle className="delivery-sheet-title">{selected.name}</DialogTitle>
-            <DialogContent className="delivery-sheet-content">
+            <DialogContent key={selected.id} className="delivery-sheet-content">
               {selected.observation ? (
                 <Typography className="delivery-sheet-desc">{selected.observation}</Typography>
               ) : null}
@@ -1479,9 +1543,19 @@ export default function PublicDelivery() {
                   <AddIcon />
                 </IconButton>
               </Box>
+              {draftParent ? null : (
+                <DeliveryRecommendations
+                  title="Combina com"
+                  subtitle="Aproveite e complete seu pedido."
+                  products={recommended.forProduct}
+                  categoryNameByProduct={categoryNameByProduct}
+                  onAdd={(product) => addRecommended(product, 'PRODUCT_DETAILS')}
+                  onSeen={(ids) => recommended.seen(ids, 'PRODUCT_DETAILS')}
+                />
+              )}
             </DialogContent>
             <DialogActions className="delivery-sheet-actions">
-              <Button onClick={() => setSelected(null)}>Cancelar</Button>
+              <Button onClick={closeProduct}>{draftParent ? 'Voltar' : 'Cancelar'}</Button>
               <Button
                 variant="contained"
                 onClick={addSelected}
@@ -1506,6 +1580,7 @@ export default function PublicDelivery() {
             closed={cartClosed}
             notice={cartNotice}
             maxQuantityFor={cartMaxQuantity}
+            recommendationSlot={cartRecommendations}
             onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
             onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
             onClear={() => { clearCart(slug); setCart({ items: [] }); }}

@@ -27,6 +27,7 @@ import { buildCategoryTree } from '../utils/categoryTree';
 import { PricingAssistantDialog } from './PricingAssistantDialog';
 import { AvailabilitySection } from './AvailabilitySection';
 import { MadeToOrderFields } from './MadeToOrderFields';
+import { RecommendationFields, recommendationFields } from './RecommendationFields';
 import { useSchedulingMode } from '../../encomendas/useSchedulingMode';
 import { leadTimeFields, leadTimeMinutes, SCHEDULING_MODES } from '../../../../services/orderSchedule';
 import {
@@ -66,6 +67,7 @@ const emptyForm = {
   customLead: false,
   lead: { value: '', unit: 'hours' },
   madeToOrderLimit: '',
+  recommendation: recommendationFields(null),
   variations: [],
   choiceGroups: [],
   availabilityForm: availabilityFormFromApi(null, 'product', true),
@@ -192,6 +194,7 @@ export function ProductFormDialog({
         customLead: product.madeToOrderLeadMinutes != null,
         lead: leadTimeFields(product.madeToOrderLeadMinutes),
         madeToOrderLimit: product.madeToOrderDailyLimit != null ? String(product.madeToOrderDailyLimit) : '',
+        recommendation: recommendationFields(product.recommendation),
         variations: toVariationRows(product.variations),
         choiceGroups: toChoiceRows(product.mandatoryGroups),
         availabilityForm: availabilityFormFromApi(product.availability, 'product', product.isAvailable !== false),
@@ -775,6 +778,12 @@ export function ProductFormDialog({
             scheduledOnly={schedulingMode === SCHEDULING_MODES.SCHEDULED_ONLY}
           />
         ) : null}
+
+        <RecommendationFields
+          value={form.recommendation}
+          onChange={(recommendation) => setForm((prev) => ({ ...prev, recommendation }))}
+          categoryTree={categoryTree}
+        />
 
         <AvailabilitySection
           kind="product"

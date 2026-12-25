@@ -212,3 +212,12 @@ test('domingo é o sétimo dia, tipo desconhecido é ignorado e nada cita canal 
   const texts = JSON.stringify([monthSlides(month), insightCopy(center.insights[0])]);
   expect(texts).not.toMatch(/99Food|Keeta/);
 });
+
+test('venda adicional entra na retrospectiva só com dados suficientes', () => {
+  expect(monthSlides(month).some((slide) => slide.key === 'recommendations')).toBe(false);
+  const slide = monthSlides({ ...month, recap: { ...month.recap, recommendations: { revenue: 1280, orders: 42, product: 'Batata', change: 12.5 } } })
+    .find((entry) => entry.key === 'recommendations');
+  expect(slide.title).toBe('Seu mês teve um sabor especial! 🎉');
+  expect(slide.value).toBe(1280);
+  expect(slide.rows).toEqual([['Pedidos com recomendações', '42'], ['Recomendado mais vendido', 'Batata'], ['Em relação a outubro', '+12,5%']]);
+});

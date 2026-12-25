@@ -39,6 +39,7 @@ import { SubscriptionBillingCenter } from './components/SubscriptionBillingCente
 import { SettingsSectionCard } from './components/SettingsSectionCard';
 import { KitchenDisplaySettingsCard } from './components/KitchenDisplaySettingsCard';
 import { OrderAutomationSection } from './components/OrderAutomationSection';
+import { CrossSellingSection } from './components/CrossSellingSection';
 import { OrderSchedulingSection } from './components/OrderSchedulingSection';
 import './Settings.css';
 import { isDesktop } from '../../../desktop/desktopBridge';
@@ -374,11 +375,15 @@ export function Settings() {
           {deliveryCard}
           {onlineDeliveryPayments}
           <OrderAutomationSection />
+          <CrossSellingSection />
         </div>
       );
       break;
     case 'automacao':
       sectionContent = <OrderAutomationSection />;
+      break;
+    case 'venda-adicional':
+      sectionContent = <CrossSellingSection />;
       break;
     case 'cardapio':
       sectionContent = (

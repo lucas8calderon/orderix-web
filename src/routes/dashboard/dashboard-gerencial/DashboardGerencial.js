@@ -32,6 +32,7 @@ import { GrowthPrompt } from '../growth/GrowthPrompt';
 import { GrowthInsights } from '../growth/GrowthInsights';
 import { useGrowthPrompt } from '../growth/useGrowthPrompt';
 import { PeriodFilter } from './PeriodFilter';
+import { CrossSellingResults } from './CrossSellingResults';
 import { comparisonKind, DEFAULT_SELECTION, previousLabel } from './dashboardPeriod';
 import './DashboardGerencial.css';
 import { PageHeader } from '../../../commons/components/PageHeader';
@@ -493,6 +494,8 @@ export function DashboardGerencial({ onNavigate, growthEnabled = false, growthCe
           </CardContent>
         </Card>
       </Box>
+
+      <CrossSellingResults selection={selection} />
     </div>
   );
 }

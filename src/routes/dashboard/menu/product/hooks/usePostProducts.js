@@ -36,6 +36,11 @@ export const usePostProducts = () => {
       payload.madeToOrderDailyLimit = product.madeToOrderDailyLimit ?? null;
     }
 
+    // Venda adicional: sem o campo o backend mantém a recomendação atual.
+    if (product?.recommendation) {
+      payload.recommendation = product.recommendation;
+    }
+
     // Lista vazia remove todas as escolhas no backend; sem o campo, ele mantém as atuais.
     if (Array.isArray(product?.mandatoryGroups)) {
       payload.mandatoryGroups = product.mandatoryGroups;
