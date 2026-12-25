@@ -113,3 +113,16 @@ test('entregador iFood depende do aceite e salva preço máximo e preparo', asyn
   fireEvent.click(switchFor('Aceitar pedidos automaticamente'));
   await waitFor(() => expect(switchFor(DRIVER)).not.toBeChecked());
 });
+
+test('sem pagamento online, a chamada do entregador iFood não liga e mostra o motivo', async () => {
+  fetchIfoodEntregaAvailability.mockResolvedValue(true);
+  getOrderAutomation.mockResolvedValue({ ...OFF, autoAcceptOrders: true });
+  const message = 'Para usar o entregador iFood, ative antes o pagamento online (Pix ou cartão) nas entregas do delivery.';
+  updateOrderAutomation.mockRejectedValue({ response: { data: { message } } });
+  render(<OrderAutomationSection />);
+  expect(await screen.findByText(/Exige pagamento online/)).toBeInTheDocument();
+  await waitFor(() => expect(switchFor(DRIVER)).toBeEnabled());
+  fireEvent.click(switchFor(DRIVER));
+  expect(await screen.findByText(message)).toBeInTheDocument();
+  expect(switchFor(DRIVER)).not.toBeChecked();
+});

@@ -599,6 +599,24 @@ describe('PublicDelivery', () => {
       expect(await screen.findByText(/Frete para este endereço: R\$\s16,49/, {}, { timeout: 4000 })).toBeInTheDocument();
     });
 
+    it('na entrega só oferece pagamento online', async () => {
+      getDeliveryCatalog.mockResolvedValue({
+        data: {
+          ...closedCatalog, open: true, acceptingOrders: true, usesNeighborhoodPricing: true, ifoodFreight: true,
+          acceptPayOnDelivery: false, acceptPrepaidDelivery: true, onlinePixEnabled: true,
+        },
+      });
+      quoteDeliveryDistance.mockResolvedValue({ data: { quoteId: 'q4', status: 'AVAILABLE', deliveryFee: 13.99 } });
+      createDeliveryOrder.mockRejectedValue({ response: { status: 500, data: {} } });
+      renderDelivery();
+      await openCheckoutFromMenu();
+      expect(await screen.findByText(/Frete para este endereço: R\$\s13,99/, {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(screen.queryByText('Dinheiro')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /confirmar pedido/i }));
+      await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalled());
+      expect(createDeliveryOrder.mock.calls[0][1]).toMatchObject({ onlinePayment: true, paymentMethod: 'PIX' });
+    });
+
     it('sem resposta do iFood, cobra a taxa da loja', async () => {
       quoteDeliveryDistance.mockResolvedValue({ data: { quoteId: 'q3', status: 'STORE_FEE' } });
       createDeliveryOrder.mockRejectedValue({ response: { status: 500, data: {} } });

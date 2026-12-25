@@ -26,7 +26,7 @@ const OPTIONS = [
   {
     key: 'ifoodDriverAuto',
     title: 'Chamar entregador iFood automaticamente',
-    description: 'Depois do aceite, a Weper calcula o preparo e chama o entregador. No delivery da loja, o cliente paga o frete do iFood no carrinho. O iFood cobra a entrega da loja no repasse.',
+    description: 'Exige pagamento online (Pix ou cartão) ativo no delivery. As entregas passam a aceitar só pagamento online, com o frete do iFood no carrinho. Depois do pagamento, a Weper calcula o preparo e chama o entregador. O iFood cobra a entrega da loja no repasse.',
     requires: 'autoAcceptOrders',
     requiresHint: 'Ative "Aceitar pedidos automaticamente" para usar esta opção.',
     onlyIfoodDriver: true,
