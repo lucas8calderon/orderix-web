@@ -102,6 +102,7 @@ export const PATHS = {
   APP_DASHBOARD: '/app/dashboard',
   /** Meu Crescimento. No menu só da loja que participa do motor. */
   APP_CRESCIMENTO: '/app/crescimento',
+  APP_FINANCEIRO: '/app/financeiro',
   APP_ATENDIMENTO: '/app/atendimento',
   /** Agenda de encomendas. No menu só da loja que trabalha com encomendas. */
   APP_ENCOMENDAS: '/app/encomendas',
@@ -174,6 +175,7 @@ const PLATFORM_ROLES = [ROLES.MASTER, ROLES.SUPER_ADMIN];
 const STORE_ADMIN_APP_ROUTES = [
   PATHS.APP_DASHBOARD,
   PATHS.APP_CRESCIMENTO,
+  PATHS.APP_FINANCEIRO,
   PATHS.APP_ATENDIMENTO,
   PATHS.APP_ENCOMENDAS,
   PATHS.APP_PRODUTOS,
