@@ -28,6 +28,8 @@ export const CHARGE_PROVIDER_OPTIONS = [
   { id: 'CIELO', label: 'Cielo' },
   { id: 'MERCADOPAGO_POS', label: 'Mercado Pago Point' },
   { id: 'PAGBANK_POS', label: 'PagBank Moderninha' },
+  { id: 'VERO', label: 'Vero' },
+  { id: 'CLOVER', label: 'Clover (Bin, Sicredi ou Azulzinha)' },
 ];
 
 export function toChargeProvider(value) {

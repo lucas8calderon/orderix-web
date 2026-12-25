@@ -67,6 +67,8 @@ export const TERMINAL_PROVIDER_LABELS = {
   CIELO: 'Cielo',
   MERCADOPAGO_POS: 'Mercado Pago Point',
   PAGBANK_POS: 'PagBank Moderninha',
+  VERO: 'Vero',
+  CLOVER: 'Clover (Bin, Sicredi ou Azulzinha)',
 };
 
 export const QUICK_SALE_PROVIDERS = [...Object.keys(TERMINAL_PROVIDER_LABELS), 'INFINITEPAY'];
