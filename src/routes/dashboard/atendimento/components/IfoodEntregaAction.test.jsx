@@ -20,7 +20,7 @@ jest.mock('../../../../services/ifoodEntrega', () => ({
   answerShippingAddressChange: jest.fn(),
 }));
 
-const order = { id: 41, status: 'ACTIVE', deliveryFulfillment: 'DELIVERY' };
+const order = { id: 41, status: 'ACTIVE', deliveryFulfillment: 'DELIVERY', onlinePayment: true };
 
 describe('IfoodEntregaAction', () => {
   beforeEach(() => jest.clearAllMocks());
@@ -45,6 +45,16 @@ describe('IfoodEntregaAction', () => {
       { quoteId: 'q-1', preparationMinutes: 12, cardBrand: 'Visa' }));
     expect(await screen.findByText('Procurando entregador')).toBeInTheDocument();
     expect(screen.getByText('Teste')).toBeInTheDocument();
+  });
+
+  test('pedido não pago não oferece o entregador; Pix confirmado pela loja oferece', async () => {
+    fetchOrderShipping.mockResolvedValue(null);
+    const cash = { ...order, onlinePayment: false, paymentMethod: 'CASH' };
+    const { rerender } = render(<IfoodEntregaAction order={cash} />);
+    expect(await screen.findByText(/só para pedido já pago/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chamar entregador iFood/ })).not.toBeInTheDocument();
+    rerender(<IfoodEntregaAction order={{ ...cash, paymentMethod: 'PIX', manualPixStatus: 'APPROVED' }} />);
+    expect(screen.getByRole('button', { name: /Chamar entregador iFood/ })).toBeInTheDocument();
   });
 
   test('mostra o motivo quando o iFood recusa a cotação', async () => {

@@ -155,6 +155,10 @@ export function IfoodEntregaAction({ order, refreshKey = 0, fromIfood = false, c
     .filter((option) => option.method === quote?.paymentMethod && option.brand)
     .map((option) => option.brand);
 
+  // O entregador iFood não volta à loja com o dinheiro: só leva pedido já pago.
+  const unpaid = !fromIfood && !order?.onlinePayment
+    && String(order?.manualPixStatus || '').toUpperCase() !== 'APPROVED';
+
   if (!shipping && !canRequest) return null;
   // O iFood aceita uma chamada por pedido dele: depois de cancelar, recusa outra.
   const calledOnce = fromIfood && shipping?.status === 'CANCELLED';
@@ -203,7 +207,11 @@ export function IfoodEntregaAction({ order, refreshKey = 0, fromIfood = false, c
             Cancelar entregador iFood
           </Button>
         ) : null
-      ) : !canRequest || calledOnce ? null : (
+      ) : !canRequest || calledOnce ? null : unpaid ? (
+        <Typography variant="body2" color="text.secondary">
+          Entregador iFood: só para pedido já pago. Ele não volta à loja com o dinheiro.
+        </Typography>
+      ) : (
         <Button
           fullWidth
           variant="outlined"
