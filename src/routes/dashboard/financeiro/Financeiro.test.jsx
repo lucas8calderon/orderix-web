@@ -2,9 +2,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import Financeiro from './Financeiro';
 import { parsePercent } from './financeUi';
+import { parseQuantity } from './Recipes';
 import * as api from '../../../services/finance';
+import { saveStoreGoal } from '../dashboard-gerencial/service/dashboardService';
 
 jest.mock('../../../services/finance');
+jest.mock('../dashboard-gerencial/service/dashboardService');
 
 // O gráfico mede a tela, e o jsdom não tem ResizeObserver.
 window.ResizeObserver = window.ResizeObserver || class { observe() {} unobserve() {} disconnect() {} };
@@ -59,6 +62,18 @@ beforeEach(() => {
   api.getAccounts.mockResolvedValue([{ id: 1, name: 'Banco', type: 'BANK' }]);
   api.getCategories.mockResolvedValue([{ id: 6, name: 'Aluguel', group: 'Estrutura', kind: 'EXPENSE', section: 'OPERATING', custom: false }]);
   api.getSuppliers.mockResolvedValue([]);
+  api.getRates.mockResolvedValue([]);
+  api.getAudit.mockResolvedValue([]);
+  api.getCosts.mockResolvedValue([{ productId: 1, variationId: null, name: 'Burger', price: 30, cost: null, recipe: false }]);
+  api.getIngredients.mockResolvedValue([
+    { id: 5, name: 'Carne', unit: 'G', packQuantity: 5000, packPrice: 200, recipes: 1 },
+    { id: 6, name: 'Pão', unit: 'UN', packQuantity: 10, packPrice: 15, recipes: 0 },
+  ]);
+  api.getGoals.mockResolvedValue([
+    { kind: 'PROFIT', target: 5000, current: 5500, met: true }, { kind: 'NET_MARGIN', target: null, current: null, met: null },
+    { kind: 'CMV', target: 30, current: 38, met: false }, { kind: 'EXPENSES', target: 9000, current: 10000, met: null },
+  ]);
+  api.getRecap.mockResolvedValue({ month: '2026-11-01', orders: 0, grossRevenue: 0, missing: [] });
 });
 
 test('resumo avisa que o resultado é parcial e permite pular uma etapa', async () => {
@@ -148,6 +163,82 @@ test('confirma de uma vez só o que já passou da data, com os valores líquidos
   expect(api.confirmReceipts.mock.calls[0][0]).toMatchObject([
     { accountId: 1, method: 'PIX', receivedOn: '2020-01-05', amount: 99 }, { accountId: 1, method: 'DEBIT', receivedOn: '2020-01-06', amount: 59 },
   ]);
+});
+
+test('ficha técnica soma insumos com perda e rendimento antes de salvar', async () => {
+  api.getRecipe.mockResolvedValue({ productId: 1, variationId: null, yieldUnits: 1, items: [] });
+  api.saveRecipe.mockResolvedValue([{ productId: 1, variationId: null, name: 'Burger', price: 30, cost: 9.5, recipe: true }]);
+  open('cadastros');
+  fireEvent.click(await screen.findByRole('button', { name: 'Montar ficha técnica de Burger' }));
+  const dialog = await screen.findByRole('dialog');
+  const pick = (label, option) => {
+    fireEvent.mouseDown(within(dialog).getByLabelText(label));
+    fireEvent.click(screen.getByRole('option', { name: option }));
+  };
+  const type = (label, value) => fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+  const submit = within(dialog).getByRole('button', { name: 'Salvar' });
+  pick('Insumo 1', 'Carne');
+  type('Quantidade 1', '160');
+  type('Perda 1', '20');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar insumo' }));
+  expect(submit).toBeDisabled();
+  pick('Insumo 2', 'Pão');
+  type('Quantidade 2', '1');
+  expect(within(dialog).getByText(/9,50/)).toBeInTheDocument();
+  fireEvent.click(submit);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(api.saveRecipe.mock.calls[0][0]).toMatchObject({
+    productId: 1, variationId: null, yieldUnits: 1,
+    items: [{ ingredientId: 5, quantity: 160, lossPercent: 20 }, { ingredientId: 6, quantity: 1, lossPercent: 0 }],
+  });
+  // Com ficha, o custo não é mais digitado.
+  expect(await screen.findByRole('button', { name: 'Editar ficha técnica de Burger' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /custo de Burger/ })).not.toBeInTheDocument();
+}, 20000);
+
+test('insumo comprado em quilo é enviado em gramas', async () => {
+  api.saveIngredient.mockResolvedValue([]);
+  open('cadastros');
+  fireEvent.click(await screen.findByRole('button', { name: 'Editar Carne' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByLabelText('Quantidade na embalagem')).toHaveValue('5');
+  fireEvent.change(within(dialog).getByLabelText('Quantidade na embalagem'), { target: { value: '2,5' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.saveIngredient).toHaveBeenCalledWith(5, { name: 'Carne', unit: 'G', packQuantity: 2500, packPrice: 200 }));
+}, 20000);
+
+test('metas mostram a situação e não julgam dado incompleto', async () => {
+  open();
+  const row = async (name) => within((await screen.findByText(name, { selector: 'li > span' })).closest('li'));
+  expect((await row(/^Lucro no mês/)).getByText('Na meta')).toBeInTheDocument();
+  expect((await row(/^Custo das mercadorias ·|^Custo das mercadorias$/)).getByText('Acima da meta')).toBeInTheDocument();
+  expect((await row(/^Despesas operacionais/)).getByText('Dados incompletos')).toBeInTheDocument();
+}, 20000);
+
+test('retrospectiva só afirma o que a API sustentou', async () => {
+  api.getRecap.mockResolvedValue({
+    month: '2026-11-01', orders: 80, grossRevenue: 30000, missing: ['Custos dos produtos'], netResult: null,
+    topExpense: { name: 'Salários', value: 5000 }, bestChannel: null, bestProduct: null, breakEvenReached: null, cmvPercent: null,
+  });
+  open();
+  expect(await screen.findByText(/Maior despesa: Salários/)).toBeInTheDocument();
+  expect(screen.getByText(/falta completar: custos dos produtos/)).toBeInTheDocument();
+  expect(screen.queryByText(/Resultado líquido de/)).not.toBeInTheDocument();
+}, 20000);
+
+test('meta de faturamento sugerida só é gravada depois de confirmar', async () => {
+  saveStoreGoal.mockResolvedValue({});
+  open();
+  fireEvent.change(await screen.findByLabelText('Lucro desejado no mês'), { target: { value: '5000,00' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Usar como meta de faturamento' }));
+  expect(saveStoreGoal).not.toHaveBeenCalled();
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Salvar meta' }));
+  await waitFor(() => expect(saveStoreGoal).toHaveBeenCalledWith(27272.73));
+}, 20000);
+
+test('quantidade aceita três casas e recusa zero', () => {
+  expect(parseQuantity('0,125')).toBe(0.125);
+  ['', '0', '-1', '1,2345', 'abc'].forEach((value) => expect(parseQuantity(value)).toBeNull());
 });
 
 test('percentual aceita vírgula e recusa valor impossível', () => {

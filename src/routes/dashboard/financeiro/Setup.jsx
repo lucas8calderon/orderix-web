@@ -9,6 +9,7 @@ import { formatDay, monthLabel, storeToday } from '../dashboard-gerencial/dashbo
 import {
   DateField, errorText, FormDialog, LoadError, MARKETPLACES, METHODS, money, MoneyField, Panel, parsePercent, percent, useLoad,
 } from './financeUi';
+import { Ingredients, RecipeDialog, RemoveRecipeDialog } from './Recipes';
 
 const PAYMENT_METHODS = Object.entries(METHODS).filter(([key]) => key !== 'CASH' && key !== 'MARKETPLACE');
 const RATE_KINDS = {
@@ -32,7 +33,9 @@ const ACTIONS = {
   RECEIPT_CREATED: 'Recebimento confirmado', RECEIPT_REVERSED: 'Recebimento desfeito', RATE_SAVED: 'Taxa alterada',
   COSTS_SAVED: 'Custos alterados', SETTINGS_SAVED: 'Configuração alterada', PERIOD_CLOSED: 'Mês fechado',
   PERIOD_REOPENED: 'Mês reaberto', ACCOUNT_CREATED: 'Conta financeira criada', CATEGORY_CREATED: 'Categoria criada',
-  SUPPLIER_CREATED: 'Fornecedor criado', SUPPLIER_UPDATED: 'Fornecedor alterado',
+  SUPPLIER_CREATED: 'Fornecedor criado', SUPPLIER_UPDATED: 'Fornecedor alterado', INGREDIENT_SAVED: 'Insumo salvo',
+  INGREDIENT_DELETED: 'Insumo excluído', RECIPE_SAVED: 'Ficha técnica salva', RECIPE_DELETED: 'Ficha técnica removida',
+  GOAL_SAVED: 'Meta de resultado alterada',
 };
 const firstOfMonth = () => `${storeToday().slice(0, 7)}-01`;
 
@@ -177,6 +180,8 @@ function Costs({ settings, onSettings }) {
   const [saved, setSaved] = useState(null);
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState(null);
+  const [recipe, setRecipe] = useState(null);
+  const [removing, setRemoving] = useState(null);
   const [message, setMessage] = useState('');
   if (error) return <LoadError message={error} onRetry={reload} />;
   if (!data) return <Loading />;
@@ -216,7 +221,11 @@ function Costs({ settings, onSettings }) {
               <span className="finance-actions">
                 {loss && <StatusBadge label="Custo maior que o preço" tone="danger" />}
                 {row.cost == null ? <span className="finance-muted">Sem custo</span> : <strong>{money(row.cost)}</strong>}
-                <Button size="small" onClick={() => setDialog(row)} aria-label={`${action} custo de ${row.name}`}>{action}</Button>
+                {!row.recipe && <Button size="small" onClick={() => setDialog(row)} aria-label={`${action} custo de ${row.name}`}>{action}</Button>}
+                <Button size="small" onClick={() => setRecipe(row)} aria-label={`${row.recipe ? 'Editar' : 'Montar'} ficha técnica de ${row.name}`}>
+                  {row.recipe ? 'Editar ficha' : 'Ficha técnica'}
+                </Button>
+                {row.recipe && <Button size="small" color="error" onClick={() => setRemoving(row)} aria-label={`Remover ficha técnica de ${row.name}`}>Remover</Button>}
               </span>
             </li>
           );
@@ -224,6 +233,8 @@ function Costs({ settings, onSettings }) {
       </ul>
       {found.length > 200 && <p className="finance-note">Mostrando 200. Use a busca para achar os outros.</p>}
       {dialog && <CostDialog row={dialog} onClose={() => setDialog(null)} onSaved={setSaved} />}
+      {recipe && <RecipeDialog row={recipe} onClose={() => setRecipe(null)} onSaved={setSaved} />}
+      {removing && <RemoveRecipeDialog row={removing} onClose={() => setRemoving(null)} onSaved={setSaved} />}
     </Panel>
   );
 }
@@ -395,9 +406,12 @@ function Closing({ settings, onSettings }) {
 }
 
 export function Setup({ settings, onSettings }) {
+  // Preço novo de insumo muda o custo dos produtos: a lista de custos é lida de novo.
+  const [version, setVersion] = useState(0);
   return (
     <>
-      <Costs settings={settings} onSettings={onSettings} />
+      <Costs key={version} settings={settings} onSettings={onSettings} />
+      <Ingredients onCostsChanged={() => setVersion((current) => current + 1)} />
       <Rates />
       <div className="finance-columns"><Suppliers /><Categories /></div>
       <Closing settings={settings} onSettings={onSettings} />
