@@ -6,7 +6,15 @@ export const DEFAULT_ORDER_AUTOMATION = Object.freeze({
   autoAcceptOrders: false,
   deliveryQrEnabled: false,
   deliveryCompletionEnabled: false,
+  ifoodDriverAuto: false,
+  ifoodDriverMaxCost: null,
+  ifoodDriverPreparationMinutes: null,
 });
+
+function positiveOrNull(value) {
+  const number = Number(value);
+  return value == null || value === '' || !Number.isFinite(number) || number <= 0 ? null : number;
+}
 
 export function normalizeOrderAutomation(data) {
   const qr = Boolean(data?.deliveryQrEnabled);
@@ -15,6 +23,10 @@ export function normalizeOrderAutomation(data) {
     deliveryQrEnabled: qr,
     // A confirmação de entrega usa o link do QR: sem QR, não há confirmação.
     deliveryCompletionEnabled: qr && Boolean(data?.deliveryCompletionEnabled),
+    // A chamada automática do entregador iFood parte do aceite automático.
+    ifoodDriverAuto: Boolean(data?.autoAcceptOrders) && Boolean(data?.ifoodDriverAuto),
+    ifoodDriverMaxCost: positiveOrNull(data?.ifoodDriverMaxCost),
+    ifoodDriverPreparationMinutes: positiveOrNull(data?.ifoodDriverPreparationMinutes),
   };
 }
 

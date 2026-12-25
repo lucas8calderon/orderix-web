@@ -64,8 +64,9 @@ export function IfoodEntregaAction({ order, refreshKey = 0, fromIfood = false, c
   useEffect(() => { load(); }, [load, refreshKey]);
   useEffect(() => { onChange?.(shipping); }, [onChange, shipping]);
 
-  // O resultado do entregador chega depois, por evento: atualiza sem o lojista precisar clicar.
-  const following = isShippingActive(shipping);
+  // O resultado do entregador chega depois, por evento, e a chamada pode ter sido automática:
+  // atualiza sem o lojista precisar clicar.
+  const following = canRequest || isShippingActive(shipping);
   useEffect(() => (following ? subscribeOrderUpdate(orderId, load) : undefined), [following, orderId, load]);
 
   const openQuote = async () => {

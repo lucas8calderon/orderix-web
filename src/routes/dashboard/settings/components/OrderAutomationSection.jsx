@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Skeleton, Switch, Typography } from '@mui/material';
+import { Alert, Box, Skeleton, Switch, TextField, Typography } from '@mui/material';
 import {
   BoltOutlined as BoltIcon,
   CheckCircleOutline as CheckIcon,
@@ -14,6 +14,7 @@ import {
   normalizeOrderAutomation,
   updateOrderAutomation,
 } from '../../../../services/orderAutomationService';
+import { fetchIfoodEntregaAvailability } from '../../../../services/ifoodEntrega';
 import './OrderAutomationSection.css';
 
 const OPTIONS = [
@@ -21,6 +22,14 @@ const OPTIONS = [
     key: 'autoAcceptOrders',
     title: 'Aceitar pedidos automaticamente',
     description: 'Pedidos do delivery entram direto em produção. Pagamento online pendente continua aguardando a confirmação.',
+  },
+  {
+    key: 'ifoodDriverAuto',
+    title: 'Chamar entregador iFood automaticamente',
+    description: 'Depois do aceite, a Weper calcula o preparo e chama o entregador. O iFood cobra a entrega da loja no repasse.',
+    requires: 'autoAcceptOrders',
+    requiresHint: 'Ative "Aceitar pedidos automaticamente" para usar esta opção.',
+    onlyIfoodDriver: true,
   },
   {
     key: 'deliveryQrEnabled',
@@ -36,6 +45,22 @@ const OPTIONS = [
   },
 ];
 
+/** "18,50" vira 18.5; vazio vira null; texto inválido vira undefined. */
+function parseField(text, { min, max, integer }) {
+  const clean = String(text ?? '').trim().replace(',', '.');
+  if (!clean) return null;
+  if (!(integer ? /^\d+$/ : /^\d+(\.\d{1,2})?$/).test(clean)) return undefined;
+  const number = Number(clean);
+  return number >= min && number <= max ? number : undefined;
+}
+
+function driverFields(settings) {
+  return {
+    maxCost: settings.ifoodDriverMaxCost == null ? '' : settings.ifoodDriverMaxCost.toFixed(2).replace('.', ','),
+    preparation: settings.ifoodDriverPreparationMinutes == null ? '' : String(settings.ifoodDriverPreparationMinutes),
+  };
+}
+
 function errorMessage(error) {
   return error?.response?.data?.message || 'Não foi possível salvar. Verifique sua conexão e tente novamente.';
 }
@@ -48,7 +73,11 @@ export function OrderAutomationSection() {
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState({ tone: '', text: '' });
+  const [ifoodDriver, setIfoodDriver] = useState(false);
+  const [fields, setFields] = useState({ maxCost: '', preparation: '' });
   const mounted = useRef(true);
+
+  useEffect(() => { setFields(driverFields(settings)); }, [settings]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -62,16 +91,40 @@ export function OrderAutomationSection() {
   useEffect(() => {
     mounted.current = true;
     load();
+    // Só aparece para a loja conectada ao iFood, para não poluir a tela das outras.
+    fetchIfoodEntregaAvailability()
+      .then((value) => { if (mounted.current) setIfoodDriver(Boolean(value)); })
+      .catch(() => {});
     return () => { mounted.current = false; };
   }, [load]);
 
   const toggle = (key) => (event) => {
     if (saving) return;
-    const previous = settings;
     const draft = { ...settings, [key]: event.target.checked };
     // Sem QR não há confirmação pelo entregador.
     if (key === 'deliveryQrEnabled' && !event.target.checked) draft.deliveryCompletionEnabled = false;
-    const next = normalizeOrderAutomation(draft);
+    save(normalizeOrderAutomation(draft));
+  };
+
+  const saveDriverFields = () => {
+    if (saving) return;
+    const maxCost = parseField(fields.maxCost, { min: 0.01, max: 999.99 });
+    const preparation = parseField(fields.preparation, { min: 1, max: 180, integer: true });
+    if (maxCost === undefined || preparation === undefined) {
+      setStatus({
+        tone: 'error',
+        text: maxCost === undefined
+          ? 'Informe um preço entre R$ 0,01 e R$ 999,99, ou deixe em branco.'
+          : 'Informe um preparo entre 1 e 180 minutos, ou deixe em branco.',
+      });
+      return;
+    }
+    if (maxCost === settings.ifoodDriverMaxCost && preparation === settings.ifoodDriverPreparationMinutes) return;
+    save({ ...settings, ifoodDriverMaxCost: maxCost, ifoodDriverPreparationMinutes: preparation });
+  };
+
+  const save = (next) => {
+    const previous = settings;
     setSettings(next);
     setSaving(true);
     setStatus({ tone: 'saving', text: 'Salvando…' });
@@ -109,7 +162,7 @@ export function OrderAutomationSection() {
       ) : (
         <>
           <ul className="order-automation__options" aria-busy={loading || saving}>
-            {OPTIONS.map((option) => {
+            {OPTIONS.filter((option) => !option.onlyIfoodDriver || ifoodDriver).map((option) => {
               const blocked = Boolean(option.requires) && !settings[option.requires];
               const id = `order-automation-${option.key}`;
               return (
@@ -119,6 +172,32 @@ export function OrderAutomationSection() {
                     <Typography variant="body2" className="order-automation__description" id={`${id}-description`}>
                       {blocked ? option.requiresHint : option.description}
                     </Typography>
+                    {option.key === 'ifoodDriverAuto' && settings.ifoodDriverAuto ? (
+                      <Box display="flex" flexWrap="wrap" gap={1.5} mt={1.5}>
+                        <TextField
+                          size="small"
+                          label="Preço máximo da entrega (R$)"
+                          placeholder="Sem limite"
+                          value={fields.maxCost}
+                          onChange={(event) => setFields((current) => ({ ...current, maxCost: event.target.value }))}
+                          onBlur={saveDriverFields}
+                          inputProps={{ inputMode: 'decimal' }}
+                          InputLabelProps={{ shrink: true }}
+                          helperText="Acima disso, a loja decide."
+                        />
+                        <TextField
+                          size="small"
+                          label="Tempo de preparo (min)"
+                          placeholder="Automático"
+                          value={fields.preparation}
+                          onChange={(event) => setFields((current) => ({ ...current, preparation: event.target.value }))}
+                          onBlur={saveDriverFields}
+                          inputProps={{ inputMode: 'numeric' }}
+                          InputLabelProps={{ shrink: true }}
+                          helperText="Em branco, usa a previsão da loja menos o tempo de entrega."
+                        />
+                      </Box>
+                    ) : null}
                   </div>
                   {loading ? (
                     <Skeleton variant="rounded" width={46} height={26} aria-hidden />
