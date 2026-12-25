@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -23,6 +23,7 @@ import {
   deliveryModeLabel,
   getIfoodCancellationReasons,
   getIfoodConnection,
+  isIfoodConnected,
   isIfoodOrder,
   listConnectOrders,
   orderStatusLabel,
@@ -44,6 +45,8 @@ import { IfoodDisputeBox } from '../../connect/IfoodDisputeBox';
 import { Food99Mark } from '../../connect/food99Ui';
 import { IfoodMark, IfoodTestNotice } from '../../connect/ifoodUi';
 import { KeetaMark } from '../../connect/keetaUi';
+import { fetchIfoodEntregaAvailability, isShippingActive } from '../../../../services/ifoodEntrega';
+import { IfoodEntregaAction } from './IfoodEntregaAction';
 import { marketplaceDetailLines } from '../../../../services/marketplaceOrderDetails';
 
 const ORIGINS = [
@@ -107,14 +110,27 @@ function OrderFeedback({ feedback }) {
   );
 }
 
-function ConnectOrderCard({ order, feedback, busy, onAction, onCancel }) {
+/** Entregador iFood só faz sentido enquanto a loja ainda não confirmou a saída do pedido. */
+const DRIVER_SYNC_STATES = ['CONFIRMED', 'PREPARING', 'READY'];
+
+function ConnectOrderCard({ order, feedback, busy, onAction, onCancel, ifoodEntrega, refreshKey }) {
+  const [shipping, setShipping] = useState(null);
+  const lastShipping = useRef(null);
+  const handleShipping = useCallback((next) => {
+    const previous = lastShipping.current;
+    lastShipping.current = next;
+    setShipping(next);
+    // O entregador mudou de etapa: o pedido também pode ter saído, sido entregue ou cancelado.
+    if (isShippingActive(previous) && next?.status !== previous.status) publishConnectOrdersReload();
+  }, []);
   const ifood = isIfoodOrder(order);
   const food99 = isFood99Order(order);
   const keeta = isKeetaOrder(order);
   const actions = (ifood || food99 || keeta
     ? visibleOrderActions(order)
     : []
-  ).filter((action) => !(action === 'dispatch' && order.deliveryMode === 'PLATFORM'));
+  ).filter((action) => !(action === 'dispatch'
+    && (order.deliveryMode === 'PLATFORM' || isShippingActive(shipping))));
   const channelName = keeta ? 'Keeta' : food99 ? '99Food' : ifood ? 'iFood' : 'Weper';
   const actionLabels = keeta ? KEETA_ACTION_LABELS : IFOOD_ACTION_LABELS;
   const code = textValue(order.externalDisplayCode);
@@ -219,6 +235,19 @@ function ConnectOrderCard({ order, feedback, busy, onAction, onCancel }) {
 
       <OrderFeedback feedback={feedback} />
 
+      {ifoodEntrega && ifood && order.deliveryMode === 'MERCHANT'
+        && (order.syncState === 'DISPATCHED' || DRIVER_SYNC_STATES.includes(order.syncState)) ? (
+        <Box sx={{ mt: 2 }}>
+          <IfoodEntregaAction
+            order={order}
+            fromIfood
+            canRequest={DRIVER_SYNC_STATES.includes(order.syncState)}
+            refreshKey={refreshKey}
+            onChange={handleShipping}
+          />
+        </Box>
+      ) : null}
+
       {(actions.length > 0 || canPrint) ? (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 2, alignItems: 'center' }}>
           {actions.map((action) => (
@@ -252,6 +281,8 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
   const [orders, setOrders] = useState([]);
   const [channelCounts, setChannelCounts] = useState({ real: {}, simulated: {} });
   const [connection, setConnection] = useState(null);
+  const [ifoodEntrega, setIfoodEntrega] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [feedbackById, setFeedbackById] = useState({});
@@ -270,6 +301,13 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
       })
       .catch(() => {
         if (active) setConnection(null);
+      });
+    fetchIfoodEntregaAvailability()
+      .then((enabled) => {
+        if (active) setIfoodEntrega(enabled);
+      })
+      .catch(() => {
+        if (active) setIfoodEntrega(false);
       });
     return () => {
       active = false;
@@ -302,7 +340,9 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
     setLoading(true);
     run();
     const unsubscribe = subscribeConnectOrdersReload(() => {
-      if (active) run();
+      if (!active) return;
+      setReloads((value) => value + 1);
+      run();
     });
     return () => {
       active = false;
@@ -364,20 +404,28 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
     runAction(cancelTarget, 'cancel', { reason, reasonText: cancelReasonText.trim() });
   };
 
+  // Sem o iFood conectado, nada dele aparece. Pedido iFood antigo continua na lista "Todos".
+  const ifoodConnected = isIfoodConnected(connection);
+  const origins = ORIGINS.filter((item) => item.id !== 'IFOOD' || ifoodConnected);
+
+  useEffect(() => {
+    if (origin === 'IFOOD' && connection && !ifoodConnected) setOrigin('ALL');
+  }, [origin, connection, ifoodConnected]);
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <Box>
           <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
             <Typography component="h2" sx={{ fontWeight: 700, fontSize: 20 }}>Pedidos</Typography>
-            {connection?.mode === 'MOCK' ? <Chip size="small" variant="outlined" label="Homologação" /> : null}
+            {ifoodConnected && connection.mode === 'MOCK' ? <Chip size="small" variant="outlined" label="Homologação" /> : null}
           </Box>
           <Typography variant="body2" color="text.secondary">Gerenciamento multicanal</Typography>
         </Box>
       </Box>
-      {connection?.mode === 'PRODUCTION' ? null : <IfoodTestNotice />}
+      {ifoodConnected && connection.mode !== 'PRODUCTION' ? <IfoodTestNotice /> : null}
       <Box aria-label="contagem por canal" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-        {ORIGINS.filter((item) => item.id !== 'ALL').map((item) => (
+        {origins.filter((item) => item.id !== 'ALL').map((item) => (
           <Chip
             key={item.id}
             label={`${item.label} · reais ${channelCounts.real[item.id] || 0} · simulados ${channelCounts.simulated[item.id] || 0}`}
@@ -387,7 +435,7 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
         ))}
       </Box>
       <Box role="group" aria-label="origem dos pedidos" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-        {ORIGINS.map((item) => (
+        {origins.map((item) => (
           <Button
             key={item.id}
             aria-pressed={origin === item.id}
@@ -408,7 +456,7 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
       {!loading && !listError && orders.length === 0 ? (
         <EmptyState
           title="Nenhum pedido neste filtro"
-          description="Quando um pedido Weper, iFood, 99Food ou Keeta chegar pela API, ele aparece aqui."
+          description="Quando um pedido chegar, ele aparece aqui."
         />
       ) : null}
       {orders.map((order) => (
@@ -417,6 +465,8 @@ export function ConnectOrdersPanel({ refreshKey = 0 }) {
           order={order}
           feedback={feedbackById[order.id]}
           busy={busyId === order.id}
+          ifoodEntrega={ifoodConnected && ifoodEntrega}
+          refreshKey={refreshKey + reloads}
           onAction={runAction}
           onCancel={(target) => {
             setCancelTarget(target);

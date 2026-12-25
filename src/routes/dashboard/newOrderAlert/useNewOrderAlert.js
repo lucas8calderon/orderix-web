@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentUser } from '../../../services/session';
 import { playNewOrderBeep, unlockOrderAlertSound } from './orderAlertSound';
 import { fetchStoreSyncSince, fetchStoreSyncStatus, NEW_ORDER_POLL_MS } from './storeSyncClient';
-import { publishConnectOrdersReload, syncEventsNeedReload } from './storeOrderSync';
+import { publishConnectOrdersReload, publishOrderUpdates, syncEventsNeedReload } from './storeOrderSync';
 import { createNewOrderTracker } from './newOrderTracker';
 import { startAdaptivePoll } from '../../../services/storeSyncSocket';
 
@@ -62,6 +62,7 @@ export function useNewOrderAlert() {
       if (primed && syncEventsNeedReload(page.data.events)) {
         publishConnectOrdersReload();
       }
+      if (primed) publishOrderUpdates(page.data.events);
     };
 
     let queue = Promise.resolve();

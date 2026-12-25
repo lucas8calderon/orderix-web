@@ -237,6 +237,13 @@ export async function getIfoodConnection() {
   return response.data;
 }
 
+/** Loja vinculada e recebendo do iFood. Sem isso, o Atendimento não mostra nada do iFood. */
+export function isIfoodConnected(connection) {
+  return connection?.enabled === true
+    && connection?.receivingEnabled === true
+    && Boolean(String(connection?.merchantId || '').trim());
+}
+
 export async function updateIfoodMerchant(body) {
   const response = await axios.put('/api/connect/ifood/merchant', {
     merchantId: body?.merchantId ?? '',

@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IfoodEntregaAction } from './IfoodEntregaAction';
+import { publishOrderUpdates } from '../../newOrderAlert/storeOrderSync';
 import {
   answerShippingAddressChange,
   cancelOrderShipping,
@@ -83,5 +84,50 @@ describe('IfoodEntregaAction', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar entrega' }));
     await waitFor(() => expect(cancelOrderShipping).toHaveBeenCalledWith(41, '817', 'O cliente cancelou o pedido'));
     expect(await screen.findByText('Cancelamento solicitado')).toBeInTheDocument();
+  });
+
+  test('pedido do iFood: não pede preparo nem motivo, e cancela só o entregador', async () => {
+    fetchOrderShipping.mockResolvedValue(null);
+    quoteOrderShipping.mockResolvedValue({
+      quoteId: 'q-2', deliveryCost: 9.99, suggestedPreparationMinutes: 12, needsCardBrand: false, paymentOptions: [],
+    });
+    requestOrderShipping.mockResolvedValue({ status: 'REQUESTED', statusLabel: 'Procurando entregador' });
+    cancelOrderShipping.mockResolvedValue({ status: 'CANCELLATION_REQUESTED', statusLabel: 'Cancelamento solicitado' });
+
+    render(<IfoodEntregaAction order={order} fromIfood />);
+    fireEvent.click(await screen.findByRole('button', { name: /Chamar entregador iFood para o pedido 41/ }));
+    expect(await screen.findByText(/já tem o endereço e o pagamento/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Tempo até o pedido/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Chamar entregador' }));
+    await waitFor(() => expect(requestOrderShipping).toHaveBeenCalledWith(41,
+      { quoteId: 'q-2', preparationMinutes: null, cardBrand: null }));
+
+    const cancel = await screen.findByRole('button', { name: 'Cancelar entregador iFood' });
+    await waitFor(() => expect(cancel).toBeEnabled());
+    fireEvent.click(cancel);
+    expect(await screen.findByText(/O pedido continua com a sua loja/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar entregador' }));
+    await waitFor(() => expect(cancelOrderShipping).toHaveBeenCalledWith(41, null, undefined));
+    expect(fetchShippingCancellationReasons).not.toHaveBeenCalled();
+    expect(await screen.findByText('Cancelamento solicitado')).toBeInTheDocument();
+  });
+
+  test('atualiza sozinho quando o iFood responde, sem consultar por outro pedido', async () => {
+    fetchOrderShipping.mockResolvedValue({ status: 'REQUESTED', statusLabel: 'Procurando entregador' });
+    render(<IfoodEntregaAction order={order} fromIfood />);
+    expect(await screen.findByText('Procurando entregador')).toBeInTheDocument();
+
+    fetchOrderShipping.mockResolvedValue({ status: 'ASSIGNED', statusLabel: 'Entregador a caminho da loja' });
+    act(() => publishOrderUpdates([{ type: 'ORDER_UPDATED', entityId: 99 }]));
+    expect(fetchOrderShipping).toHaveBeenCalledTimes(1);
+    act(() => publishOrderUpdates([{ type: 'ORDER_UPDATED', entityId: 41 }]));
+    expect(await screen.findByText('Entregador a caminho da loja')).toBeInTheDocument();
+  });
+
+  test('pedido do iFood com entregador cancelado não oferece chamar outro', async () => {
+    fetchOrderShipping.mockResolvedValue({ status: 'CANCELLED', statusLabel: 'Entrega cancelada' });
+    render(<IfoodEntregaAction order={order} fromIfood />);
+    expect(await screen.findByText('Entrega cancelada')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Chamar entregador iFood/ })).not.toBeInTheDocument();
   });
 });

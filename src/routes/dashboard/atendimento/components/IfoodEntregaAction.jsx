@@ -28,6 +28,7 @@ import {
   requestOrderShipping,
   shippingErrorMessage,
 } from '../../../../services/ifoodEntrega';
+import { subscribeOrderUpdate } from '../../newOrderAlert/storeOrderSync';
 
 function minutesRange(quote) {
   if (quote?.minMinutes == null) return '';
@@ -35,8 +36,12 @@ function minutesRange(quote) {
   return `${quote.minMinutes} a ${quote.maxMinutes} min`;
 }
 
-/** iFood Entrega no card do pedido de delivery: chamar, acompanhar e cancelar o entregador iFood. */
-export function IfoodEntregaAction({ order, refreshKey = 0 }) {
+/**
+ * iFood Entrega no card do pedido: chamar, acompanhar e cancelar o entregador iFood.
+ * fromIfood: o pedido nasceu no iFood. O iFood já tem endereço e pagamento, e cancelar o entregador
+ * não cancela o pedido (por isso não pede motivo).
+ */
+export function IfoodEntregaAction({ order, refreshKey = 0, fromIfood = false, canRequest = true, onChange }) {
   const orderId = order?.id;
   const [shipping, setShipping] = useState(null);
   const [quote, setQuote] = useState(null);
@@ -57,6 +62,11 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
   }, [orderId]);
 
   useEffect(() => { load(); }, [load, refreshKey]);
+  useEffect(() => { onChange?.(shipping); }, [onChange, shipping]);
+
+  // O resultado do entregador chega depois, por evento: atualiza sem o lojista precisar clicar.
+  const following = isShippingActive(shipping);
+  useEffect(() => (following ? subscribeOrderUpdate(orderId, load) : undefined), [following, orderId, load]);
 
   const openQuote = async () => {
     setError('');
@@ -84,7 +94,7 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
     try {
       const result = await requestOrderShipping(orderId, {
         quoteId: quote.quoteId,
-        preparationMinutes: preparation === '' ? null : Number(preparation),
+        preparationMinutes: fromIfood || preparation === '' ? null : Number(preparation),
         cardBrand: quote.needsCardBrand ? cardBrand : null,
       });
       setShipping(result);
@@ -102,6 +112,7 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
     setReasonCode('');
     setReasons([]);
     setCancelOpen(true);
+    if (fromIfood) return;
     setBusy(true);
     try {
       setReasons(await fetchShippingCancellationReasons(orderId));
@@ -117,7 +128,7 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
     setBusy(true);
     setError('');
     try {
-      setShipping(await cancelOrderShipping(orderId, reasonCode, reason?.description));
+      setShipping(await cancelOrderShipping(orderId, fromIfood ? null : reasonCode, reason?.description));
       setCancelOpen(false);
     } catch (err) {
       setError(shippingErrorMessage(err, 'O iFood não aceitou o cancelamento.'));
@@ -142,6 +153,10 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
   const cardBrands = (quote?.paymentOptions || [])
     .filter((option) => option.method === quote?.paymentMethod && option.brand)
     .map((option) => option.brand);
+
+  if (!shipping && !canRequest) return null;
+  // O iFood aceita uma chamada por pedido dele: depois de cancelar, recusa outra.
+  const calledOnce = fromIfood && shipping?.status === 'CANCELLED';
 
   return (
     <Box sx={{ px: 1, py: 0.75, borderTop: '1px solid', borderColor: 'divider' }}>
@@ -187,7 +202,7 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
             Cancelar entregador iFood
           </Button>
         ) : null
-      ) : (
+      ) : !canRequest || calledOnce ? null : (
         <Button
           fullWidth
           variant="outlined"
@@ -220,7 +235,7 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
                   </Typography>
                 ) : null}
               </Box>
-              <TextField
+              {fromIfood ? null : (<TextField
                 label="Tempo até o pedido ficar pronto (min)"
                 type="number"
                 size="small"
@@ -228,7 +243,7 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
                 onChange={(event) => setPreparation(event.target.value)}
                 inputProps={{ min: 0, max: 180 }}
                 helperText="O iFood manda o entregador para chegar quando o pedido estiver pronto."
-              />
+              />)}
               {quote.needsCardBrand ? (
                 cardBrands.length ? (
                   <TextField
@@ -246,7 +261,9 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
                 )
               ) : null}
               <Typography variant="body2" color="text.secondary">
-                O entregador vai pedir ao cliente os 4 últimos dígitos do telefone na entrega. Avise o cliente.
+                {fromIfood
+                  ? 'O iFood já tem o endereço e o pagamento deste pedido.'
+                  : 'O entregador vai pedir ao cliente os 4 últimos dígitos do telefone na entrega. Avise o cliente.'}
               </Typography>
             </Box>
           ) : null}
@@ -268,8 +285,14 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
         <DialogTitle>Cancelar entregador iFood</DialogTitle>
         <DialogContent>
           {error ? <Alert severity="error" sx={{ mb: 1 }}>{error}</Alert> : null}
-          {busy && !reasons.length ? <Typography>Carregando motivos...</Typography> : null}
-          {!busy && !reasons.length && !error ? (
+          {!fromIfood && busy && !reasons.length ? <Typography>Carregando motivos...</Typography> : null}
+          {fromIfood ? (
+            <Typography>
+              Só a chamada do entregador será cancelada. O pedido continua com a sua loja, que passa a fazer a entrega.
+              O iFood não deixa chamar outro entregador para este pedido depois.
+            </Typography>
+          ) : null}
+          {!fromIfood && !busy && !reasons.length && !error ? (
             <Typography>O iFood não permite mais cancelar esta entrega.</Typography>
           ) : null}
           <RadioGroup value={reasonCode} onChange={(event) => setReasonCode(event.target.value)}>
@@ -280,8 +303,8 @@ export function IfoodEntregaAction({ order, refreshKey = 0 }) {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCancelOpen(false)} disabled={busy}>Voltar</Button>
-          <Button variant="contained" color="error" disableElevation onClick={confirmCancel} disabled={busy || !reasonCode}>
-            Cancelar entrega
+          <Button variant="contained" color="error" disableElevation onClick={confirmCancel} disabled={busy || (!fromIfood && !reasonCode)}>
+            {fromIfood ? 'Cancelar entregador' : 'Cancelar entrega'}
           </Button>
         </DialogActions>
       </Dialog>
