@@ -88,6 +88,21 @@ function productSlide({ recap: { product }, productImage }) {
   };
 }
 
+function recommendationSlide({ recap: { recommendations } }, previous) {
+  if (!recommendations) return null;
+  const { revenue, orders, product, change } = recommendations;
+  return {
+    key: 'recommendations', title: 'Seu mês teve um sabor especial! 🎉', value: Number(revenue), format: formatMoney,
+    caption: 'em produtos através das recomendações da Weper',
+    rows: [
+      ['Pedidos com recomendações', plain(orders)],
+      product && ['Recomendado mais vendido', product],
+      change != null && [`Em relação a ${previous}`, `${Number(change) > 0 ? '+' : ''}${formatPercent(change)}`],
+    ].filter(Boolean),
+    text: 'Continue aproveitando essa funcionalidade para incentivar seus clientes a completarem seus pedidos.',
+  };
+}
+
 function peakSlide({ recap: { peak } }) {
   return peak && {
     key: 'peak', title: 'Hora de preparar a equipe! ⏰', strong: `Das ${peak.fromHour}h às ${peak.toHour}h`,
@@ -114,6 +129,7 @@ export function monthSlides(view) {
       text: recap.averageTicket ? `Ticket médio de ${formatMoney(recap.averageTicket)}.` : null,
     },
     productSlide(view),
+    recommendationSlide(view, previous),
     bestDay && {
       key: 'bestDay', title: 'Um dia para ficar na memória! 📅', strong: `${weekdayName(bestDay.date)}, ${dayInWords(bestDay.date)}`,
       caption: `${count(bestDay.orders, 'pedido', 'pedidos')} e ${formatMoney(bestDay.revenue)}`, text: 'Foi o dia de maior faturamento do mês.',

@@ -36,6 +36,7 @@ export default function DeliveryCartPanel({
   totalOverride = null,
   notice = '',
   maxQuantityFor = null,
+  recommendationSlot = null,
 }) {
   if (!items?.length) {
     return (
@@ -95,6 +96,7 @@ export default function DeliveryCartPanel({
         })}
       </ul>
       {notice ? <p className="delivery-schedule-note">{notice}</p> : null}
+      {recommendationSlot}
       {loyaltySlot}
       <Divider sx={{ my: 1 }} />
       <div className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></div>

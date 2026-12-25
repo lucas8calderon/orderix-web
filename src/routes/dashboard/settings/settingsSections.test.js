@@ -23,6 +23,7 @@ describe('settingsSections', () => {
       'canais',
       'delivery',
       'automacao',
+      'venda-adicional',
       'cardapio',
       'cardapio-digital',
       'equipe',

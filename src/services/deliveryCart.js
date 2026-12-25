@@ -37,7 +37,9 @@ export function itemKey(item) {
     .map((selection) => `${selection.mandatoryGroupId}:${selection.selectedItemId}`)
     .sort()
     .join(',');
-  return [item.productId, item.variationId || '', item.observation || '', extras, selections].join('|');
+  const key = [item.productId, item.variationId || '', item.observation || '', extras, selections].join('|');
+  // O mesmo produto vindo da recomendação fica em outra linha, para cada quantidade guardar sua origem.
+  return item.recommendationSource ? `${key}|${item.recommendationSource}` : key;
 }
 
 export function addCartItem(cart, incoming) {
