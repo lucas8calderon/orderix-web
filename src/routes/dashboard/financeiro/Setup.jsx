@@ -225,7 +225,7 @@ function Costs({ settings, onSettings }) {
                 <Button size="small" onClick={() => setRecipe(row)} aria-label={`${row.recipe ? 'Editar' : 'Montar'} ficha técnica de ${row.name}`}>
                   {row.recipe ? 'Editar ficha' : 'Ficha técnica'}
                 </Button>
-                {row.recipe && <Button size="small" color="error" onClick={() => setRemoving(row)} aria-label={`Remover ficha técnica de ${row.name}`}>Remover</Button>}
+                {row.recipe && <Button size="small" color="error" onClick={() => setRemoving(row)} aria-label={`Remover ficha técnica de ${row.name}`}>Remover ficha</Button>}
               </span>
             </li>
           );

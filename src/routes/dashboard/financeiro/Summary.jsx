@@ -41,7 +41,7 @@ function BreakEven() {
   const [profit, setProfit] = useState('');
   const [asking, setAsking] = useState(false);
   const [adopted, setAdopted] = useState(null);
-  const { data, error, reload } = useLoad(() => getBreakEven(profit), String(profit));
+  const { data, error, loading, reload } = useLoad(() => getBreakEven(profit), String(profit));
   if (error) return <LoadError message={error} onRetry={reload} />;
   if (!data) return null;
   const reached = Math.min(100, Number(data.reachedPercent) || 0);
@@ -68,7 +68,7 @@ function BreakEven() {
             {Number(profit) > 0 && <p>Para isso, a loja precisa faturar cerca de <strong>{money(data.suggestedGoal)}</strong>.</p>}
             {Number(profit) > 0 && Number(data.suggestedGoal) > 0 && (adopted === data.suggestedGoal
               ? <p>Meta de faturamento salva.</p>
-              : <Button size="small" onClick={() => setAsking(true)}>Usar como meta de faturamento</Button>)}
+              : <Button size="small" disabled={loading} onClick={() => setAsking(true)}>Usar como meta de faturamento</Button>)}
           </div>
           {!data.complete && <p className="finance-note">Estimativa parcial: faltam custos ou taxas, então o valor real tende a ser maior.</p>}
         </>
