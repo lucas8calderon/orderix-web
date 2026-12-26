@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Box, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { isBlockingDialogOpen } from '../../../../commons/dom/isBlockingDialogOpen';
 import { CounterPos } from '../pos/CounterPos';
 import { OpenCounterOrders } from '../pos/OpenCounterOrders';
 
@@ -41,7 +42,7 @@ export function CounterSales({ onOpenAccount, onCountChange, floorVersion = 0, a
     const onKey = (event) => {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
       if (event.key !== 'F2' && event.key !== 'F4') return;
-      if (document.querySelector('[role="dialog"]')) return;
+      if (isBlockingDialogOpen()) return;
       event.preventDefault();
       if (event.key === 'F4') {
         setMode('orders');
