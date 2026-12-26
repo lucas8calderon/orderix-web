@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import Dialog from '@mui/material/Dialog';
 import { CounterPos } from './CounterPos';
 import { POS_PREFS_KEY } from './posPreferences';
 import { getAllCategories } from '../../menu/category/service/categoryService';
@@ -440,6 +441,21 @@ describe('PDV de balcão', () => {
     fireEvent.keyDown(window, { key: 'F8' });
     expect(await screen.findByRole('dialog', { name: 'Forma de pagamento' })).toBeInTheDocument();
     expect(createFloorOrder).not.toHaveBeenCalled();
+  });
+
+  it('F8 cobra mesmo com diálogos keepMounted fechados no documento', async () => {
+    render(
+      <>
+        <Dialog open={false} keepMounted>Nova mesa</Dialog>
+        <CounterPos onOpenAccount={jest.fn()} />
+      </>,
+    );
+    await openCategory('Bebidas');
+    fireEvent.click((await screen.findByRole('button', { name: 'Adicionar Café' })).closest('li'));
+    fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
+
+    fireEvent.keyDown(window, { key: 'F8' });
+    expect(await screen.findByRole('dialog', { name: 'Forma de pagamento' })).toBeInTheDocument();
   });
 
   it('o divisor muda a largura do pedido pelo teclado e salva no aparelho', async () => {

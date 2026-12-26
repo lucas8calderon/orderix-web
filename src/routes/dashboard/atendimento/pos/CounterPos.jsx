@@ -4,6 +4,7 @@ import { Alert, Box, Button, Drawer, Typography } from '@mui/material';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { EmptyState } from '../../../../commons/components/EmptyState';
 import { Loading } from '../../../../commons/components/Loading';
+import { isBlockingDialogOpen } from '../../../../commons/dom/isBlockingDialogOpen';
 import { formatCurrency } from '../../../../services/accessControl';
 import { orderNumberLabel } from '../../../../services/salesChannel';
 import {
@@ -399,7 +400,7 @@ export function CounterPos({
   useEffect(() => {
     const onKey = (event) => {
       if (!active) return;
-      const dialogOpen = Boolean(document.querySelector('[role="dialog"]'));
+      const dialogOpen = isBlockingDialogOpen();
       // F8: cobrar (abre a forma de pagamento) no balcão.
       if (event.key === 'F8' && isCounter && !dialogOpen && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
