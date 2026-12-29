@@ -48,7 +48,7 @@ function selectPlan(planCode = 'PLAN_02') {
 test('starts without a preselected plan and blocks submit until one is chosen', () => {
   setup('/contratar');
   const plans = within(screen.getByRole('group', { name: /Quanto o seu estabelecimento fatura/ })).getAllByRole('radio');
-  expect(plans).toHaveLength(4);
+  expect(plans).toHaveLength(3);
   plans.forEach((radio) => expect(radio).not.toBeChecked());
   expect(screen.queryByTestId('plan-price')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Assinar com cartão' }));
@@ -127,7 +127,7 @@ test('ref da URL prevalece sobre código antigo e segue no pagamento junto com o
       return Promise.resolve({
         data: {
           leadToken: '06c21c5b-1544-4b93-a78c-9da9cd81e7c3',
-          planCode: 'PLAN_06',
+          planCode: 'PLAN_04',
           created: false,
         },
       });
@@ -136,7 +136,7 @@ test('ref da URL prevalece sobre código antigo e segue no pagamento junto com o
   });
   window.sessionStorage.setItem('weper.partnerRef', '3Z2D853K');
   document.cookie = 'weper_partner_ref=3Z2D853K; Path=/';
-  setup('/contratar?plan=PLAN_06&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
+  setup('/contratar?plan=PLAN_04&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
   const field = screen.getByLabelText('Código de indicação');
   expect(field).toHaveValue('E3FUVE');
   fillContact('Lucas Calderon');
@@ -147,7 +147,7 @@ test('ref da URL prevalece sobre código antigo e segue no pagamento junto com o
   await waitFor(() => expect(signupCall()).toBeTruthy());
   expect(signupCall()[1].partnerReferralCode).toBe('E3FUVE');
   expect(signupCall()[1].leadToken).toBe('06c21c5b-1544-4b93-a78c-9da9cd81e7c3');
-  expect(signupCall()[1].planCode).toBe('PLAN_06');
+  expect(signupCall()[1].planCode).toBe('PLAN_04');
   expect(window.sessionStorage.getItem('weper.partnerRef')).toBe('E3FUVE');
 });
 
@@ -285,8 +285,8 @@ test('o resumo acompanha o plano, o valor e a recorrência, sem expor o código 
   selectPlan('PLAN_04');
 
   expect(ticket).toHaveTextContent('Plano Profissional');
-  expect(ticket).toHaveTextContent('R$ 99,90');
-  expect(screen.getByRole('button', { name: /Assinar por R\$\s99,90\/mês/ })).toBeInTheDocument();
+  expect(ticket).toHaveTextContent('R$ 129,90');
+  expect(screen.getByRole('button', { name: /Assinar por R\$\s129,90\/mês/ })).toBeInTheDocument();
   expect(screen.queryByText(/PLAN_0/)).not.toBeInTheDocument();
 });
 

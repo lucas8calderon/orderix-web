@@ -166,7 +166,7 @@ export function MasterClientBilling({ stores = [] }) {
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5, maxWidth: 760 }}>
           Pedidos fechados no mês, com a mesma faixa da aba Planos. A mensalidade fica no plano.
-          No Inicial vigente, R$ 39,90, a tabela vai até R$ 3 mil; a linha mostra o teto contratado.
+          No Inicial vigente, R$ 39,90, a tabela vai até R$ 4 mil; a linha mostra o teto contratado.
           Lojas de teste entram na consulta, aparecem como Teste e o alerta considera só estabelecimentos reais.
         </Typography>
       </Box>

@@ -68,9 +68,9 @@ describe('landing do programa de parceiros', () => {
 
   it('atualiza planos, quantidade, percentual, período, gráfico e barras', () => {
     setup();
-    const initial = simulatePartnerEarnings({ monthlyPrice: 99.9, stores: 10, ratePercent: 10, months: 12 });
+    const initial = simulatePartnerEarnings({ monthlyPrice: 129.9, stores: 10, ratePercent: 10, months: 12 });
     const result = () => screen.getByRole('group', { name: 'Resultado da simulação' });
-    expect(screen.getByRole('radio', { name: /(^|[^0-9])99,90/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /(^|[^0-9])129,90/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: '10%' })).toBeChecked();
     expect(screen.getByRole('radio', { name: '12 meses' })).toBeChecked();
     expect(result()).toHaveTextContent(moneyText(initial.monthlyCommission));
@@ -101,8 +101,8 @@ describe('landing do programa de parceiros', () => {
 
   it('calcula os exemplos com a taxa ilustrativa de 10% e o plano de referência', () => {
     setup();
-    const starter = simulatePartnerEarnings({ monthlyPrice: 99.9, stores: 5, ratePercent: 10, months: 12 });
-    const network = simulatePartnerEarnings({ monthlyPrice: 99.9, stores: 50, ratePercent: 10, months: 12 });
+    const starter = simulatePartnerEarnings({ monthlyPrice: 129.9, stores: 5, ratePercent: 10, months: 12 });
+    const network = simulatePartnerEarnings({ monthlyPrice: 129.9, stores: 50, ratePercent: 10, months: 12 });
     const examples = screen.getByRole('region', { name: /Três jeitos de participar/ });
     expect(within(examples).getByRole('heading', { name: 'Parceiro iniciante' })).toBeInTheDocument();
     expect(within(examples).getByRole('heading', { name: 'Parceiro com rede de contatos' })).toBeInTheDocument();

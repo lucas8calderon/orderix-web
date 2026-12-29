@@ -18,8 +18,8 @@ export const PARTNER_PAGE_SEO = {
 export const PARTNER_DISCLAIMER =
   'Esta é uma simulação ilustrativa, não uma promessa de rendimentos. Os valores pressupõem que todas as assinaturas indicadas permaneçam ativas, elegíveis e pagas durante o período selecionado. Os resultados reais podem variar conforme planos, regras de comissão, tarifas, tributos, inadimplência e cancelamentos.';
 
-/** Mensalidade pública usada como referência dos exemplos (faixa de R$ 99,90). */
-export const PARTNER_REFERENCE_PRICE = 99.9;
+/** Mensalidade pública usada como referência dos exemplos (faixa de R$ 129,90). */
+export const PARTNER_REFERENCE_PRICE = 129.9;
 
 export const PARTNER_COMMISSION_RATES = [5, 10, 15, 20, 25, 30];
 export const PARTNER_DEFAULT_RATE = 10;

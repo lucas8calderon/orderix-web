@@ -46,7 +46,7 @@ export const SUBSCRIPTION_STATUS_LABELS = {
 };
 
 /**
- * Oferta comercial pública: Inicial, Essencial, Profissional e Premium.
+ * Oferta comercial pública: Inicial, Essencial e Profissional.
  * O código coincide com SubscriptionPlan. Quem já está em outro código
  * continua com o rótulo antigo, fora desta lista de escolha.
  */
