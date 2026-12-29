@@ -260,3 +260,23 @@ describe('ProductFormDialog variations', () => {
     expect(screen.queryByRole('button', { name: /Não sabe quanto cobrar/i })).not.toBeInTheDocument();
   });
 });
+
+describe('ProductFormDialog destaques', () => {
+  it('marca e desmarca o produto em Mais procurado', () => {
+    const onSave = jest.fn();
+    render(
+      <ProductFormDialog
+        open
+        onClose={jest.fn()}
+        onSave={onSave}
+        product={{ id: 7, name: 'Marmita', value: 20, categoryId: 1, featured: true }}
+        categories={categories}
+      />
+    );
+    const option = screen.getByLabelText('Mostrar em “Mais procurado”');
+    expect(option).toBeChecked();
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole('button', { name: /^salvar/i }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ featured: false }));
+  });
+});

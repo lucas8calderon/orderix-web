@@ -69,14 +69,28 @@ export function removeCartItem(cart, key) {
   return { items: (cart?.items || []).filter((item) => itemKey(item) !== key) };
 }
 
-export function cartTotals(cart, { deliveryFee = 0, fulfillment = 'DELIVERY' } = {}) {
+/** Mesma regra da API: só produtos, antes de desconto, e só na entrega. Nulo quando a loja não usa a opção. */
+export function freeShippingProgress(freeDeliveryFrom, subtotal, fulfillment = 'DELIVERY') {
+  const target = Math.round(Number(freeDeliveryFrom || 0) * 100);
+  if (target <= 0 || fulfillment !== 'DELIVERY') return null;
+  const current = Math.round(Number(subtotal || 0) * 100);
+  return {
+    reached: current >= target,
+    missing: Math.max(0, target - current) / 100,
+    percent: Math.min(100, Math.round((current / target) * 100)),
+  };
+}
+
+export function cartTotals(cart, { deliveryFee = 0, fulfillment = 'DELIVERY', freeDeliveryFrom = null } = {}) {
   const items = cart?.items || [];
   const subtotal = items.reduce((sum, item) => sum + lineTotal(item), 0);
-  const fee = fulfillment === 'PICKUP' ? 0 : Number(deliveryFee || 0);
+  const freeShipping = freeShippingProgress(freeDeliveryFrom, subtotal, fulfillment);
+  const fee = fulfillment === 'PICKUP' || freeShipping?.reached ? 0 : Number(deliveryFee || 0);
   return {
     itemCount: items.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
     subtotal,
     deliveryFee: fee,
+    freeShipping,
     total: subtotal + fee,
   };
 }

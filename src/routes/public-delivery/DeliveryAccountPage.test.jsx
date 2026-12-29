@@ -56,7 +56,7 @@ describe('DeliveryAccountPage', () => {
     renderAccount();
 
     expect(await screen.findByRole('heading', { name: 'Minha conta' })).toBeInTheDocument();
-    expect(await screen.findByText('lucas@email.com')).toBeInTheDocument();
+    expect(await screen.findByText('(11) 98888-7777')).toBeInTheDocument();
     expect(screen.getByText('Lucas Silva')).toBeInTheDocument();
     expect(screen.getByText('(11) 98888-7777')).toBeInTheDocument();
     expect(screen.getByText(/Rua A, 10/)).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('DeliveryAccountPage', () => {
   it('pede login quando não há sessão', async () => {
     renderAccount();
 
-    expect(await screen.findByText(/entre na sua conta/i)).toBeInTheDocument();
+    expect(await screen.findByText(/informe seu whatsapp e seu nome/i)).toBeInTheDocument();
     expect(screen.queryByText('Lucas Silva')).not.toBeInTheDocument();
   });
 

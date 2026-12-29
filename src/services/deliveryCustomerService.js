@@ -1,18 +1,19 @@
 import axios from 'axios';
 import { API_BASE_URL } from './apiConfig';
-import { getDeliveryCustomerToken } from './deliveryCustomerSession';
+import { deliveryDeviceProof, getDeliveryCustomerToken } from './deliveryCustomerSession';
 
 function customerHeaders() {
   const token = getDeliveryCustomerToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-export function registerDeliveryCustomer(payload) {
-  return axios.post(`${API_BASE_URL}/api/public/delivery/auth/register`, payload);
-}
-
-export function loginDeliveryCustomer(payload) {
-  return axios.post(`${API_BASE_URL}/api/public/delivery/auth/login`, payload);
+/** Entra só com WhatsApp e nome. */
+export function identifyDeliveryCustomer({ name, phone }) {
+  return axios.post(`${API_BASE_URL}/api/public/delivery/auth/identify`, {
+    name,
+    phone,
+    ...deliveryDeviceProof(phone),
+  });
 }
 
 export function getDeliveryCustomerMe() {

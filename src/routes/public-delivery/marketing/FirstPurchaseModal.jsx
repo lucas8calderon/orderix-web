@@ -47,7 +47,7 @@ export default function FirstPurchaseModal({ slug, storeName, logoUrl, color, fi
         storeName={storeName}
         logoUrl={logoUrl}
         color={color}
-        notice={loggedIn ? null : 'Entre na sua conta para confirmar seu benefício na finalização do pedido.'}
+        notice={loggedIn ? null : 'Informe seu WhatsApp para confirmar seu benefício na finalização do pedido.'}
         onPrimary={primary}
         onSecondary={close}
       />

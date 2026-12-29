@@ -19,7 +19,7 @@ describe('Modal de boas-vindas', () => {
   it('abre uma vez por sessão e registra a visualização', () => {
     const { unmount } = render(<FirstPurchaseModal slug="loja" firstPurchase={fp()} loggedIn={false} onLogin={jest.fn()} />);
     expect(screen.getByText('10% OFF')).toBeInTheDocument();
-    expect(screen.getByText(/Entre na sua conta para confirmar seu benefício/)).toBeInTheDocument();
+    expect(screen.getByText(/Informe seu WhatsApp para confirmar seu benefício/)).toBeInTheDocument();
     expect(trackFirstPurchaseEvent).toHaveBeenCalledWith('loja', 'VIEW');
     fireEvent.click(screen.getByRole('button', { name: 'Continuar para o cardápio' }));
     unmount();
@@ -69,7 +69,7 @@ describe('Primeira compra no carrinho', () => {
 
   it('visitante vê o benefício como condicionado ao login, nunca como garantido', () => {
     render(<FirstPurchaseCartSection firstPurchase={fp()} loggedIn={false} onLogin={jest.fn()} preview={null} />);
-    expect(screen.getByText(/Entre na sua conta para confirmar seu benefício/)).toBeInTheDocument();
+    expect(screen.getByText(/Informe seu WhatsApp para confirmar seu benefício/)).toBeInTheDocument();
     expect(screen.queryByText(/aplicado/)).not.toBeInTheDocument();
   });
 

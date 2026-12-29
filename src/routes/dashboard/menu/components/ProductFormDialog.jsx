@@ -67,6 +67,7 @@ const emptyForm = {
   customLead: false,
   lead: { value: '', unit: 'hours' },
   madeToOrderLimit: '',
+  featured: false,
   recommendation: recommendationFields(null),
   variations: [],
   choiceGroups: [],
@@ -194,6 +195,7 @@ export function ProductFormDialog({
         customLead: product.madeToOrderLeadMinutes != null,
         lead: leadTimeFields(product.madeToOrderLeadMinutes),
         madeToOrderLimit: product.madeToOrderDailyLimit != null ? String(product.madeToOrderDailyLimit) : '',
+        featured: product.featured === true,
         recommendation: recommendationFields(product.recommendation),
         variations: toVariationRows(product.variations),
         choiceGroups: toChoiceRows(product.mandatoryGroups),
@@ -778,6 +780,21 @@ export function ProductFormDialog({
             scheduledOnly={schedulingMode === SCHEDULING_MODES.SCHEDULED_ONLY}
           />
         ) : null}
+
+        <Typography component="h3" variant="subtitle2" sx={{ mt: 1, mb: 1 }}>Destaques</Typography>
+        <FormControlLabel
+          control={(
+            <Checkbox
+              checked={form.featured}
+              onChange={(event) => setForm((prev) => ({ ...prev, featured: event.target.checked }))}
+              color="primary"
+            />
+          )}
+          label="Mostrar em “Mais procurado”"
+        />
+        <FormHelperText sx={{ mb: 2, ml: 0 }}>
+          O produto aparece no carrossel do topo do delivery. Os mais vendidos nos últimos 30 dias vêm primeiro.
+        </FormHelperText>
 
         <RecommendationFields
           value={form.recommendation}

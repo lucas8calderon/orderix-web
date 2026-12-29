@@ -3,6 +3,7 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import { Button, Divider, IconButton, Typography } from '@mui/material';
 import { formatCurrency } from '../../../services/accessControl';
 import { itemKey, lineTotal } from '../../../services/deliveryCart';
+import FreeShippingHint from './FreeShippingHint';
 import QuantityInput from './QuantityInput';
 
 function choiceLines(selections) {
@@ -96,6 +97,7 @@ export default function DeliveryCartPanel({
         })}
       </ul>
       {notice ? <p className="delivery-schedule-note">{notice}</p> : null}
+      <FreeShippingHint progress={totals.freeShipping} />
       {recommendationSlot}
       {loyaltySlot}
       <Divider sx={{ my: 1 }} />
@@ -103,7 +105,7 @@ export default function DeliveryCartPanel({
       {promoLines.map((line) => (
         <div key={line.label} className="delivery-line"><span>{line.label}</span><span style={{ whiteSpace: 'nowrap' }}>− {formatCurrency(line.amount)}</span></div>
       ))}
-      <div className="delivery-line"><span>Entrega</span><span>{deliveryFeeText || formatCurrency(totals.deliveryFee)}</span></div>
+      <div className="delivery-line"><span>Entrega</span><span>{totals.freeShipping?.reached ? 'Grátis' : (deliveryFeeText || formatCurrency(totals.deliveryFee))}</span></div>
       <div className="delivery-line"><strong>Total</strong><strong>{formatCurrency(totalOverride ?? totals.total)}</strong></div>
       <div className="delivery-cart-panel-actions">
         <Button onClick={onClear}>Limpar</Button>

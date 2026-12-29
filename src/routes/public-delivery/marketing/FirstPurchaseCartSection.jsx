@@ -17,7 +17,7 @@ export default function FirstPurchaseCartSection({ firstPurchase, preview, color
       <div className="fp-cart" style={style}>
         <button type="button" className="fp-cart__card" style={{ textAlign: 'left', font: 'inherit', cursor: 'pointer' }} onClick={onLogin}>
           <p className="fp-cart__title"><BadgePercent aria-hidden="true" /> {benefitSentence(offer)}</p>
-          <p className="fp-cart__text">Entre na sua conta para confirmar seu benefício na finalização do pedido.</p>
+          <p className="fp-cart__text">Informe seu WhatsApp para confirmar seu benefício na finalização do pedido.</p>
         </button>
       </div>
     );
