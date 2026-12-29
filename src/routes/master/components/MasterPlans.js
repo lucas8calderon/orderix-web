@@ -87,7 +87,7 @@ export function MasterPlans({ stores = [] }) {
     <Box>
       <PageHeader
         title="Planos"
-        description="Quatro planos, com todas as funcionalidades, suporte 24h e nenhuma comissão por pedido. A mensalidade contratada pode ser diferente da tabela vigente."
+        description="Três planos, com todas as funcionalidades, suporte 24h e nenhuma comissão por pedido. A mensalidade contratada pode ser diferente da tabela vigente."
       />
       <Grid container spacing={2}>
         {plans.map((plan) => (

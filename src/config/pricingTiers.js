@@ -1,5 +1,5 @@
 /**
- * Oferta comercial da Weper. Os números abaixo repetem a migração V113 para a
+ * Oferta comercial da Weper. Os números abaixo repetem a migração V154 para a
  * primeira pintura e para os testes. Em runtime, loadCommercialPlans() substitui
  * esta lista pela resposta de GET /api/public/billing/plans. O checkout envia só
  * o código; o backend define o valor.
@@ -7,22 +7,21 @@
  */
 
 const PUBLIC_VOLUME = {
-  PLAN_01: 'Até R$ 3 mil',
-  PLAN_02: 'De R$ 3 mil a R$ 10 mil',
-  PLAN_04: 'De R$ 10 mil a R$ 30 mil',
-  PLAN_06: 'Acima de R$ 30 mil',
+  PLAN_01: 'Até R$ 4 mil',
+  PLAN_02: 'De R$ 4 mil a R$ 15 mil',
+  PLAN_04: 'Acima de R$ 15 mil',
 };
 
 const FALLBACK_TIERS = [
-  tier('PLAN_01', 1, 'Inicial', 0, 3000, 39.9, 'Pequenos estabelecimentos'),
-  tier('PLAN_02', 2, 'Essencial', 3000.01, 10000, 69.9, 'Negócios em crescimento'),
-  tier('PLAN_04', 3, 'Profissional', 10000.01, 30000, 99.9, 'Estabelecimentos consolidados'),
-  tier('PLAN_06', 4, 'Premium', 30000.01, null, 199.9, 'Operações de alto volume'),
+  tier('PLAN_01', 1, 'Inicial', 0, 4000, 39.9, 'Pequenos estabelecimentos'),
+  tier('PLAN_02', 2, 'Essencial', 4000.01, 15000, 69.9, 'Negócios em crescimento'),
+  tier('PLAN_04', 3, 'Profissional', 15000.01, null, 129.9, 'Estabelecimentos consolidados'),
 ];
 
 export const RETAINED_PLANS = [
   retained('PLAN_03', 'Crescimento', 'De R$ 5.000,01 até R$ 10.000', 89.9),
   retained('PLAN_05', 'Avançado', 'De R$ 20.000,01 até R$ 50.000', 149.9),
+  retained('PLAN_06', 'Premium', 'Acima de R$ 30.000', 199.9),
   retained('PLAN_07', 'Enterprise', 'Acima de R$ 100.000', 249.9),
 ];
 

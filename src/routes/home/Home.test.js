@@ -120,11 +120,11 @@ test('cada área mostra uma tela real por vez', () => {
   expect(within(management).getByRole('img', { name: /Estoque: saldo de cada produto/ })).toBeInTheDocument();
 });
 
-test('os quatro planos ficam visíveis, com valor e faixa, sem o código interno', () => {
+test('os três planos ficam visíveis, com valor e faixa, sem o código interno', () => {
   setup();
   const plans = screen.getByRole('group', { name: 'Quanto o seu estabelecimento fatura por mês?' });
-  expect(within(plans).getAllByRole('radio')).toHaveLength(4);
-  ['Inicial', 'Essencial', 'Profissional', 'Premium', 'R$ 39,90', 'R$ 69,90', 'R$ 99,90', 'R$ 199,90', 'Até R$ 3 mil', 'Acima de R$ 30 mil']
+  expect(within(plans).getAllByRole('radio')).toHaveLength(3);
+  ['Inicial', 'Essencial', 'Profissional', 'R$ 39,90', 'R$ 69,90', 'R$ 129,90', 'Até R$ 4 mil', 'Acima de R$ 15 mil']
     .forEach((text) => expect(plans).toHaveTextContent(text));
   expect(plans).not.toHaveTextContent(/PLAN_|Mais vendido|Recomendado/);
 });
@@ -163,7 +163,7 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
   axios.post.mockResolvedValue({
     data: {
       leadToken: '06c21c5b-1544-4b93-a78c-9da9cd81e7c3',
-      planCode: 'PLAN_06',
+      planCode: 'PLAN_04',
       created: true,
     },
   });
@@ -175,7 +175,7 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
       </Routes>
     </MemoryRouter>,
   );
-  const tier = PRICING_TIERS.find((item) => item.id === 'tier-4');
+  const tier = PRICING_TIERS.find((item) => item.id === 'tier-3');
   choosePlan(tier);
   fireEvent.click(screen.getByRole('button', { name: `Contratar o plano ${tier.name}` }));
   const dialog = screen.getByRole('dialog', { name: 'Com quem falamos sobre a contratação?' });
@@ -183,11 +183,11 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
   fireEvent.change(within(dialog).getByLabelText('WhatsApp'), { target: { value: '11977844172' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar a contratação' }));
   const location = await screen.findByTestId('location');
-  expect(location).toHaveTextContent('/contratar?plan=PLAN_06&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
+  expect(location).toHaveTextContent('/contratar?plan=PLAN_04&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
   expect(window.sessionStorage.getItem('weper.partnerRef')).toBe('E3FUVE');
   await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
     '/api/public/billing/leads',
-    expect.objectContaining({ planCode: 'PLAN_06', name: 'Lucas Calderon' }),
+    expect.objectContaining({ planCode: 'PLAN_04', name: 'Lucas Calderon' }),
     expect.any(Object),
   ));
   window.sessionStorage.clear();

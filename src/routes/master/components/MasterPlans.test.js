@@ -6,7 +6,7 @@ beforeEach(() => {
   axios.get.mockResolvedValue({ data: [] });
 });
 
-test('mostra os quatro planos da oferta e o plano já contratado fora dela', () => {
+test('mostra os três planos da oferta e o plano já contratado fora dela', () => {
   render(
     <MasterPlans
       stores={[
@@ -20,9 +20,9 @@ test('mostra os quatro planos da oferta e o plano já contratado fora dela', () 
   expect(screen.getByText('Inicial')).toBeInTheDocument();
   expect(screen.getByText('Essencial')).toBeInTheDocument();
   expect(screen.getByText('Profissional')).toBeInTheDocument();
-  expect(screen.getByText('Premium')).toBeInTheDocument();
-  expect(screen.getByText('Até R$ 3 mil')).toBeInTheDocument();
-  expect(screen.getByText('Acima de R$ 30 mil')).toBeInTheDocument();
+  expect(screen.queryByText('Premium')).not.toBeInTheDocument();
+  expect(screen.getByText('Até R$ 4 mil')).toBeInTheDocument();
+  expect(screen.getByText('Acima de R$ 15 mil')).toBeInTheDocument();
   expect(screen.getByText('Planos já contratados')).toBeInTheDocument();
   expect(screen.getByText('Avançado')).toBeInTheDocument();
   expect(screen.queryByText('Crescimento')).not.toBeInTheDocument();
