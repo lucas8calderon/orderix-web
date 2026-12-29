@@ -39,7 +39,7 @@ describe('deliveryCart', () => {
     expect(cartTotals(cart, { deliveryFee: 5, fulfillment: 'DELIVERY' })).toEqual({
       itemCount: 2,
       subtotal: 44,
-      deliveryFee: 5,
+      deliveryFee: 5, freeShipping: null,
       total: 49,
     });
     expect(cartTotals(cart, { deliveryFee: 5, fulfillment: 'PICKUP' }).deliveryFee).toBe(0);

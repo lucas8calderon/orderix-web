@@ -233,8 +233,8 @@ describe('PublicDelivery', () => {
     renderDelivery();
     await userEvent.click(await screen.findByRole('button', { name: /^entrar$/i }));
 
-    expect(await screen.findByRole('heading', { name: /sua conta no delivery/i })).toBeInTheDocument();
-    expect(screen.getByLabelText('Telefone')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /seus dados/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('WhatsApp')).toBeInTheDocument();
     expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument();
   });
 
@@ -250,8 +250,8 @@ describe('PublicDelivery', () => {
     renderDelivery();
     await openCheckoutFromMenu();
 
-    expect(await screen.findByRole('heading', { name: /entre ou crie uma conta/i })).toBeInTheDocument();
-    expect(screen.getByText(/escolhe entrega ou retirada/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /quem está pedindo/i })).toBeInTheDocument();
+    expect(screen.getByText(/não precisa de senha/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^CEP/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: /^entrega$/i })).not.toBeInTheDocument();
   });
@@ -513,7 +513,7 @@ describe('PublicDelivery', () => {
     expect(screen.getByRole('button', { name: /continuar comprando/i })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /finalizar pedido/i }));
-    expect(await screen.findByRole('heading', { name: /entre ou crie uma conta/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /quem está pedindo/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /onde você quer receber/i })).not.toBeInTheDocument();
   });
 

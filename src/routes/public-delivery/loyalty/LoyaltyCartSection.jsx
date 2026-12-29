@@ -26,7 +26,7 @@ export default function LoyaltyCartSection({
     <div className="loyalty-cart" style={style}>
       {!loggedIn && program?.enabled ? (
         <button type="button" className="loyalty-note loyalty-cart__login" onClick={onLogin}>
-          <Gift aria-hidden="true" /> Entre na sua conta para este pedido valer selo.
+          <Gift aria-hidden="true" /> Informe seu WhatsApp para este pedido valer selo.
         </button>
       ) : null}
       {trigger ? (

@@ -325,9 +325,80 @@
 }
 
 /* Search */
+/* Busca fixa ao rolar. A altura entra no recuo das categorias e das seções. */
+.delivery-page {
+  --delivery-sticky-top: calc(66px + env(safe-area-inset-top, 0px));
+}
+
+.delivery-sticky-sentinel {
+  height: 1px;
+  margin-top: 8px;
+}
+
+.delivery-sticky-top {
+  position: sticky;
+  top: 0;
+  z-index: 13;
+  display: flex;
+  align-items: center;
+  margin: 0 -16px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
+}
+
+.delivery-sticky-top.is-stuck {
+  background: var(--color-bg);
+}
+
+.delivery-sticky-logo {
+  flex: 0 0 auto;
+  width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  display: grid;
+  place-items: center;
+  background: var(--delivery-primary);
+  color: var(--delivery-on-primary);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: width 0.18s ease, margin 0.18s ease, opacity 0.18s ease;
+}
+
+.delivery-sticky-top.is-stuck .delivery-sticky-logo {
+  width: 44px;
+  margin-right: 10px;
+  visibility: visible;
+  opacity: 1;
+}
+
+.delivery-sticky-logo img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  background: var(--color-surface);
+}
+
+.delivery-sticky-logo:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delivery-sticky-logo {
+    transition: none;
+  }
+}
+
 .delivery-menu-search {
   position: relative;
-  margin: 16px 0 12px;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   background: var(--color-surface);
@@ -355,6 +426,11 @@
   color: var(--color-text-primary);
 }
 
+/* O botão de limpar já é nosso. */
+.delivery-menu-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
 .delivery-menu-search-input::placeholder {
   color: var(--color-text-muted);
 }
@@ -376,12 +452,11 @@
 /* Category chips */
 .delivery-category-nav {
   position: sticky;
-  top: env(safe-area-inset-top, 0px);
+  top: var(--delivery-sticky-top);
   z-index: 12;
   margin: 0 -16px 4px;
   padding: 6px 0 10px;
-  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
-  backdrop-filter: blur(10px);
+  background: var(--color-bg);
 }
 
 .delivery-category-nav-scroller {
@@ -442,6 +517,12 @@
   display: none;
 }
 
+.delivery-featured-scroller {
+  margin: 0 -16px;
+  padding: 0 16px 4px;
+  scroll-padding: 0 16px;
+}
+
 .delivery-featured-card {
   flex: 0 0 148px;
   display: flex;
@@ -477,14 +558,74 @@
 }
 
 .delivery-featured-name {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
 .delivery-featured-price {
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   font-weight: 800;
-  color: var(--delivery-primary);
+  color: var(--color-text-primary);
+}
+
+.delivery-featured-medal {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  width: 26px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding-bottom: 5px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #3b2a00;
+  background: #f5c542;
+}
+
+.delivery-featured-medal.is-2 {
+  color: #1f2937;
+  background: #cbd5e1;
+}
+
+.delivery-featured-medal.is-3 {
+  color: #3a1d06;
+  background: #e0a066;
+}
+
+/* Frete grátis por valor */
+.delivery-free-shipping {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-surface-muted);
+  font-size: 0.86rem;
+}
+
+.delivery-free-shipping-track {
+  height: 6px;
+  margin-top: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-border);
+}
+
+.delivery-free-shipping-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #15803d;
+  transition: width 0.2s ease;
+}
+
+.delivery-free-shipping.is-reached {
+  color: #15803d;
+  font-weight: 700;
 }
 
 .delivery-featured-card.is-unavailable {
@@ -505,7 +646,7 @@
 }
 
 .delivery-menu-section {
-  scroll-margin-top: calc(76px + env(safe-area-inset-top, 0px));
+  scroll-margin-top: calc(var(--delivery-sticky-top) + 66px);
   margin-bottom: 24px;
 }
 
@@ -1199,6 +1340,18 @@
   .delivery-page.has-bottom-nav,
   .delivery-page.has-cart-bar.has-bottom-nav {
     padding-bottom: 48px;
+  }
+
+  .delivery-featured-scroller {
+    margin: 0;
+    padding: 0 0 4px;
+  }
+
+  .delivery-sticky-top {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .delivery-category-nav {

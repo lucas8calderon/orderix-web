@@ -53,7 +53,7 @@ export default function DeliveryAccountBar({
   };
 
   const logout = () => {
-    clearDeliveryCustomerSession();
+    clearDeliveryCustomerSession({ forget: true });
     setSession(null);
     setMenuOpen(false);
   };

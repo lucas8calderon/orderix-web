@@ -214,3 +214,25 @@ describe('DeliverySettingsCard', () => {
     expect(onSettingChange).toHaveBeenCalledWith('storePhone', null, '__cleared_store_phone__');
   });
 });
+
+describe('frete grátis a partir de um valor', () => {
+  const card = (settings, onSettingChange = jest.fn()) => (
+    <MemoryRouter>
+      <DeliverySettingsCard settings={settings} onSettingChange={onSettingChange} onSave={jest.fn()} switchStyles={{}} saving={false} />
+    </MemoryRouter>
+  );
+
+  it('liga a opção, pede o valor e envia em reais', () => {
+    listStoreNeighborhoods.mockResolvedValue({ data: [] });
+    const onSettingChange = jest.fn();
+    const { rerender } = render(card({ deliveryFreeFromEnabled: false }, onSettingChange));
+    expect(screen.queryByLabelText('Valor para frete grátis em reais')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Frete grátis a partir de um valor'));
+    expect(onSettingChange).toHaveBeenCalledWith('deliveryFreeFromEnabled', null, true);
+
+    rerender(card({ deliveryFreeFromEnabled: true, deliveryFreeFromAmount: 0 }, onSettingChange));
+    expect(screen.getByText('Informe um valor maior que zero.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Valor para frete grátis em reais'), { target: { value: '8000' } });
+    expect(onSettingChange).toHaveBeenCalledWith('deliveryFreeFromAmount', null, 80);
+  });
+});

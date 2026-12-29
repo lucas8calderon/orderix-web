@@ -36,6 +36,11 @@ export const usePostProducts = () => {
       payload.madeToOrderDailyLimit = product.madeToOrderDailyLimit ?? null;
     }
 
+    // Mais procurado: sem o campo o backend mantém a escolha atual.
+    if (typeof product?.featured === 'boolean') {
+      payload.featured = product.featured;
+    }
+
     // Venda adicional: sem o campo o backend mantém a recomendação atual.
     if (product?.recommendation) {
       payload.recommendation = product.recommendation;

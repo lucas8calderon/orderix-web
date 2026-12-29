@@ -10,7 +10,7 @@ import { formatProductPrice } from '../../dashboard/menu/utils/productVariations
 import { resolveDeliveryImage } from '../utils/resolveDeliveryImage';
 import './DeliveryRecommendations.css';
 
-function priceText(product) {
+export function priceText(product) {
   return highestPrices(product).length
     ? `A partir de ${formatCurrency(fromPrice(product))}`
     : formatProductPrice(product, formatCurrency);

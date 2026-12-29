@@ -16,7 +16,7 @@ export default function LoyaltyMenuBanner({ program, progress, loggedIn, onOpenC
         <span className="loyalty-banner__icon" aria-hidden="true"><Gift /></span>
         <span className="loyalty-banner__body">
           <strong>Compre, acumule selos e ganhe recompensas.</strong>
-          <small>Entre na sua conta para participar do {program?.name || 'clube de fidelidade'}.</small>
+          <small>Informe seu WhatsApp para participar do {program?.name || 'clube de fidelidade'}.</small>
         </span>
       </button>
     );

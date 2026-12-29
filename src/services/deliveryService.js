@@ -93,6 +93,8 @@ export function toDeliverySettingsUi(data = {}) {
     storePhone: formatStoreWhatsAppInput(data.phone),
     ...estimateFieldsFromApi(data),
     deliveryMinOrder: Number(data.minOrder || 0),
+    deliveryFreeFromEnabled: data.freeFromEnabled === true,
+    deliveryFreeFromAmount: Number(data.freeFromAmount || 0),
     slug: data.slug || '',
     storeName: data.storeName || '',
     storeAddress: data.address || '',
@@ -158,6 +160,15 @@ export function toDeliverySettingsPayload(ui = {}) {
   if (eta.error) {
     throw new Error(eta.error);
   }
+  // Sem o campo na tela, o backend mantém a regra atual.
+  const freeFrom = {};
+  if (ui.deliveryFreeFromEnabled != null) {
+    freeFrom.freeFromEnabled = ui.deliveryFreeFromEnabled === true;
+    freeFrom.freeFromAmount = Number(ui.deliveryFreeFromAmount || 0);
+    if (freeFrom.freeFromEnabled && !(freeFrom.freeFromAmount > 0)) {
+      throw new Error('Informe um valor maior que zero para o frete grátis.');
+    }
+  }
   const address = (ui.storeAddress || '').trim();
   const offersDelivery = ui.offersDelivery == null ? true : Boolean(ui.offersDelivery);
   const offersPickup = ui.offersPickup == null ? true : Boolean(ui.offersPickup);
@@ -178,6 +189,7 @@ export function toDeliverySettingsPayload(ui = {}) {
     feeMode: ui.deliveryFeeMode || 'PER_NEIGHBORHOOD',
     allNeighborhoodsFee: Number(ui.deliveryAllNeighborhoodsFee || 0),
     minOrder: Number(ui.deliveryMinOrder || 0),
+    ...freeFrom,
     estimatedMinutes: eta.estimatedMinutes ?? null,
     estimatedMinutesMin: eta.estimatedMinutesMin ?? null,
     estimatedMinutesMax: eta.estimatedMinutesMax ?? null,

@@ -353,6 +353,44 @@ export const DeliverySettingsCard = React.memo(function DeliverySettingsCard({
           />
         </Box>
 
+        <Box className="setting-item" sx={{ mt: 2 }}>
+          <FormControlLabel
+            control={(
+              <Switch
+                checked={settings?.deliveryFreeFromEnabled === true}
+                onChange={(e) => onSettingChange('deliveryFreeFromEnabled', null, e.target.checked)}
+                sx={switchStyles}
+              />
+            )}
+            label="Frete grátis a partir de um valor"
+          />
+          <Typography variant="caption" color="text.secondary" display="block">
+            Vale para entrega, em qualquer bairro ou distância atendida. Conta só o valor dos produtos, antes de descontos.
+          </Typography>
+          {settings?.deliveryFreeFromEnabled ? (
+            <TextField
+              label="Frete grátis em compras a partir de"
+              placeholder="0,00"
+              value={formatCurrencyInput(settings?.deliveryFreeFromAmount ?? 0)}
+              onChange={handleMoneyChange('deliveryFreeFromAmount')}
+              fullWidth
+              autoComplete="off"
+              error={!(Number(settings?.deliveryFreeFromAmount) > 0)}
+              helperText={Number(settings?.deliveryFreeFromAmount) > 0
+                ? 'O cliente vê no cardápio e no carrinho quanto falta para ganhar.'
+                : 'Informe um valor maior que zero.'}
+              InputProps={{
+                startAdornment: <InputAdornment position="start">R$</InputAdornment>,
+              }}
+              inputProps={{
+                inputMode: 'numeric',
+                'aria-label': 'Valor para frete grátis em reais',
+              }}
+              sx={{ mt: 1.5 }}
+            />
+          ) : null}
+        </Box>
+
         <Box className="delivery-sla-settings" sx={{ display: 'grid', gap: 0.5, mt: 2 }}>
           <Typography variant="subtitle1">Monitoramento de prazo dos pedidos</Typography>
           <Typography variant="body2" color="text.secondary">

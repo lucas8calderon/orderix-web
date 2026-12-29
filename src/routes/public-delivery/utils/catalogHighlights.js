@@ -1,17 +1,16 @@
-import { productHighlightBadge } from './resolveDeliveryImage';
+const MAX_FEATURED = 12;
 
+/** "Mais procurado": produtos marcados pela loja, na ordem de vendas que a API calcula. */
 export function collectFeaturedProducts(catalog) {
-  const seen = new Set();
-  const featured = [];
+  const byId = new Map();
   (catalog?.categories || []).forEach((category) => {
     (category.products || []).forEach((product) => {
-      if (seen.has(product.id)) return;
-      if (!productHighlightBadge(product)) return;
-      seen.add(product.id);
-      featured.push(product);
+      if (product.featuredRank > 0 && product.isAvailable !== false && product.sellable !== false) {
+        byId.set(product.id, product);
+      }
     });
   });
-  return featured;
+  return [...byId.values()].sort((a, b) => a.featuredRank - b.featuredRank).slice(0, MAX_FEATURED);
 }
 
 export function collectPromoBanners(catalog) {

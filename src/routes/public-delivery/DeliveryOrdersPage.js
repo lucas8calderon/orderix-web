@@ -83,7 +83,7 @@ export default function DeliveryOrdersPage() {
         </div>
 
         {!session ? (
-          <Alert severity="info">Entre na sua conta para ver o histórico de pedidos.</Alert>
+          <Alert severity="info">Informe seu WhatsApp e seu nome para ver seus pedidos.</Alert>
         ) : null}
         {error ? <Alert severity="error" sx={{ mt: 2 }} action={<Button color="inherit" onClick={() => setRetryKey(value => value + 1)}>Tentar novamente</Button>}>{error}</Alert> : null}
         {session?.token ? (

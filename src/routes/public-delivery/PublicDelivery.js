@@ -66,10 +66,11 @@ import DeliveryCartBar from './components/DeliveryCartBar';
 import DeliveryCartPanel from './components/DeliveryCartPanel';
 import DeliveryCategoryNav from './components/DeliveryCategoryNav';
 import DeliveryFeaturedRow from './components/DeliveryFeaturedRow';
+import DeliveryStickyTop from './components/DeliveryStickyTop';
+import FreeShippingHint from './components/FreeShippingHint';
 import DeliveryRecommendations from './components/DeliveryRecommendations';
 import { useRecommendations } from './hooks/useRecommendations';
 import { needsChoices } from './utils/recommendations';
-import DeliveryMenuSearch from './components/DeliveryMenuSearch';
 import DeliveryMenuSkeleton from './components/DeliveryMenuSkeleton';
 import DeliveryProductCard from './components/DeliveryProductCard';
 import MandatoryChoiceList from '../dashboard/menu/components/MandatoryChoiceList';
@@ -350,13 +351,24 @@ export default function PublicDelivery() {
     let cancelled = false;
     listDeliveryCustomerAddresses()
       .then((response) => {
-        if (!cancelled) setAddresses(response.data || []);
+        if (cancelled) return;
+        const saved = response.data || [];
+        setAddresses(saved);
+        // Endereço escolhido em outra sessão não vale como salvo: segue preenchido e é enviado por extenso.
+        const known = (id) => !id || saved.some((item) => String(item.id) === String(id));
+        setServiceAddress((prev) => {
+          if (!prev || known(prev.addressId)) return prev;
+          const next = { ...prev, addressId: '' };
+          writeServiceAddress(slug, next);
+          return next;
+        });
+        setCheckout((prev) => (known(prev.addressId) ? prev : { ...prev, addressId: '', saveAddress: true }));
       })
       .catch(() => {
         if (!cancelled) setAddresses([]);
       });
     return () => { cancelled = true; };
-  }, [customer]);
+  }, [customer, slug]);
 
   useEffect(() => {
     setServiceAddress(readServiceAddress(slug));
@@ -653,6 +665,7 @@ export default function PublicDelivery() {
 
   const { activeId, scrollToCategory } = useCategoryScrollSpy(categoryIds, {
     enabled: !loading && !query.trim() && categoryIds.length > 0,
+    offset: 206,
   });
 
   const categoryNameByProduct = useMemo(() => {
@@ -683,7 +696,10 @@ export default function PublicDelivery() {
   const totals = cartTotals(cart, {
     deliveryFee: quotedFee,
     fulfillment: checkout.fulfillment,
+    // Loja que já entrega de graça em toda a região não precisa do aviso.
+    freeDeliveryFrom: offersDelivery(fulfillmentModes) && !(openArea && flatFee === 0) ? catalog?.freeDeliveryFrom : null,
   });
+  const freeShipping = Boolean(totals.freeShipping?.reached);
   const closed = catalog && (!catalog.acceptingOrders || !catalog.open);
   const cartNeedsSchedule = cartScheduleLead(cart.items, productsById) != null;
   // Loja fechada pelo horário ainda recebe encomenda, se ela permitir.
@@ -966,7 +982,7 @@ export default function PublicDelivery() {
 
   // Tudo o que falta, na ordem da tela. Vazio = pode confirmar.
   const checkoutIssues = () => {
-    if (!customer) return [{ message: 'Entre ou crie uma conta para continuar.' }];
+    if (!customer) return [{ message: 'Informe seu WhatsApp e seu nome para continuar.' }];
     const minOrder = Number(catalog?.minOrder || 0);
     return [
       cartClosed && { message: 'A loja está fechada e não está recebendo pedidos agora.' },
@@ -1067,12 +1083,13 @@ export default function PublicDelivery() {
           : deliverySelected && (openArea || (catalog?.usesNeighborhoodPricing && serviceAddress?.neighborhoodId))
             ? Number(openArea ? flatFee : (serviceAddress?.effectiveFee || 0))
             : null,
+        expectedFreeDelivery: deliverySelected && freeShipping ? true : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
         promotionalWhatsappConsent: whatsappOffers && checkout.promotionalWhatsappConsent === true,
         whatsappCampaignToken: sessionStorage.getItem(`weper.wa.${slug}`) || null,
         loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
-        applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual ? true : null),
+        applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual && (fpApplied || !freeShipping) ? true : null),
         firstPurchaseExpectedSavings: fpApplied ? Number(fpPreview.savings || 0) : null,
         campaignSource: captureCampaignSource().source,
         ...(cartNeedsSchedule ? { scheduledDate: schedule.date, scheduledTime: schedule.time } : {}),
@@ -1169,6 +1186,7 @@ export default function PublicDelivery() {
       } else {
         const reason = err?.response?.data?.message || '';
         setCheckoutError(reason || 'Não foi possível enviar o pedido.');
+        if (/frete grátis/i.test(reason)) refreshCatalogSilently();
         if (/encomenda/i.test(reason)) {
           // Vaga perdida ou regra mudada pela loja: mostra as datas e o cardápio atuais.
           setScheduleReloadKey((value) => value + 1);
@@ -1270,7 +1288,7 @@ export default function PublicDelivery() {
               />
             ) : null}
 
-            <DeliveryMenuSearch value={query} onChange={setQuery} />
+            <DeliveryStickyTop catalog={catalog} query={query} onQueryChange={setQuery} />
 
             {!query.trim() && navCategories.length > 0 ? (
               <DeliveryCategoryNav
@@ -1638,11 +1656,11 @@ export default function PublicDelivery() {
                     setAuthOpen(true);
                   }}
                 >
-                  Entrar ou criar conta
+                  Informar
                 </Button>
               )}
             >
-              Entre ou crie uma conta para finalizar o pedido. Depois você escolhe entrega ou retirada.
+              Informe seu WhatsApp e seu nome para finalizar. Depois você escolhe entrega ou retirada.
             </Alert>
           ) : null}
           {customer ? (
@@ -1960,12 +1978,15 @@ export default function PublicDelivery() {
                 <span><s>{formatCurrency(selectedLoyaltyReward.originalPrice)}</s> R$ 0,00</span>
               </Box>
             ) : null}
+            <FreeShippingHint progress={totals.freeShipping} />
             <Box className="delivery-line">
               <span>Entrega</span>
               <span>
-                {deliverySelected && distancePricing && distanceFee == null
-                  ? 'A calcular'
-                  : formatCurrency(totals.deliveryFee)}
+                {freeShipping
+                  ? 'Grátis'
+                  : deliverySelected && distancePricing && distanceFee == null
+                    ? 'A calcular'
+                    : formatCurrency(totals.deliveryFee)}
               </span>
             </Box>
             {platformFeeEligible ? (
