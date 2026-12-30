@@ -28,7 +28,6 @@ export default function DeliveryCartPanel({
   closed,
   onQuantity,
   onRemove,
-  onClear,
   onContinue,
   onCheckout,
   showContinue = true,
@@ -108,7 +107,6 @@ export default function DeliveryCartPanel({
       <div className="delivery-line"><span>Entrega</span><span>{totals.freeShipping?.reached ? 'Grátis' : (deliveryFeeText || formatCurrency(totals.deliveryFee))}</span></div>
       <div className="delivery-line"><strong>Total</strong><strong>{formatCurrency(totalOverride ?? totals.total)}</strong></div>
       <div className="delivery-cart-panel-actions">
-        <Button onClick={onClear}>Limpar</Button>
         {showContinue ? <Button onClick={onContinue}>Continuar comprando</Button> : null}
         <Button
           variant="contained"

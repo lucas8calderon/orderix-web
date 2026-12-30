@@ -8,7 +8,6 @@ import { readCart } from '../../services/deliveryCart';
 import { createDeliveryCustomerAddress, listDeliveryCustomerAddresses } from '../../services/deliveryCustomerService';
 import { listPublicNeighborhoods } from '../../services/deliveryNeighborhoodService';
 import { lookupCep } from '../../services/viaCepService';
-import { getStoreWhatsAppChannel } from '../../services/whatsappService';
 import {
   productHighlightBadge,
   productTags,
@@ -30,10 +29,6 @@ jest.mock('../../services/deliveryCustomerService', () => ({
 jest.mock('../../services/viaCepService', () => ({
   CEP_NOT_FOUND: 'CEP_NOT_FOUND',
   lookupCep: jest.fn(),
-}));
-
-jest.mock('../../services/whatsappService', () => ({
-  getStoreWhatsAppChannel: jest.fn().mockResolvedValue({ data: { promotionalConsentAvailable: false } }),
 }));
 
 jest.mock('../../services/deliveryNeighborhoodService', () => ({
@@ -105,7 +100,6 @@ const closedCatalog = {
 
 describe('PublicDelivery', () => {
   beforeEach(() => {
-    getStoreWhatsAppChannel.mockResolvedValue({ data: { promotionalConsentAvailable: false } });
     window.localStorage.clear();
     window.sessionStorage.clear();
     lookupCep.mockReset();
@@ -360,22 +354,13 @@ describe('PublicDelivery', () => {
     expect(screen.getByRole('radio', { name: /^pix$/i })).not.toBeChecked();
   });
 
-  it('só pede autorização de ofertas pelo WhatsApp quando a loja tem WhatsApp conectado, sempre desmarcada', async () => {
+  it('não pede autorização de ofertas no checkout', async () => {
     seedCustomerSession();
     getDeliveryCatalog.mockResolvedValue({ data: { ...closedCatalog, open: true, acceptingOrders: true } });
-    getStoreWhatsAppChannel.mockResolvedValueOnce({ data: { promotionalConsentAvailable: false } });
-    const view = renderDelivery();
+    renderDelivery();
     await openCheckoutFromMenu();
     await screen.findByLabelText(/^Telefone/i);
     expect(screen.queryByLabelText(/receber ofertas/i)).not.toBeInTheDocument();
-    view.unmount();
-
-    getStoreWhatsAppChannel.mockResolvedValueOnce({ data: { promotionalConsentAvailable: true } });
-    renderDelivery();
-    await openCheckoutFromMenu();
-    const consent = await screen.findByLabelText(/receber ofertas/i);
-    expect(consent).not.toBeChecked();
-    expect(getStoreWhatsAppChannel).toHaveBeenCalledWith('padaria');
   });
 
   it('omite escolha de fulfillment quando a loja só faz retirada', async () => {
@@ -511,6 +496,7 @@ describe('PublicDelivery', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /ver meu pedido/i }));
     expect(screen.getByRole('button', { name: /continuar comprando/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Limpar' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /finalizar pedido/i }));
     expect(await screen.findByRole('heading', { name: /quem está pedindo/i })).toBeInTheDocument();
@@ -685,7 +671,6 @@ async function confirmPickupCheckout() {
 
 describe('carrinho no pagamento online', () => {
   beforeEach(() => {
-    getStoreWhatsAppChannel.mockResolvedValue({ data: { promotionalConsentAvailable: false } });
     window.localStorage.clear();
     window.sessionStorage.clear();
     lookupCep.mockReset();

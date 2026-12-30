@@ -32,7 +32,6 @@ import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard'
 import { createDeliveryOrder, getDeliveryCatalog, quoteDeliveryDistance } from '../../services/deliveryService';
 import { useAvailabilityRefresh } from '../../commons/hooks/useAvailabilityRefresh';
 import { unavailableProductsMessage } from './utils/unavailableProducts';
-import { getStoreWhatsAppChannel } from '../../services/whatsappService';
 import {
   chargeWithFeeConfirmation,
   createDeliveryPixPayment,
@@ -150,7 +149,6 @@ const emptyCheckout = {
   onlinePayment: false,
   needsChange: false,
   changeFor: '',
-  promotionalWhatsappConsent: false,
   addressId: '',
   saveAddress: true,
 };
@@ -186,17 +184,6 @@ export default function PublicDelivery() {
       sessionStorage.setItem(`weper.wa.${slug}`, campaign);
     }
   }, [slug, searchParams]);
-  // Autorização de ofertas só para loja com WhatsApp conectado; sem canal, o checkbox nem aparece.
-  const [whatsappOffers, setWhatsappOffers] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setWhatsappOffers(false);
-    if (!slug) return undefined;
-    getStoreWhatsAppChannel(slug)
-      .then((response) => { if (active) setWhatsappOffers(response?.data?.promotionalConsentAvailable === true); })
-      .catch(() => { if (active) setWhatsappOffers(false); });
-    return () => { active = false; };
-  }, [slug]);
   const [cart, setCart] = useState(() => readCart(slug));
   const [lastOrder, setLastOrder] = useState(() => readLastOrder(slug));
   const [selected, setSelected] = useState(null);
@@ -1086,7 +1073,6 @@ export default function PublicDelivery() {
         expectedFreeDelivery: deliverySelected && freeShipping ? true : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
-        promotionalWhatsappConsent: whatsappOffers && checkout.promotionalWhatsappConsent === true,
         whatsappCampaignToken: sessionStorage.getItem(`weper.wa.${slug}`) || null,
         loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
         applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual && (fpApplied || !freeShipping) ? true : null),
@@ -1399,7 +1385,6 @@ export default function PublicDelivery() {
                   )}
                   onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
                   onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
-                  onClear={() => { clearCart(slug); setCart({ items: [] }); }}
                   onCheckout={beginCheckout}
                 />
               </div>
@@ -1601,7 +1586,6 @@ export default function PublicDelivery() {
             recommendationSlot={cartRecommendations}
             onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
             onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
-            onClear={() => { clearCart(slug); setCart({ items: [] }); }}
             onContinue={() => setCartOpen(false)}
             onCheckout={beginCheckout}
             promoLines={fpCartLines}
@@ -1736,21 +1720,6 @@ export default function PublicDelivery() {
           />
           </>
           )}
-          {whatsappOffers ? (
-          <FormControlLabel
-            className="delivery-whatsapp-consent"
-            control={(
-              <Checkbox
-                checked={checkout.promotionalWhatsappConsent === true}
-                onChange={(e) => setCheckout((prev) => ({
-                  ...prev,
-                  promotionalWhatsappConsent: e.target.checked,
-                }))}
-              />
-            )}
-            label="Quero receber ofertas, novidades e benefícios exclusivos deste estabelecimento pelo WhatsApp."
-          />
-          ) : null}
           <div data-checkout-section="address" />
           {deliverySelected ? (
             catalog?.usesNeighborhoodPricing && !distancePricing ? (
