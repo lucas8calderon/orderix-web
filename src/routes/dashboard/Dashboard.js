@@ -5,10 +5,11 @@ import { dashboardItems } from './listItems';
 import { DASHBOARD_SCREENS, preloadScreens } from './dashboardScreens';
 import FirstPurchaseSuggestion from './marketing/FirstPurchaseSuggestion';
 import { getCurrentUser, logout } from '../../services/authService';
-import { canAccessRoute, getPostLoginPath, getRoleLabel, getVisibleDashboardItems, PATHS } from '../../services/accessControl';
+import { canAccessRoute, getPostLoginPath, getRoleLabel, getVisibleDashboardItems, isStoreAdmin, PATHS } from '../../services/accessControl';
 import { AppShell } from '../../commons/components/AppShell';
 import { ErrorBoundary } from '../../commons/errors/ErrorBoundary';
-import { GraceBillingNotice } from './GraceBillingNotice';
+import { RenewalReminder } from './renewal/RenewalReminder';
+import { useRenewalReminder } from './renewal/useRenewalReminder';
 import { NewOrderAlert } from './newOrderAlert/NewOrderAlert';
 import { DesktopRuntime } from '../../desktop/DesktopRuntime';
 import WelcomeOnboarding from './onboarding/WelcomeOnboarding';
@@ -73,6 +74,7 @@ export default function Dashboard() {
   const [navIntent, setNavIntent] = React.useState(null);
   const selectedItem = visibleItems.find((item) => item.slug === section);
   const onboarding = useOnboarding(user);
+  const renewal = useRenewalReminder({ enabled: isStoreAdmin(user), section, hold: onboarding.welcomeOpen });
   const storeName = user?.storeName || 'Weper';
   const screenTitle = selectedItem?.title;
 
@@ -100,8 +102,8 @@ export default function Dashboard() {
   };
 
   const screenProps = {
-    // Quem está nas boas-vindas não recebe outro aviso por cima.
-    dashboard: { onNavigate: goToScreen, growthEnabled: !onboarding.welcomeOpen, growthCenter: Boolean(growthOn) },
+    // Quem está nas boas-vindas, ou vê o lembrete de renovação, não recebe outro aviso por cima.
+    dashboard: { onNavigate: goToScreen, growthEnabled: !onboarding.welcomeOpen && renewal.settled && !renewal.popupBusy, growthCenter: Boolean(growthOn) },
     cozinha: { initialFilter: navIntent?.kitchenFilter },
     garcom: { user },
   };
@@ -176,7 +178,7 @@ export default function Dashboard() {
     >
       {/* Primeiro filho: o aviso de atualização entra no fluxo, acima da tela, sem cobrir a operação. */}
       <DesktopRuntime />
-      <GraceBillingNotice />
+      <RenewalReminder reminder={renewal} section={section} addon={connect.addon} />
       {selectedItem.slug === 'dashboard' && <section className="workspace-launchpad" aria-label="Acessos rápidos">
         <div className="workspace-launchpad__links">{visibleItems.filter(item => ['atendimento', 'cozinha', 'produtos', 'configuracoes'].includes(item.slug)).map(item => <Link key={item.slug} to={item.path}>{item.icon}<span>{item.title}</span></Link>)}</div>
       </section>}

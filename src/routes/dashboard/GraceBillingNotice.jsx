@@ -4,7 +4,7 @@ import axios from 'axios';
 import { getCurrentUser } from '../../services/authService';
 import { getSubscriptionNotice, subscribeSubscriptionNotice } from '../../services/subscriptionNotice';
 
-const GRACE_COPY = 'A mensalidade venceu. A loja segue operando por até 8 dias, com aviso.';
+const GRACE_COPY = 'A mensalidade venceu. A loja segue operando durante a tolerância, com aviso.';
 const STORE_ADMIN_ROLES = new Set(['ADMIN', 'STORE_ADMIN']);
 
 function formatDay(value) {
