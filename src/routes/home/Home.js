@@ -4,6 +4,7 @@ import { ArrowRight, ChevronDown, Menu, MessageCircle, X } from 'lucide-react';
 import PricingSection from './components/PricingSection';
 import FeatureShowcase, { OrderFlow } from './components/FeatureShowcase';
 import ConnectSection from './components/ConnectSection';
+import { SITE_VIDEOS, VideoSection } from './components/SiteVideo';
 import { WeperMark } from './components/WeperMark';
 import { FEATURE_PAGES } from './features/featurePages';
 import { PRICING_TIERS, formatPrice, getMinimumPrice, getMaximumPrice } from '../../config/pricingTiers';
@@ -131,6 +132,15 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <VideoSection
+        id="video"
+        video={SITE_VIDEOS.operacao}
+        title="Conheça a Weper em um minuto"
+        text="Veja como o salão, o delivery, a cozinha e o estoque do seu estabelecimento funcionam em um só sistema."
+        points={['Pedidos do salão, do balcão e do delivery na mesma cozinha', 'Delivery próprio, sem comissão por pedido', 'Vendas e estoque atualizados a cada pedido']}
+        actions={<a className="wc-button" href="#plans">Ver planos e preços</a>}
+      />
 
       <OrderFlow />
 
