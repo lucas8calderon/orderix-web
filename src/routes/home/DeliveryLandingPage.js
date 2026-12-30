@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Bike, CheckCircle2, ChefHat, Link2, MapPin, ShoppingBag } from 'lucide-react';
 import { formatPrice, getMaximumPrice, getMinimumPrice, getTierByRevenue } from '../../config/pricingTiers';
 import { PATHS } from '../../services/accessControl';
+import { SITE_VIDEOS, VideoSection } from './components/SiteVideo';
 import FeaturePageLayout, { FeatureNotes } from './features/FeaturePageLayout';
 
 export const DELIVERY_PAGE_SEO = {
@@ -107,6 +108,14 @@ export default function DeliveryLandingPage() {
     faqs={FAQS}
     finalCta={{ kicker: 'SEU DELIVERY. SUA MARGEM.', title: 'Quer o seu link', highlight: 'de delivery?' }}
   >
+    <VideoSection
+      id="video-pedido"
+      video={SITE_VIDEOS.pedido}
+      title="Do link no WhatsApp ao pedido na cozinha"
+      text="O cliente abre o link da sua loja, escolhe e pede. O pedido entra direto no seu sistema."
+      points={['Sem baixar aplicativo', 'O cliente acompanha cada etapa', 'Sem comissão por pedido']}
+      actions={<Link className="wp-button wp-button--primary" to={`${PATHS.DEMO}/weper-burger`}>Ver um cardápio de demonstração</Link>}
+    />
     <section id="calculo" className="wp-section wp-pricing-section"><div className="wp-container wp-pricing-grid">
       <div className="wp-pricing-copy"><span className="wp-kicker">COMISSÃO OU MENSALIDADE</span><h2>Quanto da sua venda<br /><em>fica no aplicativo?</em></h2><p>Informe quanto você vende por mês no delivery e a comissão do seu contrato. A calculadora compara com a mensalidade da Weper para esse volume.</p>
         <ul className="wp-benefit-list">{FEATURES.map(feature => <li key={feature}><CheckCircle2 />{feature}</li>)}</ul>
@@ -114,5 +123,14 @@ export default function DeliveryLandingPage() {
       <CommissionCalculator />
     </div></section>
     <FeatureNotes title="O que muda" highlight="quando o delivery é seu." notes={NOTES} />
+    <VideoSection
+      id="video-fidelidade"
+      reverse
+      video={SITE_VIDEOS.conquista}
+      title="Um motivo para pedir hoje e outro para voltar"
+      text="Você define um benefício para a primeira compra e um programa de selos para quem pede de novo."
+      points={['Benefício na primeira compra', 'Selos que viram brinde', 'As regras são da sua loja']}
+      actions={<a className="wp-button wp-button--primary" href="/#plans">Ver planos e preços</a>}
+    />
   </FeaturePageLayout>;
 }
