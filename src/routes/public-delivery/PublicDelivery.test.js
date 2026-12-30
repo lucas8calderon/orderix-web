@@ -372,11 +372,11 @@ describe('PublicDelivery', () => {
 
     getStoreWhatsAppChannel.mockResolvedValueOnce({ data: {
       promotionalConsentAvailable: true,
-      promotionalNotice: 'Ao pedir, você poderá receber ofertas deste estabelecimento pelo WhatsApp. Para parar, responda SAIR.',
+      promotionalNotice: 'Você poderá receber ofertas deste estabelecimento pelo WhatsApp.',
     } });
     renderDelivery();
     await openCheckoutFromMenu();
-    expect(await screen.findByText(/receber ofertas deste estabelecimento.*responda SAIR/i)).toBeInTheDocument();
+    expect(await screen.findByText(/receber ofertas deste estabelecimento pelo WhatsApp/i)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /ofertas/i })).not.toBeInTheDocument();
     expect(getStoreWhatsAppChannel).toHaveBeenCalledWith('padaria');
   });

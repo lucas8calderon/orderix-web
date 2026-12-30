@@ -2051,9 +2051,15 @@ html[data-theme="dark"] .dt-help-card.is-disabled .dt-help-chevron {
   }
 }
 
-.delivery-whatsapp-follow {
-  background: #128c7e !important;
-  margin-top: 8px;
+.delivery-whatsapp-follow.MuiButton-root {
+  display: flex;
+  width: fit-content;
+  margin: 4px auto 20px;
+  background: #128c7e;
+}
+
+.delivery-whatsapp-follow.MuiButton-root:hover {
+  background: #0f766b;
 }
 
 .delivery-offers-notice {
