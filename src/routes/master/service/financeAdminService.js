@@ -14,6 +14,14 @@ export async function listPixInvoices(filters = {}) {
   return response.data;
 }
 
+/** Resultado dos lembretes de renovação. Sem período, o servidor usa os últimos 30 dias. */
+export async function getRenewalReminderMetrics({ from, to } = {}) {
+  const response = await axios.get(`${API_BASE_URL}/api/admin/billing/renewal-reminders`, {
+    params: { ...(from ? { from } : {}), ...(to ? { to } : {}) },
+  });
+  return response.data;
+}
+
 export async function getGatewaySettings() {
   const response = await axios.get(GATEWAYS_URL);
   return response.data;
