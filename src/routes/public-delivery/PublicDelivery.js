@@ -150,7 +150,6 @@ const emptyCheckout = {
   onlinePayment: false,
   needsChange: false,
   changeFor: '',
-  promotionalWhatsappConsent: false,
   addressId: '',
   saveAddress: true,
 };
@@ -186,15 +185,15 @@ export default function PublicDelivery() {
       sessionStorage.setItem(`weper.wa.${slug}`, campaign);
     }
   }, [slug, searchParams]);
-  // Autorização de ofertas só para loja com WhatsApp conectado; sem canal, o checkbox nem aparece.
-  const [whatsappOffers, setWhatsappOffers] = useState(false);
+  // Aviso de ofertas: o texto vem da API, só para loja com WhatsApp conectado. Sem texto na tela, o pedido não autoriza nada.
+  const [offersNotice, setOffersNotice] = useState('');
   useEffect(() => {
     let active = true;
-    setWhatsappOffers(false);
+    setOffersNotice('');
     if (!slug) return undefined;
     getStoreWhatsAppChannel(slug)
-      .then((response) => { if (active) setWhatsappOffers(response?.data?.promotionalConsentAvailable === true); })
-      .catch(() => { if (active) setWhatsappOffers(false); });
+      .then((response) => { if (active) setOffersNotice(response?.data?.promotionalNotice || ''); })
+      .catch(() => { if (active) setOffersNotice(''); });
     return () => { active = false; };
   }, [slug]);
   const [cart, setCart] = useState(() => readCart(slug));
@@ -1086,7 +1085,7 @@ export default function PublicDelivery() {
         expectedFreeDelivery: deliverySelected && freeShipping ? true : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
-        promotionalWhatsappConsent: whatsappOffers && checkout.promotionalWhatsappConsent === true,
+        promotionalNoticeShown: Boolean(offersNotice),
         whatsappCampaignToken: sessionStorage.getItem(`weper.wa.${slug}`) || null,
         loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
         applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual && (fpApplied || !freeShipping) ? true : null),
@@ -1736,21 +1735,6 @@ export default function PublicDelivery() {
           />
           </>
           )}
-          {whatsappOffers ? (
-          <FormControlLabel
-            className="delivery-whatsapp-consent"
-            control={(
-              <Checkbox
-                checked={checkout.promotionalWhatsappConsent === true}
-                onChange={(e) => setCheckout((prev) => ({
-                  ...prev,
-                  promotionalWhatsappConsent: e.target.checked,
-                }))}
-              />
-            )}
-            label="Quero receber ofertas, novidades e benefícios exclusivos deste estabelecimento pelo WhatsApp."
-          />
-          ) : null}
           <div data-checkout-section="address" />
           {deliverySelected ? (
             catalog?.usesNeighborhoodPricing && !distancePricing ? (
@@ -2001,6 +1985,7 @@ export default function PublicDelivery() {
           ) : null}
         </DialogContent>
         <DialogActions className="delivery-checkout-actions">
+          {offersNotice ? <p className="delivery-offers-notice">{offersNotice}</p> : null}
           <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting} aria-disabled={submitting || checkoutIncomplete} onClick={submitOrder}>
             {submitting ? 'Enviando...' : 'Confirmar pedido'}
           </Button>

@@ -488,7 +488,7 @@ function Triggers({ onNotice, onError }) {
   };
   return (
     <div className="wa-stack">
-      <p className="wa-note">Os gatilhos começam desligados e valem para pedidos concluídos depois de serem ligados. Não há disparo retroativo. Só recebem clientes que autorizaram ofertas e já conversaram com este WhatsApp.</p>
+      <p className="wa-note">Os gatilhos começam desligados e valem para pedidos concluídos depois de serem ligados. Não há disparo retroativo. Só recebem clientes que viram o aviso de ofertas ao pedir, não responderam SAIR e já conversaram com este WhatsApp.</p>
       <div className="wa-actions">
         <Tooltip title="Interrompe os envios promocionais desta loja e cancela os que ainda não saíram.">
           <Button color={data.suspended ? 'primary' : 'inherit'} onClick={() => savePolicy({ suspended: !data.suspended })}>{data.suspended ? 'Retomar automações' : 'Suspender automações'}</Button>
