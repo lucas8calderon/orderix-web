@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { ORDER_FLOW, SHOWCASE_BLOCKS } from '../featureShowcaseData';
+import { PATHS } from '../../../services/accessControl';
 import '../styles/FeatureShowcase.css';
 
 const unique = key => [...new Map(ORDER_FLOW.steps.map(item => [item[key].src, item[key]])).values()];
@@ -89,7 +90,7 @@ function AreaBlock({ block }) {
         <h3 id={headingId}>{block.title}</h3>
         <p>{block.text}</p>
         <ul>{block.points.map(point => <li key={point}>{point}</li>)}</ul>
-        {block.links.length ? <div className="home-area-links">{block.links.map(link => <MoreLink key={link.to} {...link} />)}</div> : null}
+        {block.links.length ? <div className="home-area-links">{block.links.map(link => link.button ? <Link key={link.to} to={link.to} className="wc-button">{link.label}<ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></Link> : <MoreLink key={link.to} {...link} />)}</div> : null}
       </div>
       <div className="home-area-visual">
         <div className="home-tabs" role="group" aria-label={`Telas: ${block.name}`}>
@@ -112,6 +113,13 @@ export default function FeatureShowcase() {
           <p className="wc-lead">O garçom usa o celular, o caixa usa o computador e o dono acompanha os números. Todos veem o mesmo pedido.</p>
         </header>
         <div className="home-areas-grid">
+          <article className="home-highlight" aria-labelledby="area-delivery-proprio">
+            <div>
+              <h3 id="area-delivery-proprio">Delivery próprio, sem comissão por pedido</h3>
+              <p>O cliente pede pelo link da sua loja e o pedido cai direto na cozinha. Veja os vídeos e calcule quanto fica com você.</p>
+            </div>
+            <Link to={PATHS.DELIVERY_LANDING} className="wc-button">Conhecer o delivery<ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></Link>
+          </article>
           {SHOWCASE_BLOCKS.map(block => <AreaBlock key={block.id} block={block} />)}
           <article className="home-connect-link" aria-labelledby="area-connect">
             <div>

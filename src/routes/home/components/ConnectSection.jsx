@@ -8,12 +8,6 @@ import '../styles/ConnectSection.css';
 const PhonesDemo = lazy(() => import('./ConnectDemos').then((module) => ({ default: module.PhonesDemo })));
 const OrdersDemo = lazy(() => import('./ConnectDemos').then((module) => ({ default: module.OrdersDemo })));
 
-/**
- * O vídeo mostra as mensagens automáticas para quem está há 7, 14 ou 30 dias sem comprar.
- * Elas estão desligadas em produção: mude para true só depois de ligá-las.
- */
-export const SHOW_WHATSAPP_VIDEO = false;
-
 const WHATSAPP_POINTS = [
   'Quem chama recebe uma resposta com o link do seu cardápio',
   'O cliente é avisado quando o pedido é recebido, entra em produção, sai para entrega e chega',
@@ -30,12 +24,17 @@ const CHANNEL_POINTS = [
   'Ninguém precisa digitar o pedido de novo',
 ];
 
+const MULTICHANNEL_POINTS = [
+  'Menos abas abertas no atendimento',
+  'Impressão e etapas do pedido no mesmo sistema',
+];
+
 function Points({ items }) {
   return <ul className="home-connect-points">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
 }
 
 /** Módulo opcional Weper Connect no site. O preço vem do servidor e só aparece com a venda aberta. */
-export default function ConnectSection({ offer, showVideo = SHOW_WHATSAPP_VIDEO }) {
+export default function ConnectSection({ offer }) {
   return (
     <section id="connect" className="wp-section home-connect" aria-labelledby="connect-title">
       <div className="wp-container">
@@ -58,16 +57,15 @@ export default function ConnectSection({ offer, showVideo = SHOW_WHATSAPP_VIDEO 
           </div>
         </div>
 
-        {showVideo ? (
-          <div className="home-connect-video">
-            <VideoPlayer video={SITE_VIDEOS.whatsapp} />
-            <div className="home-connect-copy">
-              <h3>O cliente comprou. E quando ele volta?</h3>
-              <p>A Weper acompanha a última compra e envia uma mensagem para quem está há dias sem pedir, com o link do seu delivery.</p>
-              <Points items={WINBACK_POINTS} />
-            </div>
+        <div className="home-connect-video">
+          <VideoPlayer video={SITE_VIDEOS.whatsapp} />
+          <div className="home-connect-copy">
+            <h3>O cliente comprou. E quando ele volta?</h3>
+            <p>Quem está há dias sem pedir recebe uma mensagem da sua loja, com o link do delivery.</p>
+            <Points items={WINBACK_POINTS} />
+            <p className="wc-note">Os lembretes são liberados loja a loja e só vão para quem autorizou receber ofertas.</p>
           </div>
-        ) : null}
+        </div>
 
         <div className="home-connect-row home-connect-row--orders">
           <div className="home-connect-laptop">
@@ -77,6 +75,16 @@ export default function ConnectSection({ offer, showVideo = SHOW_WHATSAPP_VIDEO 
             <h3>iFood, 99Food e Keeta na mesma cozinha</h3>
             <p>O pedido do aplicativo entra ao lado do seu delivery, do salão e do balcão, e segue as mesmas etapas.</p>
             <Points items={CHANNEL_POINTS} />
+            <p className="wc-note">{CHANNEL_NOTE}</p>
+          </div>
+        </div>
+
+        <div className="home-connect-video home-connect-video--reverse">
+          <VideoPlayer video={SITE_VIDEOS.multicanal} />
+          <div className="home-connect-copy">
+            <h3>Todas as plataformas em uma tela só</h3>
+            <p>Sua equipe deixa de alternar entre aplicativos e acompanha os pedidos no painel da Weper.</p>
+            <Points items={MULTICHANNEL_POINTS} />
             <p className="wc-note">{CHANNEL_NOTE}</p>
           </div>
         </div>

@@ -108,7 +108,7 @@ export const SHOWCASE_BLOCKS = [
       { label: 'Cardápio', src: deliveryCardapio, alt: 'Cardápio do delivery no celular: capa da loja, categorias, destaque e produtos com preço' },
       { label: 'Produto', src: deliveryProduto, alt: 'Detalhe do produto no celular: foto, descrição, adicionais e botão de adicionar ao carrinho' },
     ],
-    links: [{ label: 'Delivery sem comissão', to: PATHS.DELIVERY_LANDING }],
+    links: [{ label: 'Conhecer o delivery', to: PATHS.DELIVERY_LANDING, button: true }],
   },
   {
     id: 'gestao',

@@ -103,3 +103,10 @@
   .home .wp-footer nav a,
   .home .wp-footer nav button { padding: 10px 0; }
 }
+
+/* Janela estreita ainda com o menu aberto: saem os dois atalhos que a própria página já mostra. */
+@media (min-width: 901px) and (max-width: 1199px) {
+  .home .wp-navigation a { white-space: nowrap; }
+  .home .wp-navigation a[href='#demo'],
+  .home .wp-navigation a[href='#faq'] { display: none; }
+}
