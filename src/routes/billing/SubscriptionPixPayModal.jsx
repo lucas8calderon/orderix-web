@@ -52,6 +52,7 @@ export function SubscriptionPixPayModal({
   amount,
   onClose,
   onPaid,
+  onConfirmed,
   source,
   texts = INVOICE_TEXTS,
 }) {
@@ -145,6 +146,12 @@ export function SubscriptionPixPayModal({
       window.clearInterval(timer);
     };
   }, [open, phase, invoiceId]);
+
+  const confirmedRef = useRef(null);
+  confirmedRef.current = onConfirmed;
+  useEffect(() => {
+    if (open && phase === 'confirmed') confirmedRef.current?.();
+  }, [open, phase]);
 
   async function regenerate() {
     if (busy || !invoiceId) return;
