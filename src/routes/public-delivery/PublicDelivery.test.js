@@ -354,13 +354,24 @@ describe('PublicDelivery', () => {
     expect(screen.getByRole('radio', { name: /^pix$/i })).not.toBeChecked();
   });
 
-  it('não pede autorização de ofertas no checkout', async () => {
+  it('avisa sobre ofertas pelo WhatsApp só quando a loja tem WhatsApp conectado, sem nada para marcar', async () => {
     seedCustomerSession();
     getDeliveryCatalog.mockResolvedValue({ data: { ...closedCatalog, open: true, acceptingOrders: true } });
     renderDelivery();
     await openCheckoutFromMenu();
     await screen.findByLabelText(/^Telefone/i);
-    expect(screen.queryByLabelText(/receber ofertas/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/receber ofertas/i)).not.toBeInTheDocument();
+    view.unmount();
+
+    getStoreWhatsAppChannel.mockResolvedValueOnce({ data: {
+      promotionalConsentAvailable: true,
+      promotionalNotice: 'Ao pedir, você poderá receber ofertas deste estabelecimento pelo WhatsApp. Para parar, responda SAIR.',
+    } });
+    renderDelivery();
+    await openCheckoutFromMenu();
+    expect(await screen.findByText(/receber ofertas deste estabelecimento.*responda SAIR/i)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /ofertas/i })).not.toBeInTheDocument();
+    expect(getStoreWhatsAppChannel).toHaveBeenCalledWith('padaria');
   });
 
   it('omite escolha de fulfillment quando a loja só faz retirada', async () => {
@@ -601,6 +612,8 @@ describe('PublicDelivery', () => {
 
     await waitFor(() => expect(createDeliveryOrder).toHaveBeenCalled());
     const payload = createDeliveryOrder.mock.calls[0][1];
+    // Sem aviso na tela, o pedido não autoriza ofertas.
+    expect(payload.promotionalNoticeShown).toBe(false);
     expect(payload.neighborhood).toBe('Jardim Europa');
     expect(payload.neighborhoodId).toBeNull();
     expect(payload.expectedDeliveryFee).toBe(10);

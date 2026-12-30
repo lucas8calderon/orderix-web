@@ -184,6 +184,17 @@ export default function PublicDelivery() {
       sessionStorage.setItem(`weper.wa.${slug}`, campaign);
     }
   }, [slug, searchParams]);
+  // Aviso de ofertas: o texto vem da API, só para loja com WhatsApp conectado. Sem texto na tela, o pedido não autoriza nada.
+  const [offersNotice, setOffersNotice] = useState('');
+  useEffect(() => {
+    let active = true;
+    setOffersNotice('');
+    if (!slug) return undefined;
+    getStoreWhatsAppChannel(slug)
+      .then((response) => { if (active) setOffersNotice(response?.data?.promotionalNotice || ''); })
+      .catch(() => { if (active) setOffersNotice(''); });
+    return () => { active = false; };
+  }, [slug]);
   const [cart, setCart] = useState(() => readCart(slug));
   const [lastOrder, setLastOrder] = useState(() => readLastOrder(slug));
   const [selected, setSelected] = useState(null);
@@ -1073,6 +1084,7 @@ export default function PublicDelivery() {
         expectedFreeDelivery: deliverySelected && freeShipping ? true : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
+        promotionalNoticeShown: Boolean(offersNotice),
         whatsappCampaignToken: sessionStorage.getItem(`weper.wa.${slug}`) || null,
         loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
         applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual && (fpApplied || !freeShipping) ? true : null),
@@ -1970,6 +1982,7 @@ export default function PublicDelivery() {
           ) : null}
         </DialogContent>
         <DialogActions className="delivery-checkout-actions">
+          {offersNotice ? <p className="delivery-offers-notice">{offersNotice}</p> : null}
           <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting} aria-disabled={submitting || checkoutIncomplete} onClick={submitOrder}>
             {submitting ? 'Enviando...' : 'Confirmar pedido'}
           </Button>

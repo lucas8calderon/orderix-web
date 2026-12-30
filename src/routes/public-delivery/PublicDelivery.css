@@ -2055,3 +2055,10 @@ html[data-theme="dark"] .dt-help-card.is-disabled .dt-help-chevron {
   background: #128c7e !important;
   margin-top: 8px;
 }
+
+.delivery-offers-notice {
+  margin: 0 0 10px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
