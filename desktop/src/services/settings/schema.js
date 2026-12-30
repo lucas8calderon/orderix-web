@@ -28,6 +28,7 @@ const DEFAULT_APP = Object.freeze({
 function defaultPrinting() {
   return {
     paper: '80',
+    narrowPage: false,
     silent: true,
     printers: { principal: '', caixa: '', cozinha: '', expedicao: '', delivery: '' },
     copies: { caixa: 1, cozinha: 1, expedicao: 1, delivery: 1 },
@@ -87,6 +88,7 @@ function sanitizePrinting(input, base = defaultPrinting()) {
   const out = defaultPrinting();
 
   out.paper = PAPERS.includes(String(source.paper)) ? String(source.paper) : (PAPERS.includes(String(fallback.paper)) ? String(fallback.paper) : defaults.paper);
+  out.narrowPage = bool(source.narrowPage, bool(fallback.narrowPage, defaults.narrowPage));
   out.silent = bool(source.silent, bool(fallback.silent, defaults.silent));
 
   const printers = isPlainObject(source.printers) ? source.printers : {};

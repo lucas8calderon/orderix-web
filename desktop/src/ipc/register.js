@@ -83,6 +83,7 @@ function registerIpc({ env, settings, queue, printers, windows, notifications, u
       sector,
       // A comanda foi montada nesta largura no React: a página segue a mesma bobina.
       paper: ['58', '80'].includes(String(job.paper)) ? String(job.paper) : printing.paper,
+      narrowPage: printing.narrowPage,
       printerName: printerForSector(printing, sector),
       copies: job.kind === 'test' ? 1 : printing.copies[sector],
     });

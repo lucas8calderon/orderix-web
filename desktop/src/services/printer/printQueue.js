@@ -72,7 +72,7 @@ function validateJobInput(input) {
   const copies = Math.min(MAX_COPIES, Math.max(1, Math.floor(Number(input.copies)) || 1));
   const printerName = typeof input.printerName === 'string' ? input.printerName.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200) : '';
   const channel = typeof input.channel === 'string' && /^[a-z_]{1,30}$/.test(input.channel) ? input.channel : null;
-  return { kind, storeId, sector, orderId, html: input.html, paper, copies, printerName, channel, label: cleanLabel(input.label) };
+  return { kind, storeId, sector, orderId, html: input.html, paper, narrowPage: input.narrowPage === true, copies, printerName, channel, label: cleanLabel(input.label) };
 }
 
 function createPrintQueue({
@@ -259,6 +259,7 @@ function createPrintQueue({
         html: job.html,
         printerName: job.printerName,
         paper: job.paper,
+        narrowPage: job.narrowPage === true,
         copies: job.copies,
       });
       job.status = STATUS.SENT;
@@ -312,8 +313,8 @@ function createPrintQueue({
     if (!job || !job.html || (job.status !== STATUS.FAILED && job.status !== STATUS.CANCELLED)) {
       throw new PrintError('Essa comanda não pode ser reimpressa daqui. Use o botão Imprimir do pedido.', { code: 'invalid' });
     }
-    const { kind, storeId, sector, orderId, html, paper, copies, printerName, channel, label } = job;
-    const copy = addJob({ kind: kind === 'test' ? 'test' : 'manual', storeId, sector, orderId, html, paper, copies, printerName, channel, label, reprintOf: job.id });
+    const { kind, storeId, sector, orderId, html, paper, narrowPage, copies, printerName, channel, label } = job;
+    const copy = addJob({ kind: kind === 'test' ? 'test' : 'manual', storeId, sector, orderId, html, paper, narrowPage, copies, printerName, channel, label, reprintOf: job.id });
     return view(copy);
   }
 

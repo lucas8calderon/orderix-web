@@ -2,12 +2,12 @@
 
 const { BrowserWindow, session } = require('electron');
 const { PrintError } = require('./printQueue');
+const { pageFor } = require('./page');
 
 const PRINT_PARTITION = 'weper-print';
 const LOAD_TIMEOUT_MS = 15000;
 const PRINT_TIMEOUT_MS = 60000;
 const MICRONS_PER_CSS_PX = 25400 / 96;
-const PAPER_WIDTH_MICRONS = { 58: 58000, 80: 80000 };
 
 /** A comanda não busca nada fora: SVG do QR e estilo vêm dentro do HTML. */
 const PRINT_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
@@ -75,7 +75,8 @@ function createPrinterService({ logger, getQueryContents }) {
    * Sucesso = o Chromium entregou ao spooler. Não é confirmação de papel: a maioria das
    * térmicas não devolve esse retorno.
    */
-  async function print({ html, printerName, paper = '80', copies = 1 }) {
+  async function print({ html, printerName, paper = '80', narrowPage = false, copies = 1 }) {
+    const page = pageFor({ html, paper, narrowPage });
     const deviceName = await resolveDevice(printerName);
     const win = new BrowserWindow({
       show: false,
@@ -95,7 +96,7 @@ function createPrinterService({ logger, getQueryContents }) {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (event) => event.preventDefault());
     try {
-      const url = `data:text/html;charset=utf-8,${encodeURIComponent(withCsp(html))}`;
+      const url = `data:text/html;charset=utf-8,${encodeURIComponent(withCsp(page.html))}`;
       try {
         await timeout(win.loadURL(url), LOAD_TIMEOUT_MS, new Error('timeout'));
       } catch (error) {
@@ -110,7 +111,6 @@ function createPrinterService({ logger, getQueryContents }) {
         )) || 0;
       } catch { /* segue com a altura mínima */ }
 
-      const width = PAPER_WIDTH_MICRONS[paper] || PAPER_WIDTH_MICRONS[80];
       // Bobina contínua: a página tem a altura do cupom (mínimo 5 cm), sem folha em branco no fim.
       const height = Math.max(50000, Math.ceil((heightPx + 8) * MICRONS_PER_CSS_PX));
       let copiesSent = 0;
@@ -124,7 +124,7 @@ function createPrinterService({ logger, getQueryContents }) {
             printBackground: true,
             color: false,
             margins: { marginType: 'none' },
-            pageSize: { width, height },
+            pageSize: { width: page.width, height },
             scaleFactor: 100,
             copies: 1,
             landscape: false,

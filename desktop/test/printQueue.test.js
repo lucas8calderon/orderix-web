@@ -236,3 +236,20 @@ test('cópias ficam entre 1 e 5', async () => {
   await flush();
   assert.equal(calls[0].copies, 5);
 });
+
+test('a página de 48 mm acompanha o trabalho até a impressora e a reimpressão', async () => {
+  const { queue, calls } = setup({
+    print: (args, count) => {
+      if (count === 1) throw new PrintError('recusou', { code: 'print_failed', retryable: false });
+      return { copiesSent: 1, printerName: args.printerName };
+    },
+  });
+  queue.enqueue(job({ paper: '58', narrowPage: true }));
+  await flush();
+  queue.retry('job-1');
+  await flush();
+  assert.deepEqual(calls.map((call) => call.narrowPage), [true, true]);
+  queue.enqueue(job({ orderId: '56' }));
+  await flush();
+  assert.equal(calls.at(-1).narrowPage, false);
+});

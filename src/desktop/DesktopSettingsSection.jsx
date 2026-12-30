@@ -253,6 +253,12 @@ export function DesktopSettingsSection({ onToast }) {
               label="Impressão silenciosa (sem a janela de impressão do Windows)"
             />
           </Box>
+          {printing.paper === '58' ? (
+            <FormControlLabel
+              control={<Switch checked={Boolean(printing.narrowPage)} onChange={(event) => savePrinting({ ...printing, narrowPage: event.target.checked })} />}
+              label="Página de 48 mm (ligue se o teste foi enviado e o papel não saiu)"
+            />
+          ) : null}
           <Alert severity="info">
             "Enviado à impressora" quer dizer que o Windows recebeu a comanda. A maioria das térmicas não confirma o papel: confira a primeira impressão de cada setor.
           </Alert>
