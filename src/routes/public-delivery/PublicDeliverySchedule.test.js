@@ -7,6 +7,7 @@ import { getScheduleAvailability } from '../../services/orderSchedule';
 
 jest.mock('../../services/deliveryService', () => ({ getDeliveryCatalog: jest.fn(), createDeliveryOrder: jest.fn() }));
 jest.mock('../../services/deliveryCustomerService', () => ({ listDeliveryCustomerAddresses: jest.fn(), createDeliveryCustomerAddress: jest.fn() }));
+jest.mock('../../services/whatsappService', () => ({ getStoreWhatsAppChannel: jest.fn() }));
 jest.mock('../../services/deliveryNeighborhoodService', () => ({ listPublicNeighborhoods: jest.fn() }));
 jest.mock('../../services/orderSchedule', () => ({
   ...jest.requireActual('../../services/orderSchedule'),
@@ -76,6 +77,7 @@ describe('Encomendas no cardápio público', () => {
     window.localStorage.clear();
     window.localStorage.setItem('weper.delivery.customer.session', JSON.stringify({ token: 't', id: 1, name: 'Maria Silva', phone: '11988888888' }));
     require('../../services/deliveryCustomerService').listDeliveryCustomerAddresses.mockResolvedValue({ data: [] });
+    require('../../services/whatsappService').getStoreWhatsAppChannel.mockResolvedValue({ data: {} });
     createDeliveryOrder.mockReset();
     createDeliveryOrder.mockResolvedValue({ data: { id: 1, publicToken: 'abc' } });
     getScheduleAvailability.mockReset();

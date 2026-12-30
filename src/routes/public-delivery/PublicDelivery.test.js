@@ -8,6 +8,7 @@ import { readCart } from '../../services/deliveryCart';
 import { createDeliveryCustomerAddress, listDeliveryCustomerAddresses } from '../../services/deliveryCustomerService';
 import { listPublicNeighborhoods } from '../../services/deliveryNeighborhoodService';
 import { lookupCep } from '../../services/viaCepService';
+import { getStoreWhatsAppChannel } from '../../services/whatsappService';
 import {
   productHighlightBadge,
   productTags,
@@ -24,6 +25,10 @@ jest.mock('../../services/deliveryCustomerService', () => ({
   createDeliveryCustomerAddress: jest.fn(),
   loginDeliveryCustomer: jest.fn(),
   registerDeliveryCustomer: jest.fn(),
+}));
+
+jest.mock('../../services/whatsappService', () => ({
+  getStoreWhatsAppChannel: jest.fn().mockResolvedValue({ data: { promotionalConsentAvailable: false } }),
 }));
 
 jest.mock('../../services/viaCepService', () => ({
@@ -100,6 +105,7 @@ const closedCatalog = {
 
 describe('PublicDelivery', () => {
   beforeEach(() => {
+    getStoreWhatsAppChannel.mockResolvedValue({ data: { promotionalConsentAvailable: false } });
     window.localStorage.clear();
     window.sessionStorage.clear();
     lookupCep.mockReset();
@@ -365,11 +371,11 @@ describe('PublicDelivery', () => {
 
     getStoreWhatsAppChannel.mockResolvedValueOnce({ data: {
       promotionalConsentAvailable: true,
-      promotionalNotice: 'Ao pedir, você poderá receber ofertas deste estabelecimento pelo WhatsApp. Para parar, responda SAIR.',
+      promotionalNotice: 'Você poderá receber ofertas deste estabelecimento pelo WhatsApp.',
     } });
     renderDelivery();
     await openCheckoutFromMenu();
-    expect(await screen.findByText(/receber ofertas deste estabelecimento.*responda SAIR/i)).toBeInTheDocument();
+    expect(await screen.findByText(/receber ofertas deste estabelecimento pelo WhatsApp/i)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /ofertas/i })).not.toBeInTheDocument();
     expect(getStoreWhatsAppChannel).toHaveBeenCalledWith('padaria');
   });
@@ -684,6 +690,7 @@ async function confirmPickupCheckout() {
 
 describe('carrinho no pagamento online', () => {
   beforeEach(() => {
+    getStoreWhatsAppChannel.mockResolvedValue({ data: { promotionalConsentAvailable: false } });
     window.localStorage.clear();
     window.sessionStorage.clear();
     lookupCep.mockReset();

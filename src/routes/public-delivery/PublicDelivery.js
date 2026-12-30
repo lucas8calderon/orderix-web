@@ -28,6 +28,7 @@ import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { formatCurrency } from '../../services/accessControl';
 import { scheduleForDisplay } from '../../services/storeHoursService';
+import { getStoreWhatsAppChannel } from '../../services/whatsappService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
 import { createDeliveryOrder, getDeliveryCatalog, quoteDeliveryDistance } from '../../services/deliveryService';
 import { useAvailabilityRefresh } from '../../commons/hooks/useAvailabilityRefresh';

@@ -9,6 +9,7 @@ import { sendRecommendationEvents } from '../../services/crossSelling';
 jest.mock('../../services/deliveryService', () => ({ getDeliveryCatalog: jest.fn(), createDeliveryOrder: jest.fn() }));
 jest.mock('../../services/deliveryCustomerService', () => ({ listDeliveryCustomerAddresses: jest.fn().mockResolvedValue({ data: [] }) }));
 jest.mock('../../services/viaCepService', () => ({ CEP_NOT_FOUND: 'CEP_NOT_FOUND', lookupCep: jest.fn() }));
+jest.mock('../../services/whatsappService', () => ({ getStoreWhatsAppChannel: jest.fn() }));
 jest.mock('../../services/deliveryNeighborhoodService', () => ({ listPublicNeighborhoods: jest.fn() }));
 jest.mock('../../services/crossSelling', () => ({
   ...jest.requireActual('../../services/crossSelling'), sendRecommendationEvents: jest.fn(),
@@ -44,6 +45,7 @@ let observers;
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+  require('../../services/whatsappService').getStoreWhatsAppChannel.mockResolvedValue({ data: {} });
   require('../../services/deliveryNeighborhoodService').listPublicNeighborhoods.mockResolvedValue({ data: [] });
   require('../../services/deliveryCustomerService').listDeliveryCustomerAddresses.mockResolvedValue({ data: [] });
   sendRecommendationEvents.mockReset();
