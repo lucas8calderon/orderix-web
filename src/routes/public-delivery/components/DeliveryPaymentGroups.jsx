@@ -106,9 +106,10 @@ const ICONS = {
   DEBIT: { Icon: CreditCardOutlinedIcon, tone: 'debit' },
 };
 
-function PaymentOptionCard({ value, label, description, accessibleName, checked, onSelect, disabled = false }) {
+function PaymentOptionCard({ value, label, description, accessibleName, badge, checked, onSelect, disabled = false }) {
   const { Icon, tone } = ICONS[value] || ICONS.CASH;
   const descriptionId = `pay-option-${value}-desc`;
+  const badgeId = `pay-option-${value}-badge`;
   return (
     <label className={`delivery-pay-card${checked ? ' is-checked' : ''}`}>
       <input
@@ -120,8 +121,9 @@ function PaymentOptionCard({ value, label, description, accessibleName, checked,
         disabled={disabled}
         onChange={() => onSelect(value)}
         aria-label={accessibleName || label}
-        aria-describedby={description ? descriptionId : undefined}
+        aria-describedby={[badge && badgeId, description && descriptionId].filter(Boolean).join(' ') || undefined}
       />
+      {badge ? <span className="delivery-pay-card__badge" id={badgeId}>{badge}</span> : null}
       <span className={`delivery-pay-card__icon is-${tone}`} aria-hidden="true">
         <Icon fontSize="inherit" />
       </span>
@@ -265,7 +267,7 @@ export default function DeliveryPaymentGroups({
   const dismissNudge = () => setPendingSpot(null);
 
   const onlineCards = [
-    onlinePixEnabled ? { value: 'PIX_ONLINE', label: 'Pix', description: 'Aprovação na hora', name: 'Pix online', checked: onlinePix } : null,
+    onlinePixEnabled ? { value: 'PIX_ONLINE', label: 'Pix', description: 'Aprovação na hora', name: 'Pix online', badge: 'Mais utilizado', checked: onlinePix } : null,
     onlineCardEnabled ? { value: 'CARD_ONLINE', label: cardOnlineLabel(onlinePaymentProvider), description: 'Pagamento online', name: 'Cartão de crédito online', checked: onlineCard } : null,
   ].filter(Boolean);
 
@@ -334,6 +336,7 @@ export default function DeliveryPaymentGroups({
                 label={card.label}
                 description={card.description}
                 accessibleName={card.name}
+                badge={card.badge}
                 checked={card.checked}
                 onSelect={selectOnline}
               />
