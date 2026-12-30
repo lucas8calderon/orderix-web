@@ -42,6 +42,15 @@
 .home-area--laptop .home-area-copy { padding-bottom: 40px; }
 .home-area--phone { display: flex; flex-direction: column; padding: 40px 40px 0; }
 
+/* Destaque do delivery, no alto de Funcionalidades */
+.home-highlight { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 40px; align-items: center; padding: 32px 40px; border-radius: 16px; background: var(--wc-accent); color: #fff; }
+.home-highlight h3 { font-size: 28px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
+.wp-site .home-highlight p { margin-top: 8px; max-width: 60ch; font-size: 16px; line-height: 1.6; color: #fff; }
+.wp-site .home-highlight .wc-button { border-color: #fff; background: #fff; color: var(--wc-accent); }
+.wp-site .home-highlight .wc-button:hover { background: var(--wc-accent-soft); border-color: var(--wc-accent-soft); }
+.wp-site .home-highlight .wc-button:focus-visible { outline-color: #fff; }
+.wp-site .home-area-links .wc-button { margin-top: 12px; color: #fff; }
+
 .home-area h3 { margin: 0; font-size: 24px; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
 .wp-site .home-area-copy > p { margin-top: 12px; font-size: 16px; line-height: 1.6; color: var(--wc-text); }
 .home-area ul { margin: 20px 0 0; padding: 0; list-style: none; }
@@ -76,6 +85,8 @@
 
 @media (max-width: 760px) {
   .home-areas-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .home-highlight { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; }
+  .home-highlight h3 { font-size: 24px; }
   .home-area--laptop { padding: 24px 0 0 20px; }
   .home-area--laptop .home-area-copy { padding-right: 20px; padding-bottom: 24px; }
   .home-area--phone { padding: 24px 20px 0; }

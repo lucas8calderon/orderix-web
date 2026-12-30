@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { CHANNEL_NOTE } from '../../billing/addons/weperConnectModel';
 import ConnectSection from './ConnectSection';
 import { SITE_VIDEOS, VideoPlayer } from './SiteVideo';
 
@@ -33,9 +34,11 @@ test('todo vídeo tem arquivo e capa publicados', () => {
   }));
 });
 
-test('o vídeo do WhatsApp fica fora do site enquanto os lembretes estão desligados', () => {
-  const { rerender } = render(<ConnectSection offer={null} />);
-  expect(screen.queryByRole('button', { name: /WhatsApp e fidelização/ })).toBeNull();
-  rerender(<ConnectSection offer={null} showVideo />);
-  expect(screen.getByRole('button', { name: /WhatsApp e fidelização/ })).toBeInTheDocument();
+test('o Weper Connect mostra os vídeos do WhatsApp e do Multicanal, com a observação de liberação', () => {
+  render(<ConnectSection offer={null} />);
+  [SITE_VIDEOS.whatsapp, SITE_VIDEOS.multicanal].forEach(({ title }) => {
+    expect(screen.getByRole('button', { name: new RegExp(title) })).toBeInTheDocument();
+  });
+  expect(screen.getByText(/liberados loja a loja/)).toBeInTheDocument();
+  expect(screen.getAllByText(CHANNEL_NOTE)).toHaveLength(2);
 });

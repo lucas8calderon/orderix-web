@@ -99,6 +99,7 @@ export default function Home() {
       <a href="#home" className="wp-logo" aria-label="Weper, início" onClick={() => setMenuOpen(false)}><WeperMark size={34} /></a>
       <button ref={menuButton} className="wp-menu-toggle" type="button" aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuOpen} aria-controls="wp-navigation" onClick={() => setMenuOpen(open => !open)}>{menuOpen ? <X /> : <Menu />}</button>
       <nav id="wp-navigation" aria-label="Navegação principal" className={menuOpen ? 'wp-navigation is-open' : 'wp-navigation'}>
+        <Link to={PATHS.DELIVERY_LANDING} onClick={() => setMenuOpen(false)}>Delivery</Link>
         {NAV.map(([id, label]) => <a key={id} href={`#${id}`} onClick={() => setMenuOpen(false)}>{label}</a>)}
         <Link to={PATHS.PARTNERS} onClick={() => setMenuOpen(false)}>Parceiros</Link>
         <Link to="/login" className="wp-mobile-login">Entrar</Link>

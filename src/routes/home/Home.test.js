@@ -102,6 +102,14 @@ test('a home leva a todas as páginas de funcionalidade e às lojas de demonstra
   ['weper-burger', 'weper-pizza', 'weper-pastel'].forEach((slug) => expect(hrefs).toContain(`/demo/${slug}`));
 });
 
+test('o delivery aparece no menu e em destaque nas funcionalidades', () => {
+  setup();
+  const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+  expect(within(nav).getByRole('link', { name: 'Delivery' })).toHaveAttribute('href', '/delivery-sem-comissao');
+  const highlight = screen.getByRole('article', { name: 'Delivery próprio, sem comissão por pedido' });
+  expect(within(highlight).getByRole('link', { name: 'Conhecer o delivery' })).toHaveAttribute('href', '/delivery-sem-comissao');
+});
+
 test('o caminho do pedido troca as telas só quando a pessoa escolhe o passo', () => {
   setup();
   const flow = document.getElementById('solucoes');

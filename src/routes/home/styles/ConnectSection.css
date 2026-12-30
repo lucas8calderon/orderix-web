@@ -13,6 +13,8 @@
 .home-connect-price strong { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--wc-ink); font-variant-numeric: tabular-nums; }
 /* Mesma medida das seções de vídeo do site (SiteVideo.css). */
 .home-connect-video { display: grid; grid-template-columns: 320px minmax(0, 560px); justify-content: center; gap: 48px 96px; align-items: center; }
+.home-connect-video--reverse { grid-template-columns: minmax(0, 560px) 320px; }
+.home-connect-video--reverse .site-video { order: 1; }
 /* Reserva o lugar enquanto as demonstrações carregam. */
 .home-connect-phones { min-height: 660px; }
 .home-connect-laptop { min-height: 420px; }
@@ -60,8 +62,14 @@ html .wp-site .home-connect .cx-laptop__base { background: linear-gradient(#cbd5
   .home-connect .wp-container { gap: 56px; }
   .home-connect-copy .home-actions { width: 100%; }
   .home-connect-copy h3 { font-size: 24px; }
-  .home-connect-video { grid-template-columns: minmax(0, 1fr); gap: 32px; justify-items: center; }
-  .home-connect-video .home-connect-copy { order: -1; width: 100%; }
+  .home-connect-video,
+  .home-connect-video--reverse { grid-template-columns: minmax(0, 1fr); gap: 24px; justify-items: center; }
+  /* Mesma ordem dos outros vídeos: título, texto, vídeo e depois os pontos. */
+  .home-connect-video .home-connect-copy { display: contents; }
+  .home-connect-video .home-connect-copy > * { width: 100%; }
+  .home-connect-video .home-connect-copy > h3,
+  .home-connect-video .home-connect-copy > p:not([class]) { order: -1; }
+  .home-connect-video--reverse .site-video { order: 0; }
   .home-connect-laptop { min-height: 460px; }
   .wp-site .home-connect-link { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; }
   .home-connect-link h3 { font-size: 22px; }

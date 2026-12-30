@@ -9,6 +9,7 @@ export const SITE_VIDEOS = {
   operacao: { file: 'operacao-completa', title: 'Conheça a Weper', duration: '1min08' },
   pedido: { file: 'pedido-ao-resultado', title: 'Do pedido ao resultado', duration: '1min01' },
   conquista: { file: 'conquista-fidelizacao', title: 'Primeira compra e fidelidade', duration: '1min15' },
+  multicanal: { file: 'multicanal', title: 'Weper Multicanal', duration: '53 s' },
   whatsapp: { file: 'whatsapp-fidelizacao', title: 'WhatsApp e fidelização', duration: '44 s' },
 };
 
