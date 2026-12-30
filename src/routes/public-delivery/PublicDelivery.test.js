@@ -363,7 +363,7 @@ describe('PublicDelivery', () => {
   it('avisa sobre ofertas pelo WhatsApp só quando a loja tem WhatsApp conectado, sem nada para marcar', async () => {
     seedCustomerSession();
     getDeliveryCatalog.mockResolvedValue({ data: { ...closedCatalog, open: true, acceptingOrders: true } });
-    renderDelivery();
+    const view = renderDelivery();
     await openCheckoutFromMenu();
     await screen.findByLabelText(/^Telefone/i);
     expect(screen.queryByText(/receber ofertas/i)).not.toBeInTheDocument();
