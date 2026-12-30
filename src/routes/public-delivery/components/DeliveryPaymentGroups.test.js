@@ -41,14 +41,14 @@ describe('DeliveryPaymentGroups', () => {
     expect(onChange).toHaveBeenCalled();
   });
 
-  it('marca só o Pix online como mais utilizado', () => {
+  it('marca só o Pix online como recomendado', () => {
     const props = { onChange: jest.fn(), onlineCardEnabled: true, total: 20 };
     const { rerender } = render(<DeliveryPaymentGroups checkout={baseCheckout} onlinePixEnabled {...props} />);
-    expect(screen.getAllByText('Mais utilizado')).toHaveLength(1);
-    expect(screen.getByRole('radio', { name: 'Pix online' })).toHaveAccessibleDescription('Mais utilizado Aprovação na hora');
+    expect(screen.getAllByText('Recomendado')).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: 'Pix online' })).toHaveAccessibleDescription('Recomendado Aprovação na hora');
 
     rerender(<DeliveryPaymentGroups checkout={baseCheckout} onlinePixEnabled={false} {...props} />);
-    expect(screen.queryByText('Mais utilizado')).not.toBeInTheDocument();
+    expect(screen.queryByText('Recomendado')).not.toBeInTheDocument();
   });
 
   it('esconde pagamento na entrega quando a loja exige antecipado', () => {

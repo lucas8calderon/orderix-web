@@ -267,7 +267,7 @@ export default function DeliveryPaymentGroups({
   const dismissNudge = () => setPendingSpot(null);
 
   const onlineCards = [
-    onlinePixEnabled ? { value: 'PIX_ONLINE', label: 'Pix', description: 'Aprovação na hora', name: 'Pix online', badge: 'Mais utilizado', checked: onlinePix } : null,
+    onlinePixEnabled ? { value: 'PIX_ONLINE', label: 'Pix', description: 'Aprovação na hora', name: 'Pix online', badge: 'Recomendado', checked: onlinePix } : null,
     onlineCardEnabled ? { value: 'CARD_ONLINE', label: cardOnlineLabel(onlinePaymentProvider), description: 'Pagamento online', name: 'Cartão de crédito online', checked: onlineCard } : null,
   ].filter(Boolean);
 
