@@ -103,7 +103,12 @@ axios.interceptors.response.use(
         }
       }
     }
-    const denial = error.response?.status === 403
+    const addonRequired = error.response?.status === 403 && error.response.data?.code === 'ADDON_REQUIRED';
+    if (addonRequired && typeof window !== 'undefined') {
+      // Falta o módulo, não a assinatura: a tela mostra a oferta e a sessão continua.
+      window.dispatchEvent(new Event('weper:addon-changed'));
+    }
+    const denial = error.response?.status === 403 && !addonRequired
       ? subscriptionDenialKind(error.response.data?.message)
       : null;
     if (denial) {

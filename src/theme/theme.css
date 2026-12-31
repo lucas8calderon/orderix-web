@@ -261,3 +261,40 @@ button, input, select, textarea { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/*
+ * Densidade do PDV (Atendimento). O valor vem de <html data-pos-density>, gravado pelas
+ * preferências do aparelho (pos/posPreferences.js). Padrão = "standard".
+ */
+:root {
+  --pos-header-h: 56px;
+  --pos-gap: 12px;
+  --pos-card-h: 88px;
+  --pos-card-media: 64px;
+  --pos-card-min: 220px;
+  --pos-chip-h: 36px;
+  --pos-control-h: 40px;
+  --pos-cart-line-media: 44px;
+}
+
+html[data-pos-density="compact"] {
+  --pos-header-h: 48px;
+  --pos-gap: 8px;
+  --pos-card-h: 72px;
+  --pos-card-media: 52px;
+  --pos-card-min: 200px;
+  --pos-chip-h: 32px;
+  --pos-control-h: 36px;
+  --pos-cart-line-media: 36px;
+}
+
+html[data-pos-density="comfortable"] {
+  --pos-header-h: 64px;
+  --pos-gap: 16px;
+  --pos-card-h: 112px;
+  --pos-card-media: 88px;
+  --pos-card-min: 250px;
+  --pos-chip-h: 40px;
+  --pos-control-h: 44px;
+  --pos-cart-line-media: 52px;
+}

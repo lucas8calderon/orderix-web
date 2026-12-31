@@ -183,9 +183,9 @@ export default function PartnersSimulator() {
                     {referenceRows.map((row) => (
                       <tr key={row.code}>
                         <td>{row.name}</td>
-                        <td>{formatPrice(row.firstMonthCents / 100)}</td>
+                        <td data-label="Primeira mensalidade">{formatPrice(row.firstMonthCents / 100)}</td>
                         {row.recurring.map((item) => (
-                          <td key={item.rate}>{formatPrice(item.cents / 100)}</td>
+                          <td key={item.rate} data-label={`Recorrência ${item.rate}%`}>{formatPrice(item.cents / 100)}</td>
                         ))}
                       </tr>
                     ))}

@@ -3,6 +3,8 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import { Button, Divider, IconButton, Typography } from '@mui/material';
 import { formatCurrency } from '../../../services/accessControl';
 import { itemKey, lineTotal } from '../../../services/deliveryCart';
+import FreeShippingHint from './FreeShippingHint';
+import QuantityInput from './QuantityInput';
 
 function choiceLines(selections) {
   const counts = [];
@@ -33,6 +35,9 @@ export default function DeliveryCartPanel({
   loyaltySlot = null,
   promoLines = [],
   totalOverride = null,
+  notice = '',
+  maxQuantityFor = null,
+  recommendationSlot = null,
 }) {
   if (!items?.length) {
     return (
@@ -46,7 +51,9 @@ export default function DeliveryCartPanel({
   return (
     <div className="delivery-cart-panel">
       <ul className="delivery-cart-lines">
-        {items.map((item) => (
+        {items.map((item) => {
+          const typedMax = maxQuantityFor?.(item);
+          return (
           <li key={itemKey(item)} className="delivery-cart-line">
             <div className="delivery-line">
               <Typography fontWeight={700}>{item.name}</Typography>
@@ -67,10 +74,18 @@ export default function DeliveryCartPanel({
               >
                 <RemoveIcon fontSize="small" />
               </IconButton>
-              <span className="delivery-cart-qty">{item.quantity}</span>
+              {typedMax ? (
+                <QuantityInput
+                  value={item.quantity}
+                  max={typedMax}
+                  label={`Quantidade de ${item.name}`}
+                  onChange={(quantity) => onQuantity(itemKey(item), quantity)}
+                />
+              ) : <span className="delivery-cart-qty">{item.quantity}</span>}
               <IconButton
                 size="small"
                 onClick={() => onQuantity(itemKey(item), item.quantity + 1)}
+                disabled={Boolean(typedMax) && item.quantity >= typedMax}
                 aria-label="Aumentar"
               >
                 <AddIcon fontSize="small" />
@@ -78,15 +93,19 @@ export default function DeliveryCartPanel({
               <Button size="small" onClick={() => onRemove(itemKey(item))}>Remover</Button>
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
+      {notice ? <p className="delivery-schedule-note">{notice}</p> : null}
+      <FreeShippingHint progress={totals.freeShipping} />
+      {recommendationSlot}
       {loyaltySlot}
       <Divider sx={{ my: 1 }} />
       <div className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></div>
       {promoLines.map((line) => (
         <div key={line.label} className="delivery-line"><span>{line.label}</span><span style={{ whiteSpace: 'nowrap' }}>− {formatCurrency(line.amount)}</span></div>
       ))}
-      <div className="delivery-line"><span>Entrega</span><span>{deliveryFeeText || formatCurrency(totals.deliveryFee)}</span></div>
+      <div className="delivery-line"><span>Entrega</span><span>{totals.freeShipping?.reached ? 'Grátis' : (deliveryFeeText || formatCurrency(totals.deliveryFee))}</span></div>
       <div className="delivery-line"><strong>Total</strong><strong>{formatCurrency(totalOverride ?? totals.total)}</strong></div>
       <div className="delivery-cart-panel-actions">
         <Button onClick={onClear}>Limpar</Button>

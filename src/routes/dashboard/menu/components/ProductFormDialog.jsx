@@ -26,6 +26,10 @@ import { isUserProvidedImage } from '../utils/defaultMenuImage';
 import { buildCategoryTree } from '../utils/categoryTree';
 import { PricingAssistantDialog } from './PricingAssistantDialog';
 import { AvailabilitySection } from './AvailabilitySection';
+import { MadeToOrderFields } from './MadeToOrderFields';
+import { RecommendationFields, recommendationFields } from './RecommendationFields';
+import { useSchedulingMode } from '../../encomendas/useSchedulingMode';
+import { leadTimeFields, leadTimeMinutes, SCHEDULING_MODES } from '../../../../services/orderSchedule';
 import {
   availabilityFormFromApi,
   availabilityPayload,
@@ -59,6 +63,12 @@ const emptyForm = {
   image: '',
   trackInventory: false,
   stockQuantity: '',
+  madeToOrder: false,
+  customLead: false,
+  lead: { value: '', unit: 'hours' },
+  madeToOrderLimit: '',
+  featured: false,
+  recommendation: recommendationFields(null),
   variations: [],
   choiceGroups: [],
   availabilityForm: availabilityFormFromApi(null, 'product', true),
@@ -162,6 +172,8 @@ export function ProductFormDialog({
     return '';
   })();
 
+  const schedulingMode = useSchedulingMode(open);
+
   useEffect(() => {
     if (!open) return;
 
@@ -179,6 +191,12 @@ export function ProductFormDialog({
         image: product.image || '',
         trackInventory: product.trackInventory === true,
         stockQuantity: product.stockQuantity != null ? String(product.stockQuantity) : '',
+        madeToOrder: product.madeToOrder === true,
+        customLead: product.madeToOrderLeadMinutes != null,
+        lead: leadTimeFields(product.madeToOrderLeadMinutes),
+        madeToOrderLimit: product.madeToOrderDailyLimit != null ? String(product.madeToOrderDailyLimit) : '',
+        featured: product.featured === true,
+        recommendation: recommendationFields(product.recommendation),
         variations: toVariationRows(product.variations),
         choiceGroups: toChoiceRows(product.mandatoryGroups),
         availabilityForm: availabilityFormFromApi(product.availability, 'product', product.isAvailable !== false),
@@ -260,11 +278,16 @@ export function ProductFormDialog({
   const inventoryReady = !form.trackInventory
     || stockLocked
     || (Number.isInteger(stockNumber) && stockNumber >= 0);
+  const showMadeToOrder = schedulingMode === SCHEDULING_MODES.MIXED
+    || schedulingMode === SCHEDULING_MODES.SCHEDULED_ONLY;
+  const madeToOrderReady = !showMadeToOrder || !form.madeToOrder || !form.customLead
+    || leadTimeMinutes(form.lead.value, form.lead.unit) != null;
   const canSave = form.name.trim().length > 0
     && hasCategory
     && priceReady
     && choicesValid
     && inventoryReady
+    && madeToOrderReady
     && !validateAvailabilityForm(form.availabilityForm)
     && !saving;
 
@@ -276,7 +299,7 @@ export function ProductFormDialog({
   };
 
   const handleSave = () => {
-    const { availabilityForm, ...rest } = form;
+    const { availabilityForm, madeToOrder, customLead, lead, madeToOrderLimit, ...rest } = form;
     onSave({
       ...rest,
       isAvailable: availabilityForm.mode !== MODE_INACTIVE,
@@ -285,6 +308,12 @@ export function ProductFormDialog({
       value: !usingVariations && choicePrices.length ? Math.min(...choicePrices) : numericValue,
       trackInventory: Boolean(form.trackInventory),
       stockQuantity: form.trackInventory && !stockLocked ? stockNumber : null,
+      // Loja só de pronta entrega não envia o bloco; o backend mantém o que estava gravado.
+      ...(showMadeToOrder ? {
+        madeToOrder,
+        madeToOrderLeadMinutes: madeToOrder && customLead ? leadTimeMinutes(lead.value, lead.unit) : null,
+        madeToOrderDailyLimit: madeToOrder && Number(madeToOrderLimit) > 0 ? Number(madeToOrderLimit) : null,
+      } : {}),
       variations: variationRows.map((row, index) => ({
         id: row.id || null,
         name: row.name.trim(),
@@ -743,6 +772,35 @@ export function ProductFormDialog({
             sx={{ mb: 2 }}
           />
         ) : null}
+
+        {showMadeToOrder ? (
+          <MadeToOrderFields
+            form={form}
+            onChange={(patch) => setForm((prev) => ({ ...prev, ...patch }))}
+            scheduledOnly={schedulingMode === SCHEDULING_MODES.SCHEDULED_ONLY}
+          />
+        ) : null}
+
+        <Typography component="h3" variant="subtitle2" sx={{ mt: 1, mb: 1 }}>Destaques</Typography>
+        <FormControlLabel
+          control={(
+            <Checkbox
+              checked={form.featured}
+              onChange={(event) => setForm((prev) => ({ ...prev, featured: event.target.checked }))}
+              color="primary"
+            />
+          )}
+          label="Mostrar em “Mais procurado”"
+        />
+        <FormHelperText sx={{ mb: 2, ml: 0 }}>
+          O produto aparece no carrossel do topo do delivery. Os mais vendidos nos últimos 30 dias vêm primeiro.
+        </FormHelperText>
+
+        <RecommendationFields
+          value={form.recommendation}
+          onChange={(recommendation) => setForm((prev) => ({ ...prev, recommendation }))}
+          categoryTree={categoryTree}
+        />
 
         <AvailabilitySection
           kind="product"

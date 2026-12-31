@@ -17,13 +17,17 @@ import MenuIcon from '@mui/icons-material/Menu';
 import CloseIcon from '@mui/icons-material/Close';
 import KeyboardDoubleArrowLeftIcon from '@mui/icons-material/KeyboardDoubleArrowLeft';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
 import { Link } from 'react-router-dom';
 import { ThemeToggleButton } from './ThemeToggleButton';
+import { SIDEBAR_COLLAPSE_EVENT, ShellHeaderSlotContext } from './ShellHeaderSlot';
 import './AppShell.css';
 
 const EXPANDED_WIDTH = 240;
 const COLLAPSED_WIDTH = 72;
+/** Trilho mais estreito nas telas operacionais (PDV), onde cada pixel conta. */
+const DENSE_COLLAPSED_WIDTH = 60;
 const MOBILE_WIDTH = 264;
 const COLLAPSE_STORAGE_KEY = 'weper.sidebar.collapsed';
 
@@ -51,6 +55,11 @@ function getInitial(name) {
   return trimmed ? trimmed.charAt(0).toLocaleUpperCase('pt-BR') : '?';
 }
 
+/** Item de módulo não contratado continua visível, com cadeado; o clique leva à oferta. */
+function navLabel(item) {
+  return item.locked ? `${item.title}, módulo adicional` : item.title;
+}
+
 export function AppShell({
   logo,
   brandMark,
@@ -65,6 +74,8 @@ export function AppShell({
   /** Conteúdo opcional acima da conta (ex.: menu Ajuda). Recebe { collapsed }. */
   renderFooter,
   flush = false,
+  /** Menu recolhido mais estreito (telas operacionais como o PDV). */
+  dense = false,
   className = '',
   children,
 }) {
@@ -77,7 +88,29 @@ export function AppShell({
   // Sem preferência salva, o tablet começa recolhido e o desktop expandido.
   const collapsed = !isMobile && (storedCollapsed ?? isTablet);
   const expanded = !collapsed;
-  const drawerWidth = collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH;
+  const drawerWidth = collapsed ? (dense ? DENSE_COLLAPSED_WIDTH : COLLAPSED_WIDTH) : EXPANDED_WIDTH;
+  const [slotNode, setSlotNode] = React.useState(null);
+  const [slotUsers, setSlotUsers] = React.useState(0);
+  const registerSlot = React.useCallback(() => {
+    setSlotUsers((count) => count + 1);
+    return () => setSlotUsers((count) => Math.max(0, count - 1));
+  }, []);
+  const slotContext = React.useMemo(
+    () => ({ node: isMobile ? null : slotNode, register: registerSlot }),
+    [isMobile, slotNode, registerSlot],
+  );
+  const hasSlot = slotUsers > 0 && !isMobile;
+
+  // As preferências do PDV podem recolher ou expandir o menu.
+  React.useEffect(() => {
+    const onRequest = (event) => {
+      const next = Boolean(event.detail);
+      storeCollapsed(next);
+      setStoredCollapsed(next);
+    };
+    window.addEventListener(SIDEBAR_COLLAPSE_EVENT, onRequest);
+    return () => window.removeEventListener(SIDEBAR_COLLAPSE_EVENT, onRequest);
+  }, []);
   const displayName = accountName || 'Minha conta';
   const secondaryLine = accountRole || accountHint;
 
@@ -163,7 +196,7 @@ export function AppShell({
                 {group.items.map((item) => (
                   <Tooltip
                     key={item.key}
-                    title={collapsed ? item.title : ''}
+                    title={collapsed ? navLabel(item) : ''}
                     placement="right"
                     disableInteractive
                   >
@@ -171,7 +204,7 @@ export function AppShell({
                       className="weper-nav-item"
                       component={Link}
                       to={item.to}
-                      aria-label={collapsed ? item.title : undefined}
+                      aria-label={collapsed || item.locked ? navLabel(item) : undefined}
                       aria-current={item.selected ? 'page' : undefined}
                       selected={item.selected}
                       onClick={handleNavigate}
@@ -184,7 +217,8 @@ export function AppShell({
                           primaryTypographyProps={{ noWrap: true }}
                         />
                       )}
-                      {expanded && item.badge ? <span className="weper-nav-badge">{item.badge}</span> : null}
+                      {expanded && item.badge && (!item.locked || item.badgeWhenLocked) ? <span className="weper-nav-badge">{item.badge}</span> : null}
+                      {expanded && item.locked ? <LockOutlinedIcon className="weper-nav-lock" aria-hidden="true" /> : null}
                     </ListItemButton>
                   </Tooltip>
                 ))}
@@ -228,7 +262,8 @@ export function AppShell({
   );
 
   return (
-    <Box className={`weper-workspace weper-shell ${className}`}>
+    <ShellHeaderSlotContext.Provider value={slotContext}>
+    <Box className={`weper-workspace weper-shell ${dense ? 'is-dense' : ''} ${className}`}>
       <a className="weper-skip-link" href="#workspace-main">Ir para o conteúdo</a>
       <Drawer
         className="weper-shell-drawer"
@@ -252,9 +287,9 @@ export function AppShell({
         {navigation}
       </Drawer>
 
-      <Box className="weper-shell-column">
+      <Box className={flush ? 'weper-shell-column is-flush' : 'weper-shell-column'}>
         <Box component="header" className="weper-shell-header">
-          <Toolbar className="weper-shell-toolbar">
+          <Toolbar className={`weper-shell-toolbar ${hasSlot ? 'has-slot' : ''}`}>
             {isMobile && (
               <IconButton
                 ref={menuButtonRef}
@@ -267,8 +302,9 @@ export function AppShell({
             )}
             <Box className="weper-shell-context">
               <Typography noWrap className="weper-shell-context-title">{contextLabel || 'Weper'}</Typography>
-              {contextHint && <Typography noWrap className="weper-shell-context-hint">{contextHint}</Typography>}
+              {contextHint && !hasSlot && <Typography noWrap className="weper-shell-context-hint">{contextHint}</Typography>}
             </Box>
+            <Box ref={setSlotNode} className="weper-shell-slot" hidden={!hasSlot} />
             <ThemeToggleButton className="header-theme-toggle" />
             <Button
               color="inherit"
@@ -290,5 +326,6 @@ export function AppShell({
         </Box>
       </Box>
     </Box>
+    </ShellHeaderSlotContext.Provider>
   );
 }

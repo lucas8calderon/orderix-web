@@ -46,7 +46,7 @@ export const SUBSCRIPTION_STATUS_LABELS = {
 };
 
 /**
- * Oferta comercial pública: Inicial, Essencial, Profissional e Premium.
+ * Oferta comercial pública: Inicial, Essencial e Profissional.
  * O código coincide com SubscriptionPlan. Quem já está em outro código
  * continua com o rótulo antigo, fora desta lista de escolha.
  */
@@ -100,7 +100,12 @@ export const PATHS = {
   SUBSCRIPTION_BLOCKED: '/subscription-blocked',
   APP: '/app',
   APP_DASHBOARD: '/app/dashboard',
+  /** Meu Crescimento. No menu só da loja que participa do motor. */
+  APP_CRESCIMENTO: '/app/crescimento',
+  APP_FINANCEIRO: '/app/financeiro',
   APP_ATENDIMENTO: '/app/atendimento',
+  /** Agenda de encomendas. No menu só da loja que trabalha com encomendas. */
+  APP_ENCOMENDAS: '/app/encomendas',
   APP_PRODUTOS: '/app/produtos',
   APP_ESTOQUE: '/app/estoque',
   APP_FIDELIZACAO: '/app/fidelizacao',
@@ -121,6 +126,8 @@ export const PATHS = {
   ADMIN_RESTAURANTES: '/admin/restaurantes',
   ADMIN_PLANOS: '/admin/planos',
   ADMIN_ASSINATURAS: '/admin/assinaturas',
+  ADMIN_MODULOS: '/admin/modulos',
+  ADMIN_CRESCIMENTO: '/admin/crescimento',
   ADMIN_CRM: '/admin/crm',
   ADMIN_CONTRATACOES: '/admin/contratacoes',
   ADMIN_PARTNERS: '/admin/parceiros',
@@ -167,7 +174,10 @@ const PLATFORM_ROLES = [ROLES.MASTER, ROLES.SUPER_ADMIN];
 /** Inventário mockado fica fora do menu; configurações de cobrança entram pelo path APP_CONFIGURACOES. */
 const STORE_ADMIN_APP_ROUTES = [
   PATHS.APP_DASHBOARD,
+  PATHS.APP_CRESCIMENTO,
+  PATHS.APP_FINANCEIRO,
   PATHS.APP_ATENDIMENTO,
+  PATHS.APP_ENCOMENDAS,
   PATHS.APP_PRODUTOS,
   PATHS.APP_ESTOQUE,
   PATHS.APP_FIDELIZACAO,
@@ -186,6 +196,8 @@ const PLATFORM_ADMIN_ROUTES = [
   PATHS.ADMIN_RESTAURANTES,
   PATHS.ADMIN_PLANOS,
   PATHS.ADMIN_ASSINATURAS,
+  PATHS.ADMIN_MODULOS,
+  PATHS.ADMIN_CRESCIMENTO,
   PATHS.ADMIN_CRM,
   PATHS.ADMIN_CONTRATACOES,
   PATHS.ADMIN_PARTNERS,
@@ -224,7 +236,7 @@ export const ROLE_ROUTES = {
   },
   [ROLES.CASHIER]: {
     home: PATHS.APP_ATENDIMENTO,
-    routes: [PATHS.APP_ATENDIMENTO],
+    routes: [PATHS.APP_ATENDIMENTO, PATHS.APP_ENCOMENDAS],
   },
   [ROLES.KITCHEN]: {
     home: PATHS.APP_COZINHA,

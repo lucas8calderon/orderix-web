@@ -9,16 +9,15 @@
 
 A oferta vigente fica no catálogo do backend (`GET /api/public/billing/plans`). Este arquivo só descreve a tabela. O checkout envia o código do plano; o valor cobrado é o do backend.
 
-### Faixas vigentes (versão comercial 3)
+### Faixas vigentes (versão comercial 4)
 
 | Plano | Público | Volume mensal processado | Mensalidade |
 |---|---|---|---:|
-| Inicial | Pequenos estabelecimentos | Até R$ 3 mil | R$ 39,90 |
-| Essencial | Negócios em crescimento | De R$ 3 mil a R$ 10 mil | R$ 69,90 |
-| Profissional | Estabelecimentos consolidados | De R$ 10 mil a R$ 30 mil | R$ 99,90 |
-| Premium | Operações de alto volume | Acima de R$ 30 mil | R$ 199,90 |
+| Inicial | Pequenos estabelecimentos | Até R$ 4 mil | R$ 39,90 |
+| Essencial | Negócios em crescimento | De R$ 4 mil a R$ 15 mil | R$ 69,90 |
+| Profissional | Estabelecimentos consolidados | Acima de R$ 15 mil | R$ 129,90 |
 
-Todos os planos continuam com todas as funcionalidades, suporte 24h e nenhuma comissão por pedido. Crescimento, Avançado e Enterprise não entram na escolha nova.
+Todos os planos continuam com todas as funcionalidades, suporte 24h e nenhuma comissão por pedido. Crescimento, Avançado, Premium e Enterprise não entram na escolha nova.
 
 ## Funcionalidades
 
@@ -117,7 +116,7 @@ Exemplo:
 ```javascript
 import { calculateMonthlyPrice } from './config/pricingTiers';
 
-const volume = 3500; // R$ 3.500
+const volume = 4500; // R$ 4.500
 const mensalidade = calculateMonthlyPrice(volume); // R$ 69,90
 ```
 

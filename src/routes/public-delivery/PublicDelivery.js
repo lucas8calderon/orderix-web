@@ -23,6 +23,9 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
+import CloseIcon from '@mui/icons-material/Close';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import { formatCurrency } from '../../services/accessControl';
 import { scheduleForDisplay } from '../../services/storeHoursService';
 import StoreClosedHoursCard from '../../commons/components/StoreClosedHoursCard';
@@ -54,13 +57,20 @@ import {
   writeCart,
 } from '../../services/deliveryCart';
 import { readLastOrder, writeLastOrder } from '../../services/deliveryLastOrder';
+import {
+  cartScheduleLead, isMixedCart, MADE_TO_ORDER_NOTICE, MIXED_CART_NOTICE, SCHEDULING_MODES,
+} from '../../services/orderSchedule';
 import useCategoryScrollSpy from './hooks/useCategoryScrollSpy';
 import DeliveryBottomNav from './components/DeliveryBottomNav';
 import DeliveryCartBar from './components/DeliveryCartBar';
 import DeliveryCartPanel from './components/DeliveryCartPanel';
 import DeliveryCategoryNav from './components/DeliveryCategoryNav';
 import DeliveryFeaturedRow from './components/DeliveryFeaturedRow';
-import DeliveryMenuSearch from './components/DeliveryMenuSearch';
+import DeliveryStickyTop from './components/DeliveryStickyTop';
+import FreeShippingHint from './components/FreeShippingHint';
+import DeliveryRecommendations from './components/DeliveryRecommendations';
+import { useRecommendations } from './hooks/useRecommendations';
+import { needsChoices } from './utils/recommendations';
 import DeliveryMenuSkeleton from './components/DeliveryMenuSkeleton';
 import DeliveryProductCard from './components/DeliveryProductCard';
 import MandatoryChoiceList from '../dashboard/menu/components/MandatoryChoiceList';
@@ -70,10 +80,17 @@ import DeliveryStoreHeader from './components/DeliveryStoreHeader';
 import DeliveryAccountBar from './components/DeliveryAccountBar';
 import DeliveryAuthDialog from './components/DeliveryAuthDialog';
 import DeliveryPaymentGroups from './components/DeliveryPaymentGroups';
+import CheckoutNotice from './components/CheckoutNotice';
+import DeliverySchedulePicker from './components/DeliverySchedulePicker';
+import QuantityInput from './components/QuantityInput';
+import ScheduleBadge from './components/ScheduleBadge';
+import WeightStepper from './components/WeightStepper';
+import ScheduleSummary from './components/ScheduleSummary';
 import DeliveryPixCheckout from './components/DeliveryPixCheckout';
 import ManualPixCheckout from './components/ManualPixCheckout';
 import { collectFeaturedProducts, collectPromoBanners } from './utils/catalogHighlights';
 import { draftLineTotal } from './utils/draftLineTotal';
+import { weightSteps } from './utils/weightSteps';
 import { activeVariations, formatProductPrice } from '../dashboard/menu/utils/productVariations';
 import {
   defaultFulfillment,
@@ -86,7 +103,7 @@ import {
   defaultCheckoutPayment,
 } from './utils/channelPayment';
 import { deliveryChangeForError, deliveryChangeForPayload } from './utils/deliveryChange';
-import { orderItemPayload, prepareCartForCheckout } from './utils/checkoutItems';
+import { indexCatalogProducts, orderItemPayload, prepareCartForCheckout } from './utils/checkoutItems';
 import { productTags, resolveDeliveryImage } from './utils/resolveDeliveryImage';
 import MenuItemPlaceholder from '../../commons/menuPlaceholder/MenuItemPlaceholder';
 import { isUserProvidedImage } from '../dashboard/menu/utils/defaultMenuImage';
@@ -133,10 +150,18 @@ const emptyCheckout = {
   onlinePayment: false,
   needsChange: false,
   changeFor: '',
-  promotionalWhatsappConsent: false,
   addressId: '',
   saveAddress: true,
 };
+
+/** Limite por item da pronta entrega. Encomendas usam o que a loja publica no cardápio. */
+const READY_MAX_QUANTITY = 20;
+
+const AVAILABILITY_FILTERS = [
+  { value: 'ALL', label: 'Todos' },
+  { value: 'READY', label: 'Pronta entrega' },
+  { value: 'SCHEDULED', label: 'Sob encomenda' },
+];
 
 function newIdempotencyKey() {
   return window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -160,15 +185,15 @@ export default function PublicDelivery() {
       sessionStorage.setItem(`weper.wa.${slug}`, campaign);
     }
   }, [slug, searchParams]);
-  // Autorização de ofertas só para loja com WhatsApp conectado; sem canal, o checkbox nem aparece.
-  const [whatsappOffers, setWhatsappOffers] = useState(false);
+  // Aviso de ofertas: o texto vem da API, só para loja com WhatsApp conectado. Sem texto na tela, o pedido não autoriza nada.
+  const [offersNotice, setOffersNotice] = useState('');
   useEffect(() => {
     let active = true;
-    setWhatsappOffers(false);
+    setOffersNotice('');
     if (!slug) return undefined;
     getStoreWhatsAppChannel(slug)
-      .then((response) => { if (active) setWhatsappOffers(response?.data?.promotionalConsentAvailable === true); })
-      .catch(() => { if (active) setWhatsappOffers(false); });
+      .then((response) => { if (active) setOffersNotice(response?.data?.promotionalNotice || ''); })
+      .catch(() => { if (active) setOffersNotice(''); });
     return () => { active = false; };
   }, [slug]);
   const [cart, setCart] = useState(() => readCart(slug));
@@ -179,13 +204,34 @@ export default function PublicDelivery() {
   const [draftExtras, setDraftExtras] = useState({});
   const [draftSelections, setDraftSelections] = useState({});
   const [draftVariationId, setDraftVariationId] = useState('');
+  const [draftSource, setDraftSource] = useState(null);
+  // Produto que estava sendo montado quando o cliente abriu um recomendado: volta inteiro ao fechar.
+  const [draftParent, setDraftParent] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // Incentivo ao pagamento online: no máximo uma vez por abertura do checkout.
+  const [onlineNudgeShown, setOnlineNudgeShown] = useState(false);
+  // Cliente logado com nome e telefone: mostra só o resumo; "Alterar" reabre os campos.
+  const [editContact, setEditContact] = useState(false);
+  // Endereço salvo já escolhido: cartão compacto; "Trocar" abre a lista.
+  const [addressPickerOpen, setAddressPickerOpen] = useState(false);
+  useEffect(() => {
+    if (checkoutOpen) {
+      setOnlineNudgeShown(false);
+      setEditContact(false);
+      setAddressPickerOpen(false);
+    }
+  }, [checkoutOpen]);
   const [checkout, setCheckout] = useState(emptyCheckout);
+  // Encomendas: { date, time } escolhidos; reloadKey busca as vagas de novo quando o horário se perde.
+  const [schedule, setSchedule] = useState(null);
+  const [scheduleReloadKey, setScheduleReloadKey] = useState(0);
+  const [availabilityFilter, setAvailabilityFilter] = useState('ALL');
   const [distanceQuote, setDistanceQuote] = useState(null);
   const [quoteAttempt, setQuoteAttempt] = useState(0);
   const [quotingDistance, setQuotingDistance] = useState(false);
-  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutNotice, setCheckoutNotice] = useState(null);
+  const setCheckoutError = (message) => setCheckoutNotice(message ? { title: 'Não foi possível enviar', items: [{ message }] } : null);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState({ open: false, message: '' });
   const [customer, setCustomer] = useState(() => readDeliveryCustomerSession());
@@ -305,13 +351,24 @@ export default function PublicDelivery() {
     let cancelled = false;
     listDeliveryCustomerAddresses()
       .then((response) => {
-        if (!cancelled) setAddresses(response.data || []);
+        if (cancelled) return;
+        const saved = response.data || [];
+        setAddresses(saved);
+        // Endereço escolhido em outra sessão não vale como salvo: segue preenchido e é enviado por extenso.
+        const known = (id) => !id || saved.some((item) => String(item.id) === String(id));
+        setServiceAddress((prev) => {
+          if (!prev || known(prev.addressId)) return prev;
+          const next = { ...prev, addressId: '' };
+          writeServiceAddress(slug, next);
+          return next;
+        });
+        setCheckout((prev) => (known(prev.addressId) ? prev : { ...prev, addressId: '', saveAddress: true }));
       })
       .catch(() => {
         if (!cancelled) setAddresses([]);
       });
     return () => { cancelled = true; };
-  }, [customer]);
+  }, [customer, slug]);
 
   useEffect(() => {
     setServiceAddress(readServiceAddress(slug));
@@ -586,18 +643,28 @@ export default function PublicDelivery() {
     checkout.state,
   ]);
 
+  const productsById = useMemo(() => indexCatalogProducts(catalog), [catalog]);
+  // O filtro só ajuda quando a loja tem os dois tipos de produto no cardápio.
+  const hasBothKinds = useMemo(() => {
+    const products = [...productsById.values()];
+    return products.some((product) => product.scheduleLeadMinutes != null)
+      && products.some((product) => product.scheduleLeadMinutes == null);
+  }, [productsById]);
+  const activeFilter = hasBothKinds ? availabilityFilter : 'ALL';
+
   const filteredCategories = useMemo(() => {
     const term = query.trim().toLowerCase();
     return (catalog?.categories || [])
       .map((category) => ({
         ...category,
         products: (category.products || []).filter((product) => {
+          if (activeFilter !== 'ALL' && (product.scheduleLeadMinutes != null) !== (activeFilter === 'SCHEDULED')) return false;
           if (!term) return true;
           return `${product.name} ${product.observation || ''}`.toLowerCase().includes(term);
         }),
       }))
       .filter((category) => category.products.length > 0);
-  }, [catalog, query]);
+  }, [catalog, query, activeFilter]);
 
   const categoryIds = useMemo(
     () => filteredCategories.map((category) => category.id),
@@ -606,6 +673,7 @@ export default function PublicDelivery() {
 
   const { activeId, scrollToCategory } = useCategoryScrollSpy(categoryIds, {
     enabled: !loading && !query.trim() && categoryIds.length > 0,
+    offset: 206,
   });
 
   const categoryNameByProduct = useMemo(() => {
@@ -636,8 +704,25 @@ export default function PublicDelivery() {
   const totals = cartTotals(cart, {
     deliveryFee: quotedFee,
     fulfillment: checkout.fulfillment,
+    // Loja que já entrega de graça em toda a região não precisa do aviso.
+    freeDeliveryFrom: offersDelivery(fulfillmentModes) && !(openArea && flatFee === 0) ? catalog?.freeDeliveryFrom : null,
   });
+  const freeShipping = Boolean(totals.freeShipping?.reached);
   const closed = catalog && (!catalog.acceptingOrders || !catalog.open);
+  const cartNeedsSchedule = cartScheduleLead(cart.items, productsById) != null;
+  // Loja fechada pelo horário ainda recebe encomenda, se ela permitir.
+  const schedulesWhileClosed = Boolean(closed && catalog.deliveryEnabled !== false && catalog.scheduling?.acceptOutsideHours);
+  const cartClosed = closed && !(schedulesWhileClosed && cartNeedsSchedule);
+  const productClosed = (product) => Boolean(closed)
+    && !(schedulesWhileClosed && (product.scheduleLeadMinutes != null || cartNeedsSchedule));
+  const scheduledMaxQuantity = catalog?.scheduling?.maxQuantity || READY_MAX_QUANTITY;
+  const cartMaxQuantity = (item) => (
+    productsById.get(String(item.productId))?.scheduleLeadMinutes != null ? scheduledMaxQuantity : null
+  );
+  const recommended = useRecommendations({
+    slug, catalog, cartItems: cart.items, productsById, current: selected, isBlocked: productClosed,
+  });
+  const cartNotice = isMixedCart(cart.items, productsById) ? MIXED_CART_NOTICE : '';
   const fpPreview = useFirstPurchasePreview(slug, Boolean(customer?.token) && firstPurchase.potentiallyEligible, {
     subtotal: totals.subtotal,
     deliveryFee: totals.deliveryFee,
@@ -666,6 +751,15 @@ export default function PublicDelivery() {
     ? Number(catalog.platformServiceFee.amount)
     : 0;
   const checkoutChargeTotal = displayTotal + platformFeeAmount;
+  // Só esconde quando a conta já tem os dois dados válidos; os campos ocultos nunca ficam inválidos.
+  const contactSummaryOnly = Boolean(
+    customer
+    && !editContact
+    && String(customer.name || '').trim()
+    && isValidBrazilianPhone(formatPhoneInput(customer.phone || ''))
+    && checkout.customerName.trim()
+    && isValidBrazilianPhone(checkout.customerPhone)
+  );
   const chargePix = async (orderId, publicToken) => {
     setPixCreating(true);
     setPixError('');
@@ -695,6 +789,7 @@ export default function PublicDelivery() {
     if (checkoutOpen && firstPurchase.potentiallyEligible) trackFirstPurchaseEvent(slug, 'CHECKOUT_STARTED');
   }, [checkoutOpen, firstPurchase.potentiallyEligible, slug]);
   const selectedVariations = selected ? activeVariations(selected) : [];
+  const selectedWeights = weightSteps(selectedVariations);
   const selectedTotal = selected
     ? draftLineTotal(selected, draftQty, draftExtras, draftSelections, draftVariationId)
     : 0;
@@ -702,15 +797,66 @@ export default function PublicDelivery() {
   const deliverySelected = checkout.fulfillment === 'DELIVERY' && offersDelivery(fulfillmentModes);
 
   const openProduct = (product) => {
-    if (product.isAvailable === false || product.sellable === false || closed) return;
+    if (product.isAvailable === false || product.sellable === false || productClosed(product)) return;
     setSelected(product);
+    setDraftSource(null);
+    setDraftParent(null);
     setDraftQty(1);
     setDraftObs('');
     setDraftExtras({});
     setDraftSelections({});
     const variations = activeVariations(product);
-    setDraftVariationId(variations.length === 1 ? String(variations[0].id) : '');
+    const first = weightSteps(variations)?.options[0] || (variations.length === 1 ? variations[0] : null);
+    setDraftVariationId(first ? String(first.id) : '');
   };
+
+  const closeProduct = () => {
+    const parent = draftParent;
+    setDraftParent(null);
+    setSelected(parent ? parent.selected : null);
+    if (!parent) return;
+    setDraftSource(parent.source);
+    setDraftQty(parent.qty);
+    setDraftObs(parent.obs);
+    setDraftExtras(parent.extras);
+    setDraftSelections(parent.selections);
+    setDraftVariationId(parent.variationId);
+  };
+
+  const addRecommended = (product, source) => {
+    if (needsChoices(product)) {
+      const parent = selected ? {
+        selected, source: draftSource, qty: draftQty, obs: draftObs, extras: draftExtras, selections: draftSelections, variationId: draftVariationId,
+      } : null;
+      openProduct(product);
+      setDraftSource(source);
+      setDraftParent(parent);
+      return;
+    }
+    setCart((prev) => addCartItem(prev, {
+      productId: product.id,
+      variationId: null,
+      name: product.name,
+      unitPrice: product.value,
+      quantity: 1,
+      observation: '',
+      extras: [],
+      mandatorySelections: [],
+      recommendationSource: source,
+    }));
+    recommended.added(product.id, 1, source);
+    setToast({ open: true, message: 'Adicionado ao carrinho' });
+  };
+  const cartRecommendations = (
+    <DeliveryRecommendations
+      title="Peça também 😋"
+      subtitle="Deixe seu pedido ainda mais gostoso."
+      products={recommended.forCart}
+      categoryNameByProduct={categoryNameByProduct}
+      onAdd={(product) => addRecommended(product, 'CART')}
+      onSeen={(ids) => recommended.seen(ids, 'CART')}
+    />
+  );
 
   const addSelected = () => {
     const extras = (selected.extras || [])
@@ -735,9 +881,11 @@ export default function PublicDelivery() {
       observation: draftObs.trim(),
       extras,
       mandatorySelections,
+      ...(draftSource ? { recommendationSource: draftSource } : {}),
     };
     setCart((prev) => addCartItem(prev, item));
-    setSelected(null);
+    if (draftSource) recommended.added(selected.id, draftQty, draftSource);
+    closeProduct();
     setToast({ open: true, message: 'Adicionado ao carrinho' });
   };
 
@@ -800,30 +948,27 @@ export default function PublicDelivery() {
     openAuthenticatedCheckout();
   };
 
-  const validateCheckout = () => {
-    if (!customer) return 'Entre ou crie uma conta para continuar.';
-    if (!checkout.customerName.trim()) return 'Informe o nome.';
-    if (!isValidBrazilianPhone(checkout.customerPhone)) return 'Informe um telefone válido.';
-    if (deliverySelected && !distancePricing && catalog?.usesNeighborhoodPricing && !hasServiceNeighborhood(catalog, serviceAddress)) {
+  const addressIssue = () => {
+    if (!deliverySelected) return '';
+    if (!distancePricing && catalog?.usesNeighborhoodPricing && !hasServiceNeighborhood(catalog, serviceAddress)) {
       return openArea
         ? 'Informe o endereço e o bairro antes de confirmar.'
         : 'Escolha o endereço e um bairro atendido antes de confirmar.';
     }
-    if (deliverySelected && quotedPricing) {
+    if (quotedPricing) {
       if (quotingDistance) return 'Calculando a taxa de entrega...';
       if (!freightReady) {
-        return distanceQuote?.message || 'Calcule a taxa de entrega antes de confirmar.';
+        return distanceQuote?.message || 'Informe o endereço para calcular a taxa de entrega.';
       }
     }
-    if (deliverySelected) {
-      if (!isValidCep(checkout.postalCode)) return 'Informe um CEP válido.';
-      if (!checkout.street.trim() || !checkout.number.trim() || !checkout.neighborhood.trim() || !checkout.city.trim() || checkout.state.trim().length !== 2) {
-        return 'Preencha o endereço de entrega.';
-      }
+    if (!isValidCep(checkout.postalCode)) return 'Informe um CEP válido.';
+    if (!checkout.street.trim() || !checkout.number.trim() || !checkout.neighborhood.trim() || !checkout.city.trim() || checkout.state.trim().length !== 2) {
+      return 'Preencha o endereço de entrega.';
     }
-    if (Number(catalog?.minOrder || 0) > 0 && totals.subtotal < Number(catalog.minOrder)) {
-      return `Pedido mínimo de ${formatCurrency(catalog.minOrder)}.`;
-    }
+    return '';
+  };
+
+  const paymentIssue = () => {
     const paymentOptions = channelPaymentOptions(catalog, checkout.fulfillment);
     if (checkout.manualPix && !paymentOptions.manualPix) {
       return 'O Pix desta loja não está disponível.';
@@ -840,15 +985,34 @@ export default function PublicDelivery() {
     if (!checkout.onlinePayment && !checkout.manualPix && !paymentOptions.showPayOnFulfillment) {
       return 'Esta loja exige pagamento online antes de produzir o pedido.';
     }
-    const changeError = deliveryChangeForError(checkout, displayTotal);
-    if (changeError) return changeError;
-    return '';
+    if (!checkout.paymentMethod) return 'Escolha a forma de pagamento.';
+    return deliveryChangeForError(checkout, displayTotal);
+  };
+
+  // Tudo o que falta, na ordem da tela. Vazio = pode confirmar.
+  const checkoutIssues = () => {
+    if (!customer) return [{ message: 'Informe seu WhatsApp e seu nome para continuar.' }];
+    const minOrder = Number(catalog?.minOrder || 0);
+    return [
+      cartClosed && { message: 'A loja está fechada e não está recebendo pedidos agora.' },
+      !checkout.customerName.trim() && { message: 'Informe o nome.', section: 'contact' },
+      !isValidBrazilianPhone(checkout.customerPhone) && { message: 'Informe um telefone válido.', section: 'contact' },
+      { message: addressIssue(), section: 'address' },
+      cartNeedsSchedule && !schedule && { message: 'Escolha a data e o horário da sua encomenda.', section: 'schedule' },
+      { message: paymentIssue(), section: 'payment' },
+      minOrder > 0 && totals.subtotal < minOrder && { message: `Pedido mínimo de ${formatCurrency(minOrder)}.` },
+    ].filter((issue) => issue && issue.message);
+  };
+
+  const showCheckoutSection = (section) => {
+    if (!section) return;
+    document.querySelector(`[data-checkout-section="${section}"]`)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
 
   const submitOrder = async () => {
-    const message = validateCheckout();
-    if (message) {
-      setCheckoutError(message);
+    const issues = checkoutIssues();
+    if (issues.length) {
+      setCheckoutNotice({ title: issues.length > 1 ? 'Falta completar o pedido' : 'Confira seu pedido', items: issues });
       return;
     }
     if (!openArea && catalog?.usesNeighborhoodPricing && deliverySelected && serviceAddress?.neighborhoodId) {
@@ -928,20 +1092,24 @@ export default function PublicDelivery() {
           : deliverySelected && (openArea || (catalog?.usesNeighborhoodPricing && serviceAddress?.neighborhoodId))
             ? Number(openArea ? flatFee : (serviceAddress?.effectiveFee || 0))
             : null,
+        expectedFreeDelivery: deliverySelected && freeShipping ? true : null,
         addressId: checkout.addressId ? Number(checkout.addressId) : null,
         saveAddress: Boolean(customer) && deliverySelected && !checkout.addressId && checkout.saveAddress,
-        promotionalWhatsappConsent: whatsappOffers && checkout.promotionalWhatsappConsent === true,
+        promotionalNoticeShown: Boolean(offersNotice),
         whatsappCampaignToken: sessionStorage.getItem(`weper.wa.${slug}`) || null,
         loyaltyRewardId: selectedLoyaltyReward ? Number(selectedLoyaltyReward.id) : null,
-        applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual ? true : null),
+        applyFirstPurchase: firstPurchase.offer?.automaticApplication ? null : (fpManual && (fpApplied || !freeShipping) ? true : null),
         firstPurchaseExpectedSavings: fpApplied ? Number(fpPreview.savings || 0) : null,
         campaignSource: captureCampaignSource().source,
+        ...(cartNeedsSchedule ? { scheduledDate: schedule.date, scheduledTime: schedule.time } : {}),
         items: orderItemPayload(prepared.items),
+        ...(recommended.active ? { recommendationSessionId: recommended.session() } : {}),
       };
       const idempotencyKey = (window.crypto && window.crypto.randomUUID)
         ? window.crypto.randomUUID()
         : `${Date.now()}-${Math.random()}`;
       const response = await createDeliveryOrder(slug, payload, idempotencyKey);
+      recommended.finish();
       if (payload.loyaltyRewardId) {
         selectLoyaltyReward(null);
         loyalty.reload();
@@ -1025,17 +1193,27 @@ export default function PublicDelivery() {
         setCheckoutError(unavailable);
         refreshCatalogSilently();
       } else {
-        setCheckoutError(err?.response?.data?.message || 'Não foi possível enviar o pedido.');
+        const reason = err?.response?.data?.message || '';
+        setCheckoutError(reason || 'Não foi possível enviar o pedido.');
         if (deliverySelected && err?.response?.status === 400) {
           // O frete pode ter mudado ou vencido: busca o valor atual para a pessoa conferir antes de pagar.
           if (quotedPricing) setQuoteAttempt((value) => value + 1);
           else refreshCatalogSilently();
+        }
+        if (/frete grátis/i.test(reason)) refreshCatalogSilently();
+        if (/encomenda/i.test(reason)) {
+          // Vaga perdida ou regra mudada pela loja: mostra as datas e o cardápio atuais.
+          setScheduleReloadKey((value) => value + 1);
+          refreshCatalogSilently();
         }
       }
     } finally {
       setSubmitting(false);
     }
   };
+
+  // Apagado, mas clicável: o toque mostra o que falta.
+  const checkoutIncomplete = checkoutOpen && checkoutIssues().length > 0;
 
   if (loading) {
     return <DeliveryMenuSkeleton />;
@@ -1055,6 +1233,7 @@ export default function PublicDelivery() {
 
   let freightText = 'Informe o endereço para calcular o frete.';
   if (quotingDistance) freightText = 'Calculando o frete...';
+  else if (freightReady && freeShipping) freightText = 'Entrega grátis neste pedido.';
   else if (freightReady) freightText = `Frete para este endereço: ${formatCurrency(totals.deliveryFee)}.`;
   else if (distanceQuote?.message) freightText = distanceQuote.message;
   const freightNotice = (
@@ -1064,7 +1243,7 @@ export default function PublicDelivery() {
   );
 
   const scheduleRows = scheduleForDisplay(catalog.schedule);
-  const navCategories = query.trim() ? [] : (catalog.categories || []).filter((category) => (category.products || []).length > 0);
+  const navCategories = query.trim() ? [] : (activeFilter === 'ALL' ? catalog.categories || [] : filteredCategories).filter((category) => (category.products || []).length > 0);
   const pageClass = [
     'delivery-page',
     'has-bottom-nav',
@@ -1111,7 +1290,11 @@ export default function PublicDelivery() {
             {closed ? (
               <StoreClosedHoursCard
                 title="Loja fechada"
-                copy="Você pode ver o cardápio, mas não é possível enviar pedido agora."
+                copy={schedulesWhileClosed
+                  ? (catalog.scheduling.mode === SCHEDULING_MODES.SCHEDULED_ONLY
+                    ? 'Você já pode fazer sua encomenda e escolher a data e o horário.'
+                    : 'Agora só os produtos sob encomenda podem ser pedidos, com data e horário marcados.')
+                  : 'Você pode ver o cardápio, mas não é possível enviar pedido agora.'}
                 scheduleRows={scheduleRows}
                 variant="delivery"
               />
@@ -1130,7 +1313,7 @@ export default function PublicDelivery() {
               />
             ) : null}
 
-            <DeliveryMenuSearch value={query} onChange={setQuery} />
+            <DeliveryStickyTop catalog={catalog} query={query} onQueryChange={setQuery} />
 
             {!query.trim() && navCategories.length > 0 ? (
               <DeliveryCategoryNav
@@ -1140,7 +1323,17 @@ export default function PublicDelivery() {
               />
             ) : null}
 
-            {!query.trim() ? <DeliveryFeaturedRow products={featuredProducts} categoryNameByProduct={categoryNameByProduct} disabled={Boolean(closed)} onOpen={openProduct} /> : null}
+            {hasBothKinds ? (
+              <div className="delivery-schedule-filters" role="group" aria-label="Filtrar por disponibilidade">
+                {AVAILABILITY_FILTERS.map((filter) => (
+                  <button key={filter.value} type="button" aria-pressed={activeFilter === filter.value} onClick={() => setAvailabilityFilter(filter.value)}>
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {!query.trim() && activeFilter === 'ALL' ? <DeliveryFeaturedRow products={featuredProducts} categoryNameByProduct={categoryNameByProduct} isDisabled={productClosed} onOpen={openProduct} /> : null}
             {!query.trim() ? <DeliveryPromoBanners banners={promoBanners} /> : null}
 
             <main className="delivery-menu-content">
@@ -1179,7 +1372,7 @@ export default function PublicDelivery() {
                           key={product.id}
                           product={product}
                           categoryName={categoryLabelForIcon(category)}
-                          disabled={Boolean(closed)}
+                          disabled={productClosed(product)}
                           onOpen={openProduct}
                           priority={categoryIndex === 0 && productIndex < 3}
                         />
@@ -1200,7 +1393,10 @@ export default function PublicDelivery() {
                   items={cart.items}
                   totals={totals}
                   deliveryFeeText={quotedPricing ? 'Calculada no endereço' : ''}
-                  closed={closed}
+                  closed={cartClosed}
+                  notice={cartNotice}
+                  maxQuantityFor={cartMaxQuantity}
+                  recommendationSlot={cartRecommendations}
                   showContinue={false}
                   promoLines={fpCartLines}
                   totalOverride={fpApplied ? displayTotal : null}
@@ -1275,7 +1471,7 @@ export default function PublicDelivery() {
 
       <Dialog
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={closeProduct}
         fullWidth
         maxWidth="sm"
         fullScreen={isMobile}
@@ -1295,7 +1491,7 @@ export default function PublicDelivery() {
               )}
             </div>
             <DialogTitle className="delivery-sheet-title">{selected.name}</DialogTitle>
-            <DialogContent className="delivery-sheet-content">
+            <DialogContent key={selected.id} className="delivery-sheet-content">
               {selected.observation ? (
                 <Typography className="delivery-sheet-desc">{selected.observation}</Typography>
               ) : null}
@@ -1313,7 +1509,21 @@ export default function PublicDelivery() {
                     ? `A partir de ${formatCurrency(fromPrice(selected))}`
                     : formatProductPrice(selected, formatCurrency)}
               </Typography>
-              {selectedVariations.length > 0 ? (
+              {selected.scheduleLeadMinutes != null ? (
+                <div className="delivery-schedule-note">
+                  <ScheduleBadge leadMinutes={selected.scheduleLeadMinutes} />
+                  <div>{MADE_TO_ORDER_NOTICE}</div>
+                </div>
+              ) : null}
+              {selectedWeights ? (
+                <WeightStepper
+                  steps={selectedWeights}
+                  value={draftVariationId}
+                  onChange={setDraftVariationId}
+                  formatCurrency={formatCurrency}
+                />
+              ) : null}
+              {selectedVariations.length > 0 && !selectedWeights ? (
                 <Box sx={{ mb: 1.5 }}>
                   <Typography variant="subtitle2">Escolha uma variação</Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
@@ -1365,17 +1575,30 @@ export default function PublicDelivery() {
                 sx={{ mt: 2 }}
               />
               <Box className="delivery-sheet-qty" sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
+                {selectedWeights ? <Typography variant="subtitle2" sx={{ mr: 'auto' }}>Unidades</Typography> : null}
                 <IconButton onClick={() => setDraftQty((qty) => Math.max(1, qty - 1))} aria-label="Diminuir quantidade">
                   <RemoveIcon />
                 </IconButton>
-                <Typography aria-live="polite">{draftQty}</Typography>
-                <IconButton onClick={() => setDraftQty((qty) => Math.min(20, qty + 1))} aria-label="Aumentar quantidade">
+                {selected.scheduleLeadMinutes != null ? (
+                  <QuantityInput value={draftQty} max={scheduledMaxQuantity} onChange={setDraftQty} label="Quantidade" />
+                ) : <Typography aria-live="polite">{draftQty}</Typography>}
+                <IconButton onClick={() => setDraftQty((qty) => Math.min(selected.scheduleLeadMinutes != null ? scheduledMaxQuantity : READY_MAX_QUANTITY, qty + 1))} aria-label="Aumentar quantidade">
                   <AddIcon />
                 </IconButton>
               </Box>
+              {draftParent ? null : (
+                <DeliveryRecommendations
+                  title="Combina com"
+                  subtitle="Aproveite e complete seu pedido."
+                  products={recommended.forProduct}
+                  categoryNameByProduct={categoryNameByProduct}
+                  onAdd={(product) => addRecommended(product, 'PRODUCT_DETAILS')}
+                  onSeen={(ids) => recommended.seen(ids, 'PRODUCT_DETAILS')}
+                />
+              )}
             </DialogContent>
             <DialogActions className="delivery-sheet-actions">
-              <Button onClick={() => setSelected(null)}>Cancelar</Button>
+              <Button onClick={closeProduct}>{draftParent ? 'Voltar' : 'Cancelar'}</Button>
               <Button
                 variant="contained"
                 onClick={addSelected}
@@ -1397,7 +1620,10 @@ export default function PublicDelivery() {
             items={cart.items}
             totals={totals}
             deliveryFeeText={quotedPricing ? 'Calculada no endereço' : ''}
-            closed={closed}
+            closed={cartClosed}
+            notice={cartNotice}
+            maxQuantityFor={cartMaxQuantity}
+            recommendationSlot={cartRecommendations}
             onQuantity={(key, quantity) => setCart((prev) => updateCartQuantity(prev, key, quantity))}
             onRemove={(key) => setCart((prev) => removeCartItem(prev, key))}
             onClear={() => { clearCart(slug); setCart({ items: [] }); }}
@@ -1434,10 +1660,14 @@ export default function PublicDelivery() {
       <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} fullWidth maxWidth="sm" className="delivery-checkout-dialog">
         <DialogTitle className="delivery-checkout-title">
           <span>Finalizar pedido</span>
-          <strong className="delivery-checkout-title-total">{formatCurrency(displayTotal)}</strong>
+          <span className="delivery-checkout-title-end">
+            <strong className="delivery-checkout-title-total">{formatCurrency(checkoutChargeTotal)}</strong>
+            <IconButton className="delivery-checkout-close" aria-label="Fechar" size="small" onClick={() => setCheckoutOpen(false)}>
+              <CloseIcon fontSize="small" />
+            </IconButton>
+          </span>
         </DialogTitle>
         <DialogContent className="delivery-checkout-content">
-          {checkoutError ? <Alert severity="error" sx={{ mb: 2 }}>{checkoutError}</Alert> : null}
           {!customer ? (
             <Alert
               severity="info"
@@ -1451,11 +1681,11 @@ export default function PublicDelivery() {
                     setAuthOpen(true);
                   }}
                 >
-                  Entrar ou criar conta
+                  Informar
                 </Button>
               )}
             >
-              Entre ou crie uma conta para finalizar o pedido. Depois você escolhe entrega ou retirada.
+              Informe seu WhatsApp e seu nome para finalizar. Depois você escolhe entrega ou retirada.
             </Alert>
           ) : null}
           {customer ? (
@@ -1478,24 +1708,43 @@ export default function PublicDelivery() {
                 }}
               >
                 {fulfillmentModes.includes('DELIVERY') ? (
-                  <FormControlLabel className="delivery-choice" value="DELIVERY" control={<Radio />} label="Entrega" />
+                  <FormControlLabel className="delivery-choice delivery-mode-card" value="DELIVERY" control={<Radio />} label="Entrega" />
                 ) : null}
                 {fulfillmentModes.includes('PICKUP') ? (
-                  <FormControlLabel className="delivery-choice" value="PICKUP" control={<Radio />} label="Retirada" />
+                  <FormControlLabel className="delivery-choice delivery-mode-card" value="PICKUP" control={<Radio />} label="Retirada" />
                 ) : null}
               </RadioGroup>
             </FormControl>
           ) : null}
           {!deliverySelected ? (
-            <Box className="delivery-pickup-address" sx={{ mb: 2 }}>
-              <Typography variant="subtitle2">Retirada na loja</Typography>
-              {pickupAddress ? (
-                <Typography className="delivery-pickup-address-text">{pickupAddress}</Typography>
-              ) : (
-                <Typography variant="body2">Retirada no local não precisa de bairro.</Typography>
-              )}
+            <Box className="delivery-pickup-address">
+              <span className="delivery-pickup-address__icon" aria-hidden="true">
+                <StorefrontOutlinedIcon fontSize="small" />
+              </span>
+              <span className="delivery-pickup-address__text">
+                <Typography component="strong" className="delivery-pickup-address__title">
+                  {catalog?.storeName ? `Retirada no balcão • ${catalog.storeName}` : 'Retirada no balcão'}
+                </Typography>
+                <Typography component="span" className="delivery-pickup-address-text">
+                  {pickupAddress || 'Retirada no local não precisa de bairro.'}
+                </Typography>
+              </span>
             </Box>
           ) : null}
+          <div data-checkout-section="contact" />
+          {contactSummaryOnly ? (
+            <Box className="delivery-contact-summary">
+              <div className="delivery-contact-summary__text">
+                <span className="delivery-contact-summary__label">Pedido em nome de</span>
+                <strong className="delivery-contact-summary__name">{checkout.customerName.trim()}</strong>
+                <span className="delivery-contact-summary__phone">{checkout.customerPhone}</span>
+              </div>
+              <Button size="small" onClick={() => setEditContact(true)} aria-label="Alterar nome e telefone">
+                Alterar
+              </Button>
+            </Box>
+          ) : (
+          <>
           <Typography variant="subtitle2" className="delivery-checkout-section-title">Seus dados</Typography>
           <TextField fullWidth label="Nome" sx={{ mb: 1.5 }} value={checkout.customerName} onChange={(e) => setCheckout((prev) => ({ ...prev, customerName: e.target.value }))} />
           <TextField
@@ -1510,39 +1759,35 @@ export default function PublicDelivery() {
               customerPhone: formatPhoneInput(e.target.value),
             }))}
           />
-          {whatsappOffers ? (
-          <FormControlLabel
-            className="delivery-whatsapp-consent"
-            control={(
-              <Checkbox
-                checked={checkout.promotionalWhatsappConsent === true}
-                onChange={(e) => setCheckout((prev) => ({
-                  ...prev,
-                  promotionalWhatsappConsent: e.target.checked,
-                }))}
-              />
-            )}
-            label="Quero receber ofertas, novidades e benefícios exclusivos deste estabelecimento pelo WhatsApp."
-          />
-          ) : null}
+          </>
+          )}
+          <div data-checkout-section="address" />
           {deliverySelected ? (
             catalog?.usesNeighborhoodPricing && !distancePricing ? (
               <Box sx={{ mb: 2 }}>
                 {serviceAddress?.neighborhood ? (
                   <>
-                    <Alert severity="success" sx={{ mb: 1 }}>
-                      <div>
+                  <Box className="delivery-saved-address">
+                    <span className="delivery-saved-address__icon" aria-hidden="true">
+                      <PlaceOutlinedIcon fontSize="small" />
+                    </span>
+                    <span className="delivery-saved-address__text">
+                      <span className="delivery-saved-address__label">Endereço de entrega</span>
+                      <strong className="delivery-saved-address__line">
                         {[serviceAddress.street, serviceAddress.number].filter(Boolean).join(', ')}
                         {serviceAddress.neighborhood ? ` — ${serviceAddress.neighborhood}` : ''}
-                      </div>
-                      {deliveryCoverageLabel(
-                        serviceAddress.neighborhood,
-                        ifoodFreight && !storeFeeQuote ? null : (openArea ? flatFee : serviceAddress.effectiveFee),
-                        formatCurrency,
-                      )}
-                    </Alert>
-                    {ifoodFreight ? freightNotice : null}
-                    <Button onClick={() => setAddressGateOpen(true)}>Trocar endereço</Button>
+                      </strong>
+                      <span className="delivery-saved-address__fee">
+                        {deliveryCoverageLabel(
+                          serviceAddress.neighborhood,
+                          ifoodFreight && !storeFeeQuote ? null : (openArea ? flatFee : serviceAddress.effectiveFee),
+                          formatCurrency,
+                        )}
+                      </span>
+                    </span>
+                    <Button size="small" onClick={() => setAddressGateOpen(true)} aria-label="Trocar endereço">Trocar</Button>
+                  </Box>
+                  {ifoodFreight ? <Box sx={{ mt: 1.5 }}>{freightNotice}</Box> : null}
                   </>
                 ) : (
                   <Button variant="outlined" onClick={() => setAddressGateOpen(true)}>
@@ -1565,7 +1810,26 @@ export default function PublicDelivery() {
                   {allNeighborhoodsFeeLabel(flatFee, formatCurrency)}
                 </Alert>
               ) : null}
-              {addresses.length > 0 ? (
+              {addresses.length > 0 && checkout.addressId && !addressPickerOpen
+                && addresses.some((item) => String(item.id) === String(checkout.addressId)) ? (
+                (() => {
+                  const chosen = addresses.find((item) => String(item.id) === String(checkout.addressId));
+                  return (
+                    <Box className="delivery-saved-address">
+                      <span className="delivery-saved-address__icon" aria-hidden="true">
+                        <PlaceOutlinedIcon fontSize="small" />
+                      </span>
+                      <span className="delivery-saved-address__text">
+                        <span className="delivery-saved-address__label">Endereço salvo</span>
+                        <strong className="delivery-saved-address__line">
+                          {`${chosen.street}, ${chosen.number} — ${chosen.neighborhood}`}
+                        </strong>
+                      </span>
+                      <Button size="small" onClick={() => setAddressPickerOpen(true)} aria-label="Trocar endereço">Trocar</Button>
+                    </Box>
+                  );
+                })()
+              ) : addresses.length > 0 ? (
                 <FormControl sx={{ mb: 1.5 }}>
                   <Typography variant="subtitle2">Endereço de entrega</Typography>
                   <RadioGroup
@@ -1575,6 +1839,7 @@ export default function PublicDelivery() {
                       const value = e.target.value;
                       const selectedAddress = addresses.find((item) => String(item.id) === value);
                       lastLookedUpCep.current = '';
+                      if (value) setAddressPickerOpen(false);
                       setCheckout((prev) => ({
                         ...prev,
                         addressId: value,
@@ -1680,6 +1945,18 @@ export default function PublicDelivery() {
             </>
             )
           ) : null}
+          <div data-checkout-section="schedule" />
+          {cartNeedsSchedule ? (
+            <DeliverySchedulePicker
+              slug={slug}
+              fulfillment={checkout.fulfillment}
+              items={cart.items}
+              value={schedule}
+              onChange={setSchedule}
+              reloadKey={scheduleReloadKey}
+            />
+          ) : null}
+          <div data-checkout-section="payment" />
           <DeliveryPaymentGroups
             checkout={checkout}
             onChange={setCheckout}
@@ -1691,8 +1968,13 @@ export default function PublicDelivery() {
             acceptPrepaid={channelPaymentOptions(catalog, checkout.fulfillment).prepaid}
             fulfillment={checkout.fulfillment}
             total={checkoutChargeTotal}
+            onlineNudgeShown={onlineNudgeShown}
+            onOnlineNudgeShown={() => setOnlineNudgeShown(true)}
           />
           <Box className="delivery-checkout-summary">
+            {cartNeedsSchedule && schedule ? (
+              <ScheduleSummary pickup={!deliverySelected} isoDate={schedule.date} time={schedule.time} />
+            ) : null}
             <Box className="delivery-line"><span>Produtos</span><span>{formatCurrency(totals.subtotal)}</span></Box>
             {fpApplied && Number(fpPreview.discount) > 0 ? (
               <Box className="delivery-line"><span>Desconto primeira compra</span><span>− {formatCurrency(fpPreview.discount)}</span></Box>
@@ -1709,12 +1991,15 @@ export default function PublicDelivery() {
                 <span><s>{formatCurrency(selectedLoyaltyReward.originalPrice)}</s> R$ 0,00</span>
               </Box>
             ) : null}
+            <FreeShippingHint progress={totals.freeShipping} />
             <Box className="delivery-line">
               <span>Entrega</span>
               <span>
-                {deliverySelected && quotedPricing && !freightReady
-                  ? 'A calcular'
-                  : formatCurrency(totals.deliveryFee)}
+                {freeShipping
+                  ? 'Grátis'
+                  : deliverySelected && quotedPricing && !freightReady
+                    ? 'A calcular'
+                    : formatCurrency(totals.deliveryFee)}
               </span>
             </Box>
             {platformFeeEligible ? (
@@ -1725,17 +2010,17 @@ export default function PublicDelivery() {
               <strong>{formatCurrency(checkoutChargeTotal)}</strong>
             </Box>
           </Box>
-          <Typography className="delivery-checkout-trust" component="p">Pagamento protegido.</Typography>
             </>
           ) : null}
         </DialogContent>
         <DialogActions className="delivery-checkout-actions">
-          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting || closed || !customer || (deliverySelected && quotedPricing && !freightReady)} onClick={submitOrder}>
+          {offersNotice ? <p className="delivery-offers-notice">{offersNotice}</p> : null}
+          <Button className="delivery-checkout-confirm" variant="contained" fullWidth disabled={submitting} aria-disabled={submitting || checkoutIncomplete} onClick={submitOrder}>
             {submitting ? 'Enviando...' : 'Confirmar pedido'}
           </Button>
-          <Button className="delivery-checkout-back" onClick={() => setCheckoutOpen(false)}>Voltar</Button>
         </DialogActions>
       </Dialog>
+      <CheckoutNotice notice={checkoutNotice} onClose={() => setCheckoutNotice(null)} onClosed={showCheckoutSection} />
       <ManualPixCheckout
         open={manualPixOpen}
         orderCode={manualPixOrder?.displayCode || manualPixOrder?.id}

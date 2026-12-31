@@ -3,9 +3,11 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronDown, Menu, MessageCircle, X } from 'lucide-react';
 import PricingSection from './components/PricingSection';
 import FeatureShowcase, { OrderFlow } from './components/FeatureShowcase';
+import ConnectSection from './components/ConnectSection';
 import { WeperMark } from './components/WeperMark';
 import { FEATURE_PAGES } from './features/featurePages';
 import { PRICING_TIERS, formatPrice, getMinimumPrice, getMaximumPrice } from '../../config/pricingTiers';
+import { getOfferedAddons, WEPER_CONNECT } from '../../services/addonService';
 import { loadCommercialPlans } from '../../services/commercialPlans';
 import { PATHS } from '../../services/accessControl';
 import { capturePartnerRef, withPartnerRef } from '../../services/partnerReferral';
@@ -29,10 +31,10 @@ const DEMOS = [
 const NAV = [['solucoes', 'Como funciona'], ['funcionalidades', 'Funcionalidades'], ['demo', 'Demonstração'], ['plans', 'Preços'], ['faq', 'Dúvidas']];
 
 /** Respostas conferidas no backend (assinatura, cancelamento, troca de plano) e no doc 12. */
-const buildFaqs = () => [
-  ['Como escolho o plano?', 'Pelo faturamento mensal do seu estabelecimento. Veja em qual faixa ele está e contrate o plano dela. Os recursos são os mesmos em todos.'],
+const buildFaqs = (connectOffer) => [
+  ['Como escolho o plano?', 'Pelo faturamento mensal do seu estabelecimento. Veja em qual faixa ele está e contrate o plano dela. Os recursos do plano são os mesmos em todos.'],
   ['Posso mudar de plano depois?', 'Pode. Fale com a nossa equipe pelo WhatsApp e ela agenda a troca, com a data em que o novo valor começa a valer. Passar da faixa não bloqueia os pedidos.'],
-  ['Existe alguma taxa além da mensalidade?', `Da Weper, não: nem comissão, nem taxa por pedido. A mensalidade vai de ${formatPrice(getMinimumPrice())} a ${formatPrice(getMaximumPrice())}. As taxas de maquininha, Pix ou cartão das suas vendas continuam com a instituição que processa o pagamento.`],
+  ['Existe alguma taxa além da mensalidade?', `Da Weper, não: nem comissão, nem taxa por pedido. A mensalidade vai de ${formatPrice(getMinimumPrice())} a ${formatPrice(getMaximumPrice())}. O Weper Connect é um módulo opcional${connectOffer ? `, de ${formatPrice(Number(connectOffer.monthlyPrice))} por mês` : ', cobrado à parte'}. As taxas de maquininha, Pix ou cartão das suas vendas continuam com a instituição que processa o pagamento.`],
   ['Como funciona o pagamento da assinatura?', 'A cobrança é mensal. No cartão de crédito, ela se renova sozinha. No Pix, você recebe uma cobrança nova a cada mês e paga manualmente.'],
   ['Como funciona o cancelamento?', 'O administrador da loja cancela a renovação no próprio painel, nas configurações. O acesso continua completo até o fim do período já pago.'],
   ['Quanto tempo leva para começar a usar?', 'O convite de acesso vai para o seu e-mail depois que o pagamento é confirmado. Com a senha criada, você já entra no painel. O tempo até o primeiro pedido depende do tamanho do seu cardápio.'],
@@ -51,6 +53,14 @@ export default function Home() {
     loadCommercialPlans().then((plans) => {
       if (active && plans) setPlanCatalogTick((value) => value + 1);
     });
+    return () => { active = false; };
+  }, []);
+  const [connectOffer, setConnectOffer] = useState(null);
+  useEffect(() => {
+    let active = true;
+    getOfferedAddons().then((addons) => {
+      if (active) setConnectOffer(addons.find((item) => item.code === WEPER_CONNECT) || null);
+    }).catch(() => {});
     return () => { active = false; };
   }, []);
   const menuButton = useRef(null);
@@ -126,6 +136,8 @@ export default function Home() {
 
       <FeatureShowcase />
 
+      <ConnectSection offer={connectOffer} />
+
       <section id="demo" className="wp-section">
         <div className="wp-container">
           <header className="home-head">
@@ -151,7 +163,7 @@ export default function Home() {
         onSubscribe={openCapture}
       />
 
-      <section id="faq" className="wp-section"><div className="wp-container wp-faq-grid"><div><h2 className="wc-title">Dúvidas antes de contratar</h2><p>Se a sua não estiver aqui, pergunte para a nossa equipe.</p><button type="button" className="wc-link" onClick={() => openWhatsApp()}>Converse com a equipe</button></div><div className="wp-faq-list">{buildFaqs().map(([question,answer]) => <details key={question}><summary>{question}<ChevronDown size={19} /></summary><p>{answer}</p></details>)}</div></div></section>
+      <section id="faq" className="wp-section"><div className="wp-container wp-faq-grid"><div><h2 className="wc-title">Dúvidas antes de contratar</h2><p>Se a sua não estiver aqui, pergunte para a nossa equipe.</p><button type="button" className="wc-link" onClick={() => openWhatsApp()}>Converse com a equipe</button></div><div className="wp-faq-list">{buildFaqs(connectOffer).map(([question,answer]) => <details key={question}><summary>{question}<ChevronDown size={19} /></summary><p>{answer}</p></details>)}</div></div></section>
 
       <section className="home-close">
         <div className="wp-container">
@@ -166,7 +178,7 @@ export default function Home() {
         </div>
       </section>
     </main>
-    <footer className="wp-footer"><div className="wp-container"><div className="wp-footer-top"><div><a href="#home" className="wp-logo" aria-label="Weper, início"><WeperMark size={32} /></a><p>Do pedido ao resultado</p></div><nav aria-label="Links do rodapé"><div><strong>Funcionalidades</strong>{FEATURE_PAGES.map(page => <Link key={page.path} to={page.path}>{page.label}</Link>)}</div><div><strong>Weper</strong><a href="#solucoes">Como funciona</a><a href="#demo">Demonstração</a><a href="#plans">Preços</a><Link to={PATHS.PARTNERS}>Parceiros</Link><Link to={PATHS.PARTNERS_LOGIN}>Área de Parceiros</Link></div><div><strong>Contato</strong><button onClick={() => openWhatsApp()} type="button">Fale com a equipe</button><Link to="/login">Acessar minha conta</Link><span>{WHATSAPP_DISPLAY}</span></div></nav></div><div className="wp-footer-bottom"><span>© {new Date().getFullYear()} Weper Solutions.</span><div><Link to="/privacy">Privacidade</Link><Link to="/terms">Termos de uso</Link></div></div></div>    </footer>
+    <footer className="wp-footer"><div className="wp-container"><div className="wp-footer-top"><div><a href="#home" className="wp-logo" aria-label="Weper, início"><WeperMark size={32} /></a><p>Do pedido ao resultado</p></div><nav aria-label="Links do rodapé"><div><strong>Funcionalidades</strong>{FEATURE_PAGES.map(page => <Link key={page.path} to={page.path}>{page.label}</Link>)}<a href="#connect">Weper Connect</a></div><div><strong>Weper</strong><a href="#solucoes">Como funciona</a><a href="#demo">Demonstração</a><a href="#plans">Preços</a><Link to={PATHS.PARTNERS}>Parceiros</Link><Link to={PATHS.PARTNERS_LOGIN}>Área de Parceiros</Link></div><div><strong>Contato</strong><button onClick={() => openWhatsApp()} type="button">Fale com a equipe</button><Link to="/login">Acessar minha conta</Link><span>{WHATSAPP_DISPLAY}</span></div></nav></div><div className="wp-footer-bottom"><span>© {new Date().getFullYear()} Weper Solutions.</span><div><Link to="/privacy">Privacidade</Link><Link to="/terms">Termos de uso</Link></div></div></div>    </footer>
     <button className="wp-contact-float" type="button" aria-label="Falar com a Weper pelo WhatsApp" onClick={() => openWhatsApp()}><MessageCircle size={22} /></button>
     <SubscriptionCaptureModal
       plan={tier}

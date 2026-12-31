@@ -70,14 +70,13 @@ export default function DeliveryAccountPage() {
   }, [session?.token]);
 
   const logout = () => {
-    clearDeliveryCustomerSession();
+    clearDeliveryCustomerSession({ forget: true });
     setSession(null);
     setProfile(null);
     setAddresses([]);
   };
 
   const name = profile?.name || session?.name || '';
-  const email = profile?.email || session?.email || '';
   const phone = formatPhoneInput(profile?.phone || session?.phone || '');
 
   return (
@@ -103,7 +102,7 @@ export default function DeliveryAccountPage() {
               </Button>
             )}
           >
-            Entre na sua conta para ver nome, contato e endereços.
+            Informe seu WhatsApp e seu nome para ver seus dados e endereços.
           </Alert>
         ) : null}
         {error ? <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert> : null}
@@ -117,11 +116,7 @@ export default function DeliveryAccountPage() {
                 <dd>{name || '—'}</dd>
               </div>
               <div>
-                <dt>E-mail</dt>
-                <dd>{email || '—'}</dd>
-              </div>
-              <div>
-                <dt>Telefone</dt>
+                <dt>WhatsApp</dt>
                 <dd>{phone || '—'}</dd>
               </div>
             </dl>

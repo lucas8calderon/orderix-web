@@ -1,4 +1,5 @@
 import { parseApiDateTime } from '../../../../services/apiDateTime';
+import { orderSchedule, scheduleLateMinutes } from '../../../../services/orderSchedule';
 import { KITCHEN_LATE_AFTER_MS } from '../kitchenFilters';
 
 /** Faixa laranja: 75% do limite de atraso (15 min com o limite de 20 min). */
@@ -60,6 +61,7 @@ export function kitchenElapsedTone(order, now = Date.now()) {
   if (!order || (order.status !== 'novo' && order.status !== 'em_producao')) {
     return 'neutral';
   }
+  if (orderSchedule(order)) return scheduleLateMinutes(order, now) > 0 ? 'late' : 'ok';
   const created = toMillis(order.createdAt);
   if (created == null) return 'neutral';
   const elapsed = now - created;
@@ -80,13 +82,21 @@ export const KITCHEN_TONE_LABELS = {
  * ("Concluído em 32 min"); sem esse horário, mostra a hora de criação em vez de contar sem fim.
  */
 export function describeKitchenTime(order, now = Date.now()) {
+  const schedule = orderSchedule(order);
+  if (schedule && !isKitchenOrderFinished(order)) {
+    const late = scheduleLateMinutes(order, now);
+    const text = late > 0
+      ? `Atrasado há ${formatKitchenDuration(late * MINUTE)}`
+      : `Daqui a ${formatKitchenDuration(Math.max(MINUTE, schedule.at - now))}`;
+    return { text, tone: kitchenElapsedTone(order, now) };
+  }
   const created = toMillis(order?.createdAt);
   if (created == null) {
     return { text: '—', tone: 'neutral' };
   }
   if (isKitchenOrderFinished(order)) {
     const stopped = kitchenStoppedAt(order);
-    if (stopped != null && stopped >= created) {
+    if (!schedule && stopped != null && stopped >= created) {
       return { text: `Concluído em ${formatKitchenDuration(stopped - created)}`, tone: 'neutral' };
     }
     const date = new Date(created);

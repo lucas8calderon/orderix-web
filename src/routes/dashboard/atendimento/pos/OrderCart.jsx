@@ -21,8 +21,8 @@ import { productNeedsCustomization } from './catalogView';
 import { lineDetails, lineTotal, lineUnitPrice } from './cartMath';
 
 /**
- * Carrinho do PDV. Uma ação principal (cobrar ou enviar) e, no balcão,
- * uma secundária para enviar sem cobrar. O rascunho é salvo sozinho.
+ * Carrinho do PDV: cabeçalho fixo, itens com rolagem própria e rodapé fixo com cliente,
+ * observação, total e a ação principal (sempre visível). O rascunho é salvo sozinho.
  */
 export function OrderCart({
   title = 'Pedido balcão',
@@ -43,8 +43,14 @@ export function OrderCart({
   onRemove,
   onEdit,
   onClear,
+  /** Atalhos de teclado mostrados no rodapé ([{ key, label }]). */
+  shortcuts = null,
+  showImages = true,
 }) {
   const [confirmClear, setConfirmClear] = useState(false);
+  // Observação do item fica recolhida até o operador pedir (ou já ter texto).
+  const [openNotes, setOpenNotes] = useState(() => new Set());
+  const openNote = (key) => setOpenNotes((current) => new Set(current).add(key));
 
   const requestClear = () => {
     if (!hasDraft || saving) return;
@@ -52,7 +58,7 @@ export function OrderCart({
   };
 
   const customerFields = customer ? (
-    <Box sx={{ display: 'grid', gap: 1, mb: 1.5 }}>
+    <Box sx={{ display: 'grid', gap: 1, mb: 'var(--pos-gap, 12px)' }}>
       <TextField
         size="small"
         label={customer.label}
@@ -102,7 +108,7 @@ export function OrderCart({
         overflow: 'hidden',
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1.5, borderBottom: '1px solid var(--color-border)' }}>
+      <Box sx={{ flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 'calc(var(--pos-gap, 12px) * 0.75)', borderBottom: '1px solid var(--color-border)' }}>
         <ShoppingCartOutlinedIcon sx={{ color: 'var(--color-primary)' }} />
         <Typography sx={{ fontWeight: 800, lineHeight: 1.2, flex: 1, minWidth: 0 }} noWrap>{title}</Typography>
         <Button
@@ -117,7 +123,7 @@ export function OrderCart({
         </Button>
       </Box>
 
-      <Box sx={{ flex: 1, overflow: 'auto', px: 2, py: 1.5 }}>
+      <Box className="order-cart__items" sx={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto', px: 2, py: 'var(--pos-gap, 12px)' }}>
         {notice}
         {customer && !customer.afterItems ? customerFields : null}
         {lines.length === 0 ? (
@@ -130,13 +136,15 @@ export function OrderCart({
               const details = lineDetails(line);
               const name = line.product?.name || 'Item';
               return (
-                <Box component="li" key={line.key} sx={{ display: 'flex', gap: 1.25, py: 1.25, borderBottom: '1px solid var(--color-border)' }}>
-                  <MenuImage
-                    image={line.product?.image}
-                    categoryName={line.product?.categoryName}
-                    productName={name}
-                    sx={{ width: 48, height: 48, borderRadius: '10px', objectFit: 'cover', bgcolor: 'var(--color-surface-muted, #f8fafc)' }}
-                  />
+                <Box component="li" key={line.key} sx={{ display: 'flex', gap: 1.25, py: 'calc(var(--pos-gap, 12px) * 0.75)', borderBottom: '1px solid var(--color-border)' }}>
+                  {showImages ? (
+                    <MenuImage
+                      image={line.product?.image}
+                      categoryName={line.product?.categoryName}
+                      productName={name}
+                      sx={{ flex: '0 0 auto', width: 'var(--pos-cart-line-media, 44px)', height: 'var(--pos-cart-line-media, 44px)', borderRadius: '10px', objectFit: 'cover', bgcolor: 'var(--color-surface-muted, #f8fafc)' }}
+                    />
+                  ) : null}
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                       <Typography sx={{ fontWeight: 700, flex: 1 }} noWrap title={name}>{name}</Typography>
@@ -150,24 +158,38 @@ export function OrderCart({
                     {details.length > 0 ? (
                       <Typography variant="body2">{details.join(' · ')}</Typography>
                     ) : null}
-                    <TextField
-                      fullWidth
-                      size="small"
-                      placeholder="Observação do item"
-                      value={line.observation || ''}
-                      onChange={(event) => onObservationLine?.(line.key, event.target.value.slice(0, 180))}
-                      inputProps={{ 'aria-label': `Observação de ${name}`, maxLength: 180 }}
-                      sx={{ mt: 0.75 }}
-                    />
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 0.75 }}>
+                    {line.observation || openNotes.has(line.key) ? (
+                      <TextField
+                        fullWidth
+                        size="small"
+                        placeholder="Observação do item"
+                        value={line.observation || ''}
+                        autoFocus={!line.observation}
+                        onChange={(event) => onObservationLine?.(line.key, event.target.value.slice(0, 180))}
+                        inputProps={{ 'aria-label': `Observação de ${name}`, maxLength: 180 }}
+                        sx={{ mt: 0.5 }}
+                      />
+                    ) : null}
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 0.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <IconButton aria-label={`Diminuir ${name}`} onClick={() => onChangeQty?.(line.key, -1)} disabled={saving} sx={{ border: '1px solid var(--color-border)' }}>
+                        <IconButton size="small" aria-label={`Diminuir ${name}`} onClick={() => onChangeQty?.(line.key, -1)} disabled={saving} sx={{ border: '1px solid var(--color-border)' }}>
                           <RemoveIcon fontSize="small" />
                         </IconButton>
                         <Typography aria-label={`Quantidade de ${name}`} sx={{ minWidth: 24, textAlign: 'center', fontWeight: 700 }}>{line.quantity}</Typography>
-                        <IconButton aria-label={`Aumentar ${name}`} onClick={() => onChangeQty?.(line.key, 1)} disabled={saving} sx={{ border: '1px solid var(--color-border)' }}>
+                        <IconButton size="small" aria-label={`Aumentar ${name}`} onClick={() => onChangeQty?.(line.key, 1)} disabled={saving} sx={{ border: '1px solid var(--color-border)' }}>
                           <AddIcon fontSize="small" />
                         </IconButton>
+                        {!line.observation && !openNotes.has(line.key) ? (
+                          <Button
+                            size="small"
+                            onClick={() => openNote(line.key)}
+                            disabled={saving}
+                            aria-label={`Adicionar observação em ${name}`}
+                            sx={{ textTransform: 'none', minWidth: 0, px: 1, ml: 0.5, fontWeight: 600 }}
+                          >
+                            Observação
+                          </Button>
+                        ) : null}
                       </Box>
                       <Typography fontWeight={700}>{formatCurrency(lineTotal(line))}</Typography>
                     </Box>
@@ -184,12 +206,12 @@ export function OrderCart({
         )}
       </Box>
 
-      <Box sx={{ px: 2, py: 1.5, borderTop: '1px solid var(--color-border)' }}>
+      <Box className="order-cart__footer" sx={{ flex: '0 0 auto', px: 2, py: 'var(--pos-gap, 12px)', borderTop: '1px solid var(--color-border)' }}>
         {customer?.afterItems ? customerFields : null}
         {error ? (
           <Typography role="alert" color="error" sx={{ mb: 1 }}>{error}</Typography>
         ) : null}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 1.5 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 'var(--pos-gap, 12px)' }}>
           <Typography sx={{ fontWeight: 800 }}>
             Total
             <Typography component="span" color="text.secondary" sx={{ fontWeight: 400, ml: 1, fontSize: 14 }}>
@@ -203,13 +225,14 @@ export function OrderCart({
           variant="contained"
           disabled={saving || primary.disabled}
           onClick={primary.onClick}
-          aria-keyshortcuts="Control+Enter"
+          aria-keyshortcuts={primary.shortcut ? `${primary.shortcut} Control+Enter` : 'Control+Enter'}
           sx={{
             textTransform: 'none',
             fontWeight: 800,
             fontSize: 16,
             borderRadius: '12px',
-            py: 1.4,
+            minHeight: 'calc(var(--pos-control-h, 40px) + 6px)',
+            py: 1,
             '&:not(.Mui-disabled)': {
               backgroundColor: 'var(--color-success)',
               color: '#fff',
@@ -244,6 +267,13 @@ export function OrderCart({
               </Typography>
             ) : null}
           </>
+        ) : null}
+        {shortcuts?.length ? (
+          <Box className="order-cart__shortcuts" aria-hidden="true">
+            {shortcuts.map((shortcut) => (
+              <span key={shortcut.key}><kbd>{shortcut.key}</kbd>{shortcut.label}</span>
+            ))}
+          </Box>
         ) : null}
         {draftHint && hasDraft ? (
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, textAlign: 'center' }}>

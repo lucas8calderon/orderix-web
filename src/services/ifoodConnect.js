@@ -2,7 +2,7 @@ import axios from 'axios';
 
 export const TEST_ENVIRONMENT_NOTICE = 'Ambiente de testes. Esta integração está em desenvolvimento. Os pedidos deste ambiente são simulados ou de uma loja oficial de teste.';
 
-export const IFOOD_ORDER_ACTIONS = ['confirm', 'startPreparation', 'ready', 'dispatch', 'cancel'];
+export const IFOOD_ORDER_ACTIONS = ['confirm', 'startPreparation', 'ready', 'dispatch', 'conclude', 'cancel'];
 
 export const IFOOD_ACTION_LABELS = {
   confirm: 'Confirmar pedido',

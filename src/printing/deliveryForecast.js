@@ -1,4 +1,5 @@
 import { parseApiDateTime } from '../services/apiDateTime';
+import { isScheduledOrder } from '../services/orderSchedule';
 
 /** Relógio da comanda e do KDS: sempre America/Sao_Paulo, independente do fuso do navegador. */
 export function receiptClockParts(date) {
@@ -56,6 +57,8 @@ function isDeliveryOrder(order) {
  * Vazio quando não há entrega ou máximo válido.
  */
 export function deliveryForecastClock(order, options) {
+  // Encomenda tem data combinada; previsão em minutos a partir do pedido estaria errada.
+  if (isScheduledOrder(order)) return '';
   if (!isDeliveryOrder(order)) return '';
   const window = forecastWindow(order, options);
   const start = parseApiDateTime(order?.slaStartedAt) || parseApiDateTime(order?.createdAt);

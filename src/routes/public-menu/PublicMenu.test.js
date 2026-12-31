@@ -48,6 +48,14 @@ function renderMenu(path = '/cardapio/padaria') {
 describe('PublicMenu — Minha seleção', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.HTMLElement.prototype.scrollTo = jest.fn();
+    window.HTMLElement.prototype.scrollBy = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    window.IntersectionObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
     getPublicMenuBySlug.mockResolvedValue({
       status: 200,
       data: menuPayload,
@@ -84,6 +92,7 @@ describe('PublicMenu — Minha seleção', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Selecionar X-Bacon' }));
     await userEvent.click(screen.getByRole('button', { name: /Bebidas/i }));
     expect(screen.getByText('Coca')).toBeInTheDocument();
+    expect(screen.getByText('X-Bacon')).toBeInTheDocument();
     expect(screen.getByText('1 item selecionado')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /Selecionados \(1\)/ }));
@@ -122,7 +131,6 @@ describe('PublicMenu — Minha seleção', () => {
     renderMenu();
     await screen.findByText('X-Salada');
 
-    await userEvent.click(screen.getByRole('button', { name: /Lanches/i }));
     expect(screen.getByText('Indisponível')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Selecionar X-Salada' }));
@@ -139,6 +147,7 @@ describe('PublicMenu — Minha seleção', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Selecionar X-Bacon' }));
     await userEvent.click(screen.getByRole('button', { name: 'Aumentar quantidade de X-Bacon' }));
     await userEvent.click(screen.getByRole('button', { name: /Bebidas/i }));
+    expect(screen.getByText('X-Bacon')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Selecionar Coca' }));
 
     await userEvent.click(screen.getByRole('button', { name: /Ver seleção/i }));
@@ -199,14 +208,15 @@ describe('PublicMenu — Minha seleção', () => {
     });
 
     renderMenu();
-    expect(await screen.findByRole('button', { name: 'Refrigerantes' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Refrigerantes/ })).toBeInTheDocument();
     expect(screen.getByText('Coca-Cola')).toBeInTheDocument();
-    expect(screen.queryByText('Laranja')).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Sucos' }));
     expect(screen.getByText('Laranja')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Pizzas' }));
+    await userEvent.click(screen.getByRole('button', { name: /Sucos/ }));
+    expect(screen.getByText('Laranja')).toBeInTheDocument();
+    expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: /Pizzas salgadas/ }));
     expect(screen.getByText('Calabresa')).toBeInTheDocument();
     expect(screen.getAllByText(/41[,.]90/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/64[,.]90/).length).toBeGreaterThan(0);
@@ -219,6 +229,80 @@ describe('PublicMenu — Minha seleção', () => {
     const panel = screen.getByRole('dialog');
     expect(within(panel).getByText('Calabresa · 35 cm')).toBeInTheDocument();
     expect(within(panel).getAllByText(/64[,.]90/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('PublicMenu — navegação de categorias', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.HTMLElement.prototype.scrollTo = jest.fn();
+    window.HTMLElement.prototype.scrollBy = jest.fn();
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    window.IntersectionObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    getPublicMenuBySlug.mockResolvedValue({
+      status: 200,
+      data: menuPayload,
+    });
+  });
+
+  it('mostra todas as seções, a quantidade e o atalho Categorias', async () => {
+    renderMenu();
+    expect(await screen.findByText('X-Bacon')).toBeInTheDocument();
+    expect(screen.getByText('Coca')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Categorias' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lanches, 2 opções' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bebidas, 1 opção' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Lanches' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bebidas' })).toBeInTheDocument();
+  });
+
+  it('abre o painel de categorias, fecha ao escolher e mantém a seleção', async () => {
+    renderMenu();
+    await screen.findByText('X-Bacon');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Selecionar X-Bacon' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Categorias' }));
+
+    const sheet = await screen.findByRole('dialog', { name: 'Categorias do cardápio' });
+    expect(within(sheet).getByText('Toque para ir direto à seção')).toBeInTheDocument();
+    expect(within(sheet).getByText('2 opções')).toBeInTheDocument();
+    expect(within(sheet).getByText('1 opção')).toBeInTheDocument();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: /Bebidas/i }));
+    expect(screen.queryByRole('dialog', { name: 'Categorias do cardápio' })).not.toBeInTheDocument();
+    expect(screen.getByText('1 item selecionado')).toBeInTheDocument();
+    expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('busca em todas as categorias e esconde as que ficaram vazias', async () => {
+    renderMenu();
+    await screen.findByText('X-Bacon');
+
+    await userEvent.type(screen.getByLabelText('Buscar no cardápio'), 'coca');
+    expect(screen.getByText('Coca')).toBeInTheDocument();
+    expect(screen.queryByText('X-Bacon')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Lanches/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Bebidas/i })).toBeInTheDocument();
+  });
+
+  it('funciona com uma única categoria', async () => {
+    getPublicMenuBySlug.mockResolvedValue({
+      status: 200,
+      data: {
+        ...menuPayload,
+        categories: [menuPayload.categories[0]],
+      },
+    });
+
+    renderMenu();
+    expect(await screen.findByText('X-Bacon')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Categorias' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Lanches, 2 opções' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver próximas categorias' })).not.toBeInTheDocument();
   });
 });
 

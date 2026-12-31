@@ -96,6 +96,7 @@ export function orderItemPayload(items) {
     variationId: item.variationId || null,
     quantity: item.quantity,
     observation: item.observation,
+    ...(item.recommendationSource ? { recommendationSource: item.recommendationSource } : {}),
     extras: (item.extras || []).map((extra) => ({
       productExtraId: extra.productExtraId,
       quantity: extra.quantity || 1,

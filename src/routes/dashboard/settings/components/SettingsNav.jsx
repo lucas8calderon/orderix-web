@@ -9,7 +9,9 @@ import {
   PeopleOutline as PeopleIcon,
   BusinessOutlined as BusinessIcon,
   BoltOutlined as BoltIcon,
+  AddShoppingCartOutlined as RecommendIcon,
   InfoOutlined as InfoIcon,
+  EventAvailableOutlined as CalendarIcon,
 } from '@mui/icons-material';
 import { settingsGroups, sectionGroup } from '../settingsSections';
 
@@ -22,9 +24,11 @@ const SECTION_ICONS = {
   equipe: PeopleIcon,
   empresa: BusinessIcon,
   horarios: ScheduleIcon,
+  encomendas: CalendarIcon,
   pagamentos: CreditCardIcon,
   delivery: DeliveryIcon,
   automacao: BoltIcon,
+  'venda-adicional': RecommendIcon,
   'cardapio-digital': QrCodeIcon,
   taxas: PercentIcon,
   cozinha: ScheduleIcon,

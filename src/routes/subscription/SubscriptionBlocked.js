@@ -16,6 +16,9 @@ import {
 import { ThemeToggleButton } from '../../commons/components/ThemeToggleButton';
 import { WeperMark } from '../home/components/WeperMark';
 import { SubscriptionPixPayModal } from '../billing/SubscriptionPixPayModal';
+import { RenewalOfferDialog } from '../billing/addons/RenewalOfferDialog';
+import { useRenewalCheckout } from '../billing/addons/useRenewalCheckout';
+import { useWeperConnect } from '../../services/addonService';
 import { canPay, formatMoney, payableInstallment } from '../billing/subscriptionBillingModel';
 import {
   ACCESS_POLL_MS,
@@ -134,11 +137,17 @@ export default function SubscriptionBlocked() {
     return () => window.clearTimeout(timer);
   }, [reactivated, navigate]);
 
-  function openPayment() {
+  const { addon } = useWeperConnect(Boolean(admin && limited));
+  const openPayment = useCallback(() => {
     rememberPayReturn();
     setAwaitingPayment(true);
     setPayOpen(true);
-  }
+  }, []);
+  const reloadCenter = useCallback(async () => {
+    const response = await axios.get('/api/billing/subscription/center');
+    setCenter(response?.data || null);
+  }, []);
+  const renewal = useRenewalCheckout({ addon, reload: reloadCenter, openPayment });
 
   return (
     <main className="blocked-page">
@@ -181,7 +190,7 @@ export default function SubscriptionBlocked() {
             ) : null}
             <div className="blocked-actions">
               {limited && admin && payable ? (
-                <Button variant="contained" onClick={openPayment}>Regularizar assinatura</Button>
+                <Button variant="contained" onClick={renewal.start}>Regularizar assinatura</Button>
               ) : null}
               {limited && admin && billingState === 'error' ? (
                 <Button component={Link} to={`${PATHS.APP_CONFIGURACOES}/empresa#mensalidades`} variant="contained">
@@ -199,6 +208,7 @@ export default function SubscriptionBlocked() {
           </>
         )}
       </section>
+      <RenewalOfferDialog {...renewal.offerProps} />
       <SubscriptionPixPayModal
         open={payOpen}
         invoiceId={center?.payableInvoiceId}

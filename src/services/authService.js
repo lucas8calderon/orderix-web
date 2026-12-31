@@ -14,11 +14,21 @@ export function resolveLoginTimeoutMs(apiBaseUrl = API_BASE_URL) {
     : DEFAULT_LOGIN_TIMEOUT_MS;
 }
 
-export async function login(email, password) {
-  const response = await axios.post(`${API_BASE_URL}/api/auth/login`, {
-    email,
-    password,
-  }, { timeout: resolveLoginTimeoutMs() });
+/** Com "Lembrar de mim" a API devolve uma sessão longa (30 dias), que sobrevive a desligar o computador. */
+export function buildLoginPayload(email, password, rememberMe = false) {
+  const payload = { email, password };
+  if (rememberMe) {
+    payload.rememberMe = true;
+  }
+  return payload;
+}
+
+export async function login(email, password, rememberMe = false) {
+  const response = await axios.post(
+    `${API_BASE_URL}/api/auth/login`,
+    buildLoginPayload(email, password, rememberMe),
+    { timeout: resolveLoginTimeoutMs() },
+  );
   const { token, user } = response.data;
   saveSession(token, user);
   return user;

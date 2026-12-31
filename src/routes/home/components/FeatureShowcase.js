@@ -113,6 +113,13 @@ export default function FeatureShowcase() {
         </header>
         <div className="home-areas-grid">
           {SHOWCASE_BLOCKS.map(block => <AreaBlock key={block.id} block={block} />)}
+          <article className="home-connect-link" aria-labelledby="area-connect">
+            <div>
+              <h3 id="area-connect">No WhatsApp: respostas e avisos automáticos</h3>
+              <p>Com o módulo opcional Weper Connect, a loja responde sozinha, avisa cada etapa do pedido e recebe os aplicativos de entrega no mesmo painel.</p>
+            </div>
+            <a href="#connect" className="home-more">Conhecer o Weper Connect<ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" /></a>
+          </article>
         </div>
       </div>
     </section>

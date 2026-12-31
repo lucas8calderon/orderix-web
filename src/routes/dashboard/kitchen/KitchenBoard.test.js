@@ -358,6 +358,29 @@ describe('quadro do KDS', () => {
     expect(within(card(4)).getByText('+ 1 item')).toBeInTheDocument();
   });
 
+  it('esconde a coluna Novo quando não há pedido novo e mostra de novo quando chega um', async () => {
+    jest.useFakeTimers();
+    try {
+      getKitchenOrders.mockResolvedValue({ data: [apiOrder(1, { kitchenStatus: 'IN_PREPARATION' })] });
+      render(<Kitchen />);
+      await act(async () => { await Promise.resolve(); });
+      expect(screen.getByText('#0001')).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Novo' })).not.toBeInTheDocument();
+      expect(column('Em Produção')).toBeInTheDocument();
+
+      getKitchenOrders.mockResolvedValue({
+        data: [apiOrder(2), apiOrder(1, { kitchenStatus: 'IN_PREPARATION' })],
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(12000);
+        await Promise.resolve();
+      });
+      expect(within(column('Novo')).getByText('#0002')).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('aplica no quadro um novo pedido vindo de outro aparelho no próximo poll', async () => {
     jest.useFakeTimers();
     try {

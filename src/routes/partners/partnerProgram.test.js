@@ -15,12 +15,12 @@ import {
 describe('simulador do programa de parceiros', () => {
   const reference = getPartnerReferencePlan();
 
-  it('usa as faixas públicas de preço, com referência de R$ 99,90', () => {
+  it('usa as faixas públicas de preço, com referência de R$ 129,90', () => {
     const plans = getPartnerPlans();
-    expect(plans.map((plan) => plan.monthlyPrice)).toEqual([39.9, 69.9, 99.9, 199.9]);
-    expect(reference.monthlyPrice).toBe(99.9);
+    expect(plans.map((plan) => plan.monthlyPrice)).toEqual([39.9, 69.9, 129.9]);
+    expect(reference.monthlyPrice).toBe(129.9);
     expect(reference.name).toBe('Profissional');
-    expect(reference.label).toMatch(/30 mil/);
+    expect(reference.label).toMatch(/15 mil/);
   });
 
   it('projeta a primeira mensalidade e a recorrência com arredondamento half up', () => {
@@ -29,8 +29,8 @@ describe('simulador do programa de parceiros', () => {
     expect(byName.Inicial.firstMonthCents).toBe(3990);
     expect(byName.Inicial.recurring.map((item) => item.cents)).toEqual([399, 599, 798]);
     expect(byName.Essencial.recurring.map((item) => item.cents)).toEqual([699, 1049, 1398]);
-    expect(byName.Profissional.recurring.map((item) => item.cents)).toEqual([999, 1499, 1998]);
-    expect(byName.Premium.recurring.map((item) => item.cents)).toEqual([1999, 2999, 3998]);
+    expect(byName.Profissional.recurring.map((item) => item.cents)).toEqual([1299, 1949, 2598]);
+    expect(byName.Premium).toBeUndefined();
     expect(byName.Crescimento).toBeUndefined();
     expect(byName.Avançado).toBeUndefined();
     expect(byName.Enterprise).toBeUndefined();
@@ -114,9 +114,9 @@ describe('simulador do programa de parceiros', () => {
       });
       expect(example.estimate.monthlyCommissionCents).toBe(direct.monthlyCommissionCents);
     });
-    expect(examples[0].estimate.monthlyCommissionCents).toBe(4995);
-    expect(examples[1].estimate.monthlyCommissionCents).toBe(19980);
-    expect(examples[2].estimate.monthlyCommissionCents).toBe(49950);
+    expect(examples[0].estimate.monthlyCommissionCents).toBe(6495);
+    expect(examples[1].estimate.monthlyCommissionCents).toBe(25980);
+    expect(examples[2].estimate.monthlyCommissionCents).toBe(64950);
   });
 
   it('reaproveita as funcionalidades publicadas, com impressão à parte', () => {

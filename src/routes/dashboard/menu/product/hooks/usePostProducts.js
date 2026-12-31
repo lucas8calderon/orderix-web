@@ -29,6 +29,23 @@ export const usePostProducts = () => {
       payload.availability = availability;
     }
 
+    // Encomendas: sem o campo o backend mantém prazo e limite atuais.
+    if (typeof product?.madeToOrder === 'boolean') {
+      payload.madeToOrder = product.madeToOrder;
+      payload.madeToOrderLeadMinutes = product.madeToOrderLeadMinutes ?? null;
+      payload.madeToOrderDailyLimit = product.madeToOrderDailyLimit ?? null;
+    }
+
+    // Mais procurado: sem o campo o backend mantém a escolha atual.
+    if (typeof product?.featured === 'boolean') {
+      payload.featured = product.featured;
+    }
+
+    // Venda adicional: sem o campo o backend mantém a recomendação atual.
+    if (product?.recommendation) {
+      payload.recommendation = product.recommendation;
+    }
+
     // Lista vazia remove todas as escolhas no backend; sem o campo, ele mantém as atuais.
     if (Array.isArray(product?.mandatoryGroups)) {
       payload.mandatoryGroups = product.mandatoryGroups;

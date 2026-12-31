@@ -1,7 +1,9 @@
 import axios from 'axios';
 import {
   createSimulatedFood99Order,
+  food99ConcludeLabel,
   food99StatusLabel,
+  getFood99AuthorizationUrl,
   isFood99Order,
   postFood99OrderAction,
   showFood99Simulator,
@@ -24,6 +26,19 @@ describe('food99Connect', () => {
     expect(food99StatusLabel({ mode: 'MOCK', connectionStatus: 'CONNECTED' })).not.toMatch(/conectado oficialmente/i);
     expect(showFood99Simulator({ enabled: true, mode: 'MOCK' })).toBe(true);
     expect(showFood99Simulator({ enabled: false, mode: 'MOCK' })).toBe(false);
+  });
+
+  it('avisa a conclusão e só abre a página de autorização da própria 99Food', async () => {
+    axios.post.mockResolvedValue({ data: {} });
+    await postFood99OrderAction(8, 'conclude');
+    expect(axios.post.mock.calls[0][0]).toBe('/api/connect/food99/orders/8/conclude');
+    expect(food99ConcludeLabel({ deliveryMode: 'PICKUP' })).toBe('Cliente retirou');
+    expect(food99ConcludeLabel({ deliveryMode: 'MERCHANT' })).toBe('Pedido entregue');
+
+    axios.get.mockResolvedValue({ data: { url: 'https://b.99app.com/auth?x=1' } });
+    await expect(getFood99AuthorizationUrl()).resolves.toBe('https://b.99app.com/auth?x=1');
+    axios.get.mockResolvedValue({ data: { url: 'https://exemplo.com/99app.com/' } });
+    await expect(getFood99AuthorizationUrl()).rejects.toThrow();
   });
 
   it('troca o endpoint da ação e do simulador', async () => {

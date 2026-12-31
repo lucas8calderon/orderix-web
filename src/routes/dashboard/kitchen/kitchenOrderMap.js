@@ -1,5 +1,5 @@
 import { parseApiDateTime } from '../../../services/apiDateTime';
-import { resolveMandatorySelections } from '../atendimento/utils/accountTotals';
+import { productLineTotal, resolveMandatorySelections } from '../atendimento/utils/accountTotals';
 import {
   formatOrderDisplayCode,
   kitchenLocationLabel,
@@ -7,7 +7,8 @@ import {
   salesChannelLabel,
 } from '../../../services/salesChannel';
 import { kitchenChannelTag, resolveKitchenFulfillment } from './utils/kitchenFulfillment';
-import { isPaidDeliveryOrder } from '../atendimento/utils/deliveryOrderView';
+import { deliveryOrderTotal, deliveryPaymentLabel, isPaidDeliveryOrder } from '../atendimento/utils/deliveryOrderView';
+import { isScheduledOrder } from '../../../services/orderSchedule';
 import { deliveryForecastClock } from '../../../printing/deliveryForecast';
 
 const PAYMENT_LABELS = {
@@ -86,8 +87,20 @@ export function kitchenComplementaryInfo(order) {
   ].filter(Boolean);
 }
 
+/** "PIX online aprovado" quando o provedor aprovou; senão, a situação que o atendimento mostra. */
+function scheduledPayment(order) {
+  const paid = isPaidDeliveryOrder(order) || order.status === 'CLOSED';
+  const online = order.onlinePayment === true && order.manualPix !== true && order.paymentMethod;
+  return {
+    paid,
+    label: paid && online ? `${kitchenPaymentLabel(order.paymentMethod)} online aprovado` : deliveryPaymentLabel(order),
+    total: deliveryOrderTotal(order),
+  };
+}
+
 export function mapKitchenOrder(order) {
   const products = order.products || [];
+  const scheduled = isScheduledOrder(order);
   const items = products.map((product) => {
     const quantity = Number(product.quantity) > 0 ? Number(product.quantity) : 1;
     const extras = (product.extras || [])
@@ -110,6 +123,7 @@ export function mapKitchenOrder(order) {
       extras,
       selections,
       selectionValues,
+      ...(scheduled ? { total: productLineTotal(product) } : {}),
     };
   });
   const orderType = resolveSalesChannel(order);
@@ -161,6 +175,10 @@ export function mapKitchenOrder(order) {
     manualPixStatus: order.manualPixStatus || '',
     paymentMethod: order.paymentMethod || '',
     customerIdentificationNote: identification,
+    /** Encomenda: data combinada e, só nela, valores no card. */
+    scheduledFor: order.scheduledFor || null,
+    scheduleTimeZone: order.scheduleTimeZone || null,
+    scheduledPayment: scheduled ? scheduledPayment(order) : null,
     // Rótulo de campanha do backend (ex.: "Primeira compra"); brindes já vêm com o nome marcado.
     promoLabel: order.promoLabel || '',
     // Pedido como veio da API, no formato da comanda térmica (o mesmo do atendimento).

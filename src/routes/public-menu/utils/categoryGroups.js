@@ -31,3 +31,33 @@ export function groupMenuCategories(categories = []) {
     }))
     .filter((category) => (category.products || []).length > 0 || category.children.length > 0);
 }
+
+/**
+ * Lista as seções navegáveis na ordem do cardápio:
+ * a categoria principal, quando tem produtos, e em seguida as subcategorias.
+ */
+export function flattenMenuSections(groups = []) {
+  const sections = [];
+  (groups || []).forEach((group) => {
+    if ((group.products || []).length > 0) {
+      sections.push({
+        ...group,
+        parentName: null,
+        children: undefined,
+      });
+    }
+    (group.children || []).forEach((child) => {
+      if ((child.products || []).length === 0) return;
+      sections.push({
+        ...child,
+        parentName: group.name,
+      });
+    });
+  });
+  return sections;
+}
+
+export function optionCountLabel(count) {
+  const total = Number(count) || 0;
+  return total === 1 ? '1 opção' : `${total} opções`;
+}

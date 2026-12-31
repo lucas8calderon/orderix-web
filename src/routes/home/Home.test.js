@@ -47,11 +47,33 @@ test('a comanda e a captura de contato seguem o plano escolhido no catálogo', (
 test('a abertura diz o que é a Weper, quanto custa e mostra telas reais', () => {
   setup();
   expect(screen.getByRole('heading', { level: 1, name: 'O pedido sai da mesa, chega à cozinha e fecha no caixa' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Ver planos e preços' })).toHaveAttribute('href', '#plans');
+  screen.getAllByRole('link', { name: 'Ver planos e preços' }).forEach((link) => expect(link).toHaveAttribute('href', '#plans'));
   expect(screen.getByRole('link', { name: 'Testar um cardápio' })).toHaveAttribute('href', '#demo');
   expect(screen.getByText(/^A partir de/)).toHaveTextContent('A partir de R$ 39,90 por mês, sem comissão por pedido.');
   expect(screen.getByRole('img', { name: /Tela do caixa da Weper/ })).toBeInTheDocument();
   expect(document.title).toBe('Weper | Sistema para salão, delivery e cozinha');
+});
+
+test('o Weper Connect tem seção própria, com o preço que vem do servidor e atalho em Funcionalidades', async () => {
+  axios.get.mockImplementation((url) => Promise.resolve({
+    data: url === '/api/public/billing/addons' ? [{ code: 'WEPER_CONNECT', monthlyPrice: 21.5 }] : null,
+  }));
+  setup();
+  const section = screen.getByRole('region', { name: 'Seu WhatsApp responde enquanto você cozinha' });
+  expect(await within(section).findByText('R$ 21,50/mês')).toBeInTheDocument();
+  expect(await within(section).findAllByRole('img', { name: /Exemplo de conversa no WhatsApp/ })).toHaveLength(2);
+  expect(await within(section).findByRole('img', { name: /Exemplo da tela de Cozinha/ })).toBeInTheDocument();
+  expect(section).not.toHaveTextContent(/7, 14 e 30 dias|promoção/);
+  expect(section).toHaveTextContent('conforme a liberação da própria plataforma');
+  screen.getAllByRole('link', { name: /Weper Connect/ }).forEach((link) => expect(link).toHaveAttribute('href', '#connect'));
+  axios.get.mockReset();
+});
+
+test('sem a venda aberta, a seção do Weper Connect não mostra preço', () => {
+  setup();
+  const section = document.getElementById('connect');
+  expect(section).not.toHaveTextContent('/mês');
+  expect(within(section).getByRole('link', { name: 'Ver planos e preços' })).toHaveAttribute('href', '#plans');
 });
 
 test('other contact points stay on WhatsApp', () => {
@@ -98,11 +120,11 @@ test('cada área mostra uma tela real por vez', () => {
   expect(within(management).getByRole('img', { name: /Estoque: saldo de cada produto/ })).toBeInTheDocument();
 });
 
-test('os quatro planos ficam visíveis, com valor e faixa, sem o código interno', () => {
+test('os três planos ficam visíveis, com valor e faixa, sem o código interno', () => {
   setup();
   const plans = screen.getByRole('group', { name: 'Quanto o seu estabelecimento fatura por mês?' });
-  expect(within(plans).getAllByRole('radio')).toHaveLength(4);
-  ['Inicial', 'Essencial', 'Profissional', 'Premium', 'R$ 39,90', 'R$ 69,90', 'R$ 99,90', 'R$ 199,90', 'Até R$ 3 mil', 'Acima de R$ 30 mil']
+  expect(within(plans).getAllByRole('radio')).toHaveLength(3);
+  ['Inicial', 'Essencial', 'Profissional', 'R$ 39,90', 'R$ 69,90', 'R$ 129,90', 'Até R$ 4 mil', 'Acima de R$ 15 mil']
     .forEach((text) => expect(plans).toHaveTextContent(text));
   expect(plans).not.toHaveTextContent(/PLAN_|Mais vendido|Recomendado/);
 });
@@ -141,7 +163,7 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
   axios.post.mockResolvedValue({
     data: {
       leadToken: '06c21c5b-1544-4b93-a78c-9da9cd81e7c3',
-      planCode: 'PLAN_06',
+      planCode: 'PLAN_04',
       created: true,
     },
   });
@@ -153,7 +175,7 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
       </Routes>
     </MemoryRouter>,
   );
-  const tier = PRICING_TIERS.find((item) => item.id === 'tier-4');
+  const tier = PRICING_TIERS.find((item) => item.id === 'tier-3');
   choosePlan(tier);
   fireEvent.click(screen.getByRole('button', { name: `Contratar o plano ${tier.name}` }));
   const dialog = screen.getByRole('dialog', { name: 'Com quem falamos sobre a contratação?' });
@@ -161,11 +183,11 @@ test('visita com ?ref=E3FUVE chega em /contratar com esse código, sem trocar o 
   fireEvent.change(within(dialog).getByLabelText('WhatsApp'), { target: { value: '11977844172' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar a contratação' }));
   const location = await screen.findByTestId('location');
-  expect(location).toHaveTextContent('/contratar?plan=PLAN_06&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
+  expect(location).toHaveTextContent('/contratar?plan=PLAN_04&lead=06c21c5b-1544-4b93-a78c-9da9cd81e7c3&ref=E3FUVE');
   expect(window.sessionStorage.getItem('weper.partnerRef')).toBe('E3FUVE');
   await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
     '/api/public/billing/leads',
-    expect.objectContaining({ planCode: 'PLAN_06', name: 'Lucas Calderon' }),
+    expect.objectContaining({ planCode: 'PLAN_04', name: 'Lucas Calderon' }),
     expect.any(Object),
   ));
   window.sessionStorage.clear();

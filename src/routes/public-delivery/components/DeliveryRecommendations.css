@@ -1,0 +1,141 @@
+.delivery-recommendations {
+  margin: 16px 0;
+  min-width: 0;
+}
+
+.delivery-recommendations__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.delivery-recommendations__head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.delivery-recommendations__head p {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+.delivery-recommendations__arrows {
+  display: none;
+  gap: 6px;
+}
+
+.delivery-recommendations__arrows button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.delivery-recommendations__arrows button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.delivery-recommendations__track {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 2px 2px 6px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.delivery-recommendations__track::-webkit-scrollbar {
+  display: none;
+}
+
+/* Até 40% da largura: sobra sempre um pedaço do terceiro card, mostrando que há mais para o lado. */
+.delivery-recommendations__card {
+  flex: 0 0 min(132px, 40%);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scroll-snap-align: start;
+}
+
+.delivery-recommendations__card strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.8438rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-text-primary);
+}
+
+.delivery-recommendations__card span {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+.delivery-recommendations__media {
+  position: relative;
+  height: 100px;
+  margin-bottom: 2px;
+}
+
+.delivery-recommendations__media > :first-child {
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  object-fit: cover;
+  background: var(--color-surface-muted);
+}
+
+.delivery-recommendations__media button {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--delivery-primary, var(--color-primary));
+  color: var(--delivery-on-primary, var(--color-on-primary));
+  box-shadow: var(--color-shadow-hover);
+  cursor: pointer;
+}
+
+/* Área de toque de 44px sem aumentar o botão. */
+.delivery-recommendations__media button::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.delivery-recommendations button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .delivery-recommendations__arrows {
+    display: flex;
+  }
+}

@@ -12,6 +12,9 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import LoyaltyOutlinedIcon from '@mui/icons-material/LoyaltyOutlined';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import ConfirmationNumberOutlinedIcon from '@mui/icons-material/ConfirmationNumberOutlined';
+import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
+import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
+import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import { PATHS, ROLES } from '../../services/accessControl';
 
 export const dashboardItems = [
@@ -23,10 +26,31 @@ export const dashboardItems = [
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
   },
   {
+    title: 'Meu Crescimento',
+    slug: 'crescimento',
+    path: PATHS.APP_CRESCIMENTO,
+    icon: <TrendingUpOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
+    title: 'Financeiro',
+    slug: 'financeiro',
+    path: PATHS.APP_FINANCEIRO,
+    icon: <AccountBalanceWalletOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],
+  },
+  {
     title: 'Atendimento',
     slug: 'atendimento',
     path: PATHS.APP_ATENDIMENTO,
     icon: <TableRestaurantOutlinedIcon />,
+    roles: [ROLES.ADMIN, ROLES.STORE_ADMIN, ROLES.CASHIER],
+  },
+  {
+    title: 'Encomendas',
+    slug: 'encomendas',
+    path: PATHS.APP_ENCOMENDAS,
+    icon: <EventAvailableOutlinedIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN, ROLES.CASHIER],
   },
   {
@@ -89,6 +113,7 @@ export const dashboardItems = [
     title: 'WhatsApp',
     slug: 'whatsapp',
     badge: 'Novo',
+    badgeWhenLocked: true,
     path: PATHS.APP_WHATSAPP,
     icon: <WhatsAppIcon />,
     roles: [ROLES.ADMIN, ROLES.STORE_ADMIN],

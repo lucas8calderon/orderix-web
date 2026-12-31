@@ -229,7 +229,7 @@ export default function DeliveryTracking() {
                 window.location.assign(whatsappUrl);
               }}
             >
-              Acompanhar pedido pelo WhatsApp
+              Acompanhar pelo WhatsApp
             </Button>
           ) : null}
         />

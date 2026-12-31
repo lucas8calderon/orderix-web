@@ -76,7 +76,7 @@ export function integrationState(connection) {
   if (!connection || !connection.merchantId || connection.receivingEnabled !== true) {
     return { connected: false, label: 'Não conectado', tone: 'neutral' };
   }
-  const environment = String(connection.environment || 'MOCK').toUpperCase();
+  const environment = String(connection.environment || connection.mode || 'MOCK').toUpperCase();
   if (environment === 'MOCK') {
     return { connected: false, label: 'Simulador', tone: 'info' };
   }

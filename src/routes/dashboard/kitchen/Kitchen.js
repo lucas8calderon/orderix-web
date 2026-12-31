@@ -61,6 +61,7 @@ import {
 } from './kitchenFilters';
 import { KitchenOrderCard } from './components/KitchenOrderCard';
 import { KitchenOrderDialog } from './components/KitchenOrderDialog';
+import { matchesScheduleFilter, ScheduleFilter, upcomingLast } from '../encomendas/ScheduleFilter';
 import {
     DEFAULT_KITCHEN_PERIOD,
     isKitchenPeriod,
@@ -131,13 +132,18 @@ function readPeriodPref() {
 
 const STATUS_FLOW = ['novo', 'em_producao', 'feito', 'entregue'];
 
+/** Entrega da loja pela 99Food: o último passo avisa a 99 de que o pedido foi entregue. */
+function concludesOnFood99(order) {
+    return order?.orderType === 'food99' && order.status === 'entregue' && order.deliveredBy === 'MERCHANT';
+}
+
 function nextStatusOf(order) {
     const status = order?.status;
     const index = STATUS_FLOW.indexOf(status);
     if (index >= 0 && index < STATUS_FLOW.length - 1) {
         return STATUS_FLOW[index + 1];
     }
-    if (status === 'entregue' && canFinalizeDeliveryOrder(order)) {
+    if (status === 'entregue' && (canFinalizeDeliveryOrder(order) || concludesOnFood99(order))) {
         return 'finalizado';
     }
     return null;
@@ -145,7 +151,7 @@ function nextStatusOf(order) {
 
 function canAdvanceOrder(order) {
     if (!order || order.status === 'finalizado') return false;
-    if (order.status === 'entregue') return canFinalizeDeliveryOrder(order);
+    if (order.status === 'entregue') return canFinalizeDeliveryOrder(order) || concludesOnFood99(order);
     return true;
 }
 
@@ -180,6 +186,7 @@ export function Kitchen({ initialFilter }) {
     const [filterState, setFilterState] = useState(() => createKitchenFilterState(initialFilter));
     const [showFinalized, setShowFinalized] = useState(readShowFinalizedPref);
     const [period, setPeriod] = useState(readPeriodPref);
+    const [scheduleFilter, setScheduleFilter] = useState('ALL');
     const [displayMode, setDisplayMode] = useState(KDS_CARD_DISPLAY_MODES.COMPACT);
     const [slaPrefs, setSlaPrefs] = useState({
         monitoring: true,
@@ -297,21 +304,25 @@ export function Kitchen({ initialFilter }) {
     }, []);
 
     const selectedFilters = kitchenFilterSelection(filterState);
+    // Sem encomenda no quadro, o filtro some e a tela é a de sempre.
+    const hasScheduled = orders.some((order) => order.scheduledFor);
+    const activeScheduleFilter = hasScheduled ? scheduleFilter : 'ALL';
 
     const ordersByStatus = useMemo(() => {
         if (slaDragging && groupedRef.current) return groupedRef.current;
         const now = orderNow();
         const visible = filterKitchenOrders(orders, filterState, now)
-            .filter((order) => isWithinKitchenPeriod(order, period, now));
+            .filter((order) => isWithinKitchenPeriod(order, period, now))
+            .filter((order) => matchesScheduleFilter(order, activeScheduleFilter, now));
         const grouped = {};
         KITCHEN_COLUMNS.forEach((column) => {
             const list = visible.filter((order) => order.status === column.key);
             const bySla = resolveSlaColumnOrder(list, now, { prioritize: slaPrefs.prioritize });
-            grouped[column.key] = bySla || sortKitchenOrdersNewestFirst(list);
+            grouped[column.key] = upcomingLast(bySla || sortKitchenOrdersNewestFirst(list), now);
         });
         groupedRef.current = grouped;
         return grouped;
-    }, [orders, filterState, period, slaPrefs.prioritize, slaDragging, slaMinute]);
+    }, [orders, filterState, activeScheduleFilter, period, slaPrefs.prioritize, slaDragging, slaMinute]);
 
     useEffect(() => {
         if (!slaPrefs.sound) {
@@ -333,9 +344,14 @@ export function Kitchen({ initialFilter }) {
 
     const finalizedCount = ordersByStatus.finalizado.length;
     const showFinalizedColumn = showFinalized && finalizedCount > 0;
-    const columns = KITCHEN_COLUMNS.filter((column) => (
-        column.key !== 'finalizado' || showFinalizedColumn
-    ));
+    // Lojas com aceite automático mandam tudo direto para Em Produção: sem pedido novo, a
+    // coluna Novo some e as outras ganham espaço; volta sozinha quando chega um pedido.
+    const showNewColumn = ordersByStatus.novo.length > 0;
+    const columns = KITCHEN_COLUMNS.filter((column) => {
+        if (column.key === 'finalizado') return showFinalizedColumn;
+        if (column.key === 'novo') return showNewColumn;
+        return true;
+    });
 
     const boardHeight = useBoardHeight(boardRef, [loadError, showFinalized && finalizedCount === 0]);
 
@@ -372,7 +388,9 @@ export function Kitchen({ initialFilter }) {
      */
     const persistMarketplace = useCallback((order, uiStatus, previousStatus) => {
         const name = MARKETPLACE_NAMES[order.orderType] || 'marketplace';
-        const action = ifoodActionForKitchenStatus(uiStatus);
+        const action = order.orderType === 'food99' && uiStatus === 'finalizado'
+            ? 'conclude'
+            : ifoodActionForKitchenStatus(uiStatus);
         const revert = (message, severity = 'info') => {
             if (previousStatus) setOrderStatus(order.id, previousStatus);
             showToastMessage(message, severity);
@@ -406,7 +424,7 @@ export function Kitchen({ initialFilter }) {
 
     const persistStatus = useCallback((orderId, uiStatus, previousStatus) => {
         const current = ordersRef.current.find((order) => order.id === orderId);
-        if (current?.marketplace && uiStatus !== 'finalizado') {
+        if (current?.marketplace && (uiStatus !== 'finalizado' || current.orderType === 'food99')) {
             persistMarketplace(current, uiStatus, previousStatus);
             return;
         }
@@ -589,6 +607,9 @@ export function Kitchen({ initialFilter }) {
                     ))}
                 </ToggleButtonGroup>
                 <div className="kds-filters__side">
+                    {hasScheduled ? (
+                        <ScheduleFilter value={activeScheduleFilter} onChange={setScheduleFilter} className="kds-filters__period" />
+                    ) : null}
                     <FormControl size="small" className="kds-filters__period">
                         <Select
                             value={period}

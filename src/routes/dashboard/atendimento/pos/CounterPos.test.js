@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CounterPos } from './CounterPos';
-import { PDV_CATEGORY_LAYOUT_KEY } from './CategoryViewSwitch';
+import { POS_PREFS_KEY } from './posPreferences';
 import { getAllCategories } from '../../menu/category/service/categoryService';
 import { getAllProducts } from '../../menu/product/service/productService';
 import { createFloorOrder } from '../service/accountService';
@@ -120,6 +120,8 @@ describe('PDV de balcão', () => {
     jest.clearAllMocks();
     sessionStorage.clear();
     localStorage.clear();
+    // A maior parte dos cenários navega pelos cards de categoria.
+    localStorage.setItem(POS_PREFS_KEY, JSON.stringify({ categoryView: 'cards' }));
     getAllProducts.mockResolvedValue({ data: menu });
     getAllCategories.mockResolvedValue({
       data: [
@@ -390,10 +392,16 @@ describe('PDV de balcão', () => {
     expect(screen.getByRole('button', { name: 'Adicionar Café' })).toBeInTheDocument();
   });
 
-  it('alterna entre cards e chips e lembra a escolha na sessão', async () => {
+  it('sem preferência salva, abre as categorias em chips', async () => {
+    localStorage.removeItem(POS_PREFS_KEY);
+    renderPos();
+    expect(await screen.findByRole('toolbar', { name: 'Categorias' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Chips PDV' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('alterna entre cards e chips e lembra a escolha no aparelho', async () => {
     const view = renderPos();
     expect(await screen.findByRole('button', { name: 'Cards' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('CATEGORIAS')).toBeInTheDocument();
     expect(screen.queryByRole('toolbar', { name: 'Categorias' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Chips PDV' }));
@@ -402,7 +410,7 @@ describe('PDV de balcão', () => {
     const toolbar = screen.getByRole('toolbar', { name: 'Categorias' });
     expect(within(toolbar).getAllByRole('button').map((chip) => chip.getAttribute('aria-label')))
       .toEqual(['Bebidas', 'Porções']);
-    expect(sessionStorage.getItem(PDV_CATEGORY_LAYOUT_KEY)).toBe('chips');
+    expect(JSON.parse(localStorage.getItem(POS_PREFS_KEY)).categoryView).toBe('chips');
 
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Bebidas' }));
     expect(screen.getByRole('heading', { name: 'Bebidas' })).toBeInTheDocument();
@@ -412,13 +420,38 @@ describe('PDV de balcão', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
     expect(screen.getByRole('button', { name: 'Ver produtos de Bebidas' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Adicionar Café' })).toBeInTheDocument();
-    expect(sessionStorage.getItem(PDV_CATEGORY_LAYOUT_KEY)).toBe('cards');
+    expect(JSON.parse(localStorage.getItem(POS_PREFS_KEY)).categoryView).toBe('cards');
 
     fireEvent.click(screen.getByRole('button', { name: 'Chips PDV' }));
     view.unmount();
     renderPos();
     expect(await screen.findByRole('toolbar', { name: 'Categorias' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ver produtos de Bebidas' })).not.toBeInTheDocument();
+  });
+
+  it('clicar no card adiciona o produto e F8 abre a cobrança', async () => {
+    renderPos();
+    await openCategory('Bebidas');
+    const add = await screen.findByRole('button', { name: 'Adicionar Café' });
+    fireEvent.click(add.closest('li'));
+    expect(await screen.findByLabelText('Quantidade de Café')).toHaveTextContent('1');
+    fireEvent.change(screen.getByLabelText(/Nome do cliente/), { target: { value: 'Ana' } });
+
+    fireEvent.keyDown(window, { key: 'F8' });
+    expect(await screen.findByRole('dialog', { name: 'Forma de pagamento' })).toBeInTheDocument();
+    expect(createFloorOrder).not.toHaveBeenCalled();
+  });
+
+  it('o divisor muda a largura do pedido pelo teclado e salva no aparelho', async () => {
+    const view = renderPos();
+    const divider = await screen.findByRole('separator', { name: 'Largura do pedido' });
+    expect(divider).toHaveAttribute('aria-valuenow', '360');
+    fireEvent.keyDown(divider, { key: 'ArrowLeft' });
+    expect(divider).toHaveAttribute('aria-valuenow', '370');
+    expect(view.container.querySelector('.counter-pos').style.getPropertyValue('--pos-cart-width')).toBe('370px');
+    expect(JSON.parse(localStorage.getItem(POS_PREFS_KEY)).cartWidth).toBe(370);
+    fireEvent.keyDown(divider, { key: 'Home' });
+    expect(divider).toHaveAttribute('aria-valuenow', '280');
   });
 
   it('exige o nome do cliente e mostra os campos abaixo dos itens', async () => {

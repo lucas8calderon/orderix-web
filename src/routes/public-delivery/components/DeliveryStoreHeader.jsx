@@ -33,12 +33,14 @@ export default function DeliveryStoreHeader({
     && !catalog.usesNeighborhoodPricing
     && (openArea || fee > 0);
   const freeOpenArea = openArea && fee === 0;
+  const freeFrom = offersDelivery(fulfillmentModes) && !freeOpenArea ? Number(catalog.freeDeliveryFrom || 0) : 0;
   const accountNode = accountSlot || account;
   const addressHint = hasAddress
     ? (offersPickup(fulfillmentModes) && !offersDelivery(fulfillmentModes) ? 'Retirada' : 'Endereço')
     : '';
   const todayHours = formatTodayHours(catalog.schedule, new Date(), catalog.timezone);
-  const estimateLabel = formatDeliveryEstimateLabel(catalog);
+  // Loja só de encomendas não tem previsão em minutos: quem manda é a data escolhida.
+  const estimateLabel = catalog.scheduling?.mode === 'SCHEDULED_ONLY' ? '' : formatDeliveryEstimateLabel(catalog);
 
   return (
     <header className="delivery-store-header">
@@ -74,6 +76,12 @@ export default function DeliveryStoreHeader({
         </div>
 
         <div className="delivery-store-info" role="region" aria-label="Informações da loja">
+          {freeFrom > 0 ? (
+            <span className="delivery-store-info-item" data-testid="delivery-free-from">
+              <LocalShippingOutlinedIcon fontSize="inherit" />
+              <span><strong>Frete grátis</strong>a partir de {formatCurrency(freeFrom)}</span>
+            </span>
+          ) : null}
           {hasAddress ? (
             <button
               type="button"

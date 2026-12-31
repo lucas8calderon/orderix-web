@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import WhatsAppPanel, { renderSample, unknownVariables } from './WhatsAppPanel';
 import { activationLink } from './WhatsAppModuleOffer';
 import * as service from '../../../services/whatsappService';
@@ -155,4 +155,66 @@ test('sem o módulo liberado, mostra a apresentação com preço e contato da We
   expect(cta).toHaveAttribute('href', activationLink());
   expect(cta.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\d+\?text=/);
   expect(service.getWhatsAppOverview).not.toHaveBeenCalled();
+});
+
+const autoReplyTemplate = { code: 'AUTO_REPLY', kind: 'TRANSACTIONAL', body: 'Olá, {cliente}! Peça aqui: {link_delivery}' };
+
+function withAutoReply(enabled = false) {
+  service.getWhatsAppNotifications.mockResolvedValue({ data: [{ eventCode: 'AUTO_REPLY', enabled }, { eventCode: 'ORDER_CONFIRMED', enabled: false }] });
+  service.getWhatsAppTemplates.mockResolvedValue({
+    data: [{ code: 'INACTIVE_7', kind: 'PROMOTIONAL', body: 'Volte! {link_delivery} SAIR' }, autoReplyTemplate],
+  });
+}
+
+test('resposta automática começa desligada, liga pelo painel e abre o texto para editar', async () => {
+  withAutoReply();
+  service.updateWhatsAppNotification.mockResolvedValue({});
+  render(<WhatsAppPanel />);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Resposta automática' }));
+  const toggle = await screen.findByRole('checkbox', { name: 'Responder com o link do delivery' });
+  expect(toggle).not.toBeChecked();
+  expect(screen.getByText(/Olá, Ana! Peça aqui: http/)).toBeInTheDocument();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(service.updateWhatsAppNotification).toHaveBeenCalledWith('AUTO_REPLY', true));
+  expect(toggle).toBeChecked();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar texto' }));
+  expect(await screen.findByLabelText('Texto da mensagem')).toHaveValue(autoReplyTemplate.body);
+  expect(screen.queryByRole('button', { name: '{pedido}' })).not.toBeInTheDocument();
+});
+
+test('falha ao ligar a resposta automática volta o botão e avisa', async () => {
+  withAutoReply();
+  service.updateWhatsAppNotification.mockRejectedValue(new Error('rede'));
+  render(<WhatsAppPanel />);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Resposta automática' }));
+  const toggle = await screen.findByRole('checkbox', { name: 'Responder com o link do delivery' });
+  fireEvent.click(toggle);
+  expect(await screen.findByText('Não foi possível salvar.')).toBeInTheDocument();
+  expect(toggle).not.toBeChecked();
+});
+
+test('avisos de pedido não listam a resposta automática', async () => {
+  withAutoReply(true);
+  render(<WhatsAppPanel />);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Notificações de pedidos' }));
+  expect(await screen.findByText('Pedido confirmado')).toBeInTheDocument();
+  expect(screen.queryByText('AUTO_REPLY')).not.toBeInTheDocument();
+});
+
+test('lembrete de pedido liga separado, avisa que depende da resposta e abre o próprio texto', async () => {
+  const body = 'Oi, {cliente}! {beneficios} {link_delivery} SAIR';
+  service.getWhatsAppNotifications.mockResolvedValue({ data: [{ eventCode: 'AUTO_REPLY', enabled: false }, { eventCode: 'ORDER_REMINDER', enabled: false }] });
+  service.getWhatsAppTemplates.mockResolvedValue({ data: [autoReplyTemplate, { code: 'ORDER_REMINDER', kind: 'PROMOTIONAL', body }] });
+  service.updateWhatsAppNotification.mockResolvedValue({});
+  render(<WhatsAppPanel />);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Resposta automática' }));
+  const block = await screen.findByRole('region', { name: 'Lembrar quem não fez o pedido' });
+  expect(within(block).getByText(/ganhe descontos e selos exclusivos/)).toBeInTheDocument();
+  fireEvent.click(within(block).getByRole('checkbox'));
+  await waitFor(() => expect(service.updateWhatsAppNotification).toHaveBeenCalledWith('ORDER_REMINDER', true));
+  expect(within(block).getByText(/Ligue também a opção de cima/)).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: 'Responder com o link do delivery' })).not.toBeChecked();
+  fireEvent.click(within(block).getByRole('button', { name: 'Editar texto' }));
+  expect(await screen.findByLabelText('Texto da mensagem')).toHaveValue(body);
+  expect(screen.getByRole('button', { name: '{beneficios}' })).toBeInTheDocument();
 });

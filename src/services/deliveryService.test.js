@@ -62,7 +62,7 @@ describe('deliveryService helpers', () => {
       deliveryFee: 5,
       feeMode: 'PER_NEIGHBORHOOD',
       allNeighborhoodsFee: 0,
-      minOrder: 20,
+      freeFromEnabled: false, freeFromAmount: 0, minOrder: 20,
       estimatedMinutes: null,
       estimatedMinutesMin: null,
       estimatedMinutesMax: null,
@@ -329,5 +329,14 @@ describe('deliveryService helpers', () => {
       deliveryEstimatedMinutesMin: 10,
       deliveryEstimatedMinutesMax: '',
     })).toThrow('Informe o tempo mínimo e o tempo máximo');
+  });
+});
+
+describe('frete grátis a partir de um valor', () => {
+  it('vai e volta da API, exige valor e não apaga quando a tela não tem o campo', () => {
+    const ui = toDeliverySettingsUi({ freeFromEnabled: true, freeFromAmount: 80 });
+    expect(toDeliverySettingsPayload(ui)).toEqual(expect.objectContaining({ freeFromEnabled: true, freeFromAmount: 80 }));
+    expect(() => toDeliverySettingsPayload({ ...ui, deliveryFreeFromAmount: 0 })).toThrow(/maior que zero/i);
+    expect(toDeliverySettingsPayload({ deliveryEnabled: true })).not.toHaveProperty('freeFromEnabled');
   });
 });

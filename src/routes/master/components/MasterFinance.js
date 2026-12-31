@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { PageHeader } from '../../../commons/components/PageHeader';
 import MasterPixInvoices from './MasterPixInvoices';
+import MasterRenewalReminders from './MasterRenewalReminders';
 import MasterPlatformServiceFee from './MasterPlatformServiceFee';
 import { formatCurrency } from '../../../services/accessControl';
 import {
@@ -209,6 +210,8 @@ export default function MasterFinance() {
           </Paper>
 
           <MasterPixInvoices />
+
+          <MasterRenewalReminders />
 
           <MasterPlatformServiceFee />
 

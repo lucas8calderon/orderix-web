@@ -1,0 +1,55 @@
+.renewal, .renewal-banner { --renewal-tone: #16a34a; --renewal-text: #166534; --renewal-soft: rgba(22, 163, 74, 0.1); }
+.renewal.is-notice, .renewal-banner.is-notice { --renewal-tone: #eab308; --renewal-text: #854d0e; --renewal-soft: rgba(234, 179, 8, 0.14); }
+.renewal.is-high, .renewal-banner.is-high { --renewal-tone: #f97316; --renewal-text: #9a3412; --renewal-soft: rgba(249, 115, 22, 0.12); }
+.renewal.is-critical, .renewal-banner.is-critical { --renewal-tone: #dc2626; --renewal-text: #b91c1c; --renewal-soft: rgba(220, 38, 38, 0.1); }
+.renewal-banner.is-info { --renewal-tone: #2563eb; --renewal-text: #1d4ed8; --renewal-soft: rgba(37, 99, 235, 0.1); }
+
+html[data-theme="dark"] .renewal, html[data-theme="dark"] .renewal-banner { --renewal-text: #4ade80; }
+html[data-theme="dark"] .renewal.is-notice, html[data-theme="dark"] .renewal-banner.is-notice { --renewal-text: #facc15; }
+html[data-theme="dark"] .renewal.is-high, html[data-theme="dark"] .renewal-banner.is-high { --renewal-text: #fdba74; }
+html[data-theme="dark"] .renewal.is-critical, html[data-theme="dark"] .renewal-banner.is-critical { --renewal-text: #fca5a5; }
+html[data-theme="dark"] .renewal-banner.is-info { --renewal-text: #93c5fd; }
+
+.renewal-paper { border-radius: 20px !important; }
+.renewal { position: relative; display: grid; gap: 20px; padding: 28px 28px 20px; background: var(--color-surface); color: var(--color-text-primary); }
+.renewal__close { position: absolute !important; top: 10px; right: 10px; }
+.renewal header { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.renewal h2 { margin: 6px 0 0; font-size: 1.5rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.renewal header p { margin: 0; max-width: 40ch; line-height: 1.5; color: var(--color-text-secondary); }
+.renewal-icon { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--renewal-soft); color: var(--renewal-text); animation: renewal-in 0.4s ease-out both; }
+.renewal-icon svg { width: 30px; height: 30px; }
+
+.renewal-remaining { display: grid; gap: 8px; }
+.renewal-remaining strong { color: var(--renewal-text); text-align: center; }
+/* O contorno mantém a barra visível, na cor da etapa, mesmo em 0%. */
+.renewal-bar { height: 12px; box-sizing: border-box; overflow: hidden; border: 1px solid var(--renewal-tone); border-radius: 99px; background: var(--renewal-soft); }
+.renewal-bar span { display: block; height: 100%; border-radius: 99px; background: var(--renewal-tone); transition: width 0.6s ease, background-color 0.6s ease; animation: renewal-fill 0.9s ease-out both; }
+
+.renewal dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--color-surface-muted); text-align: center; }
+.renewal dt { font-size: 0.8125rem; color: var(--color-text-secondary); }
+.renewal dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.renewal footer { display: grid; gap: 6px; text-align: center; }
+.renewal footer .MuiButton-root { min-height: 46px; border-radius: 12px; text-transform: none; font-weight: 700; box-shadow: none; }
+.renewal footer small { color: var(--color-text-secondary); }
+.renewal .renewal__error, .renewal-banner .renewal__error { margin: 0; color: var(--color-error); font-weight: 600; }
+
+.renewal-banner { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 10px 14px; border: 1px solid var(--renewal-tone); border-radius: 12px; background: var(--renewal-soft); color: var(--color-text-primary); }
+.renewal-banner > svg { flex: none; color: var(--renewal-text); }
+.renewal-banner > div { flex: 1; min-width: 0; }
+.renewal-banner p { margin: 0; font-size: 0.9375rem; line-height: 1.4; }
+.renewal-banner .MuiButton-root { flex: none; min-height: 36px; border-color: currentColor; border-radius: 10px; color: var(--renewal-text); font-weight: 700; text-transform: none; }
+
+@keyframes renewal-fill { from { width: 100%; } }
+@keyframes renewal-in { from { opacity: 0; transform: scale(0.8); } }
+
+@media (max-width: 480px) {
+  .renewal { gap: 16px; padding: 26px 18px 16px; }
+  .renewal h2 { font-size: 1.3125rem; }
+  .renewal-banner { flex-wrap: wrap; gap: 8px 10px; }
+  .renewal-banner > div { flex-basis: calc(100% - 80px); }
+  .renewal-banner .MuiButton-root { flex: 1 1 100%; min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .renewal-bar span, .renewal-icon { animation: none; transition: none; }
+}

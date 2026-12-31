@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import axios from 'axios';
 import { getCurrentUser } from '../../../../services/authService';
 import { SubscriptionBillingCenter } from './SubscriptionBillingCenter';
@@ -154,4 +154,49 @@ test('renovação cancelada mostra a data e não oferece reativação', async ()
   expect(screen.getByText(/até 10\/12\/2026/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /reativar/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Gerenciar' })).not.toBeInTheDocument();
+});
+
+const endedPix = {
+  ...pixCenter,
+  price: 69.9,
+  renewalCanceled: true,
+  renewalResumeSupported: true,
+  attention: 'RENEWAL_CANCELED',
+  nextChargeLabel: 'Acesso até',
+  nextChargeDate: '2027-01-01',
+  payableInvoiceId: null,
+  installments: [],
+};
+
+test('reativa a renovação só depois da confirmação e atualiza a tela', async () => {
+  let center = endedPix;
+  axios.get.mockImplementation(async (url) => ({ data: url.includes('/addons') ? [] : center }));
+  axios.post.mockImplementation(async () => {
+    center = { ...endedPix, renewalCanceled: false, renewalResumeSupported: false, attention: 'NONE' };
+    return {};
+  });
+  render(<SubscriptionBillingCenter />);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Reativar renovação' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent(/Nada é cobrado agora/);
+  expect(dialog).toHaveTextContent(/01\/01\/2027, no valor de R\$\s69,90/);
+  expect(axios.post).not.toHaveBeenCalled();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Reativar renovação' }));
+  expect(await screen.findByText(/Renovação reativada/)).toBeInTheDocument();
+  expect(axios.post).toHaveBeenCalledTimes(1);
+  expect(axios.post).toHaveBeenCalledWith('/api/billing/subscription/resume');
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Renovação automática desativada' })).not.toBeInTheDocument());
+  expect(await screen.findByRole('button', { name: 'Gerenciar' })).toBeInTheDocument();
+});
+
+test('mostra o motivo quando a reativação é recusada', async () => {
+  axios.get.mockImplementation(async (url) => ({ data: url.includes('/addons') ? [] : endedPix }));
+  axios.post.mockRejectedValue({ response: { data: { message: 'Não é possível reativar a renovação por aqui.' } } });
+  render(<SubscriptionBillingCenter />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reativar renovação' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Reativar renovação' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Não é possível reativar');
 });

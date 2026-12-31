@@ -117,4 +117,19 @@ describe('caixa no Atendimento', () => {
     expect(await screen.findByText('Caixa fechado')).toBeInTheDocument();
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
+
+  it('no cabeçalho vira indicador: aberto mostra o vendido e abre o painel; fechado abre o caixa', async () => {
+    getCurrentCash.mockResolvedValueOnce(openSession);
+    const view = render(<CashBar compact />);
+    const pill = await screen.findByRole('button', { name: /Caixa aberto/ });
+    expect(pill).toHaveTextContent('R$');
+    fireEvent.click(pill);
+    expect(await screen.findByRole('button', { name: 'Fechar caixa' })).toBeInTheDocument();
+    view.unmount();
+
+    getCurrentCash.mockResolvedValueOnce(null);
+    render(<CashBar compact />);
+    fireEvent.click(await screen.findByRole('button', { name: /Caixa fechado/ }));
+    expect(await screen.findByRole('dialog', { name: 'Abrir caixa' })).toBeInTheDocument();
+  });
 });

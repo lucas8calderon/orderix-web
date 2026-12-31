@@ -1,4 +1,5 @@
 import { Box, Chip } from '@mui/material';
+import { HorizontalScroller } from './HorizontalScroller';
 
 function CategoryChip({ label, count, selected, onSelect, unavailable = false }) {
   return (
@@ -32,7 +33,7 @@ function CategoryChip({ label, count, selected, onSelect, unavailable = false })
       )}
       sx={{
         flex: '0 0 auto',
-        height: 36,
+        height: 'var(--pos-chip-h, 36px)',
         borderRadius: '999px',
         fontWeight: selected ? 700 : 600,
         ...(selected
@@ -56,33 +57,24 @@ function CategoryChip({ label, count, selected, onSelect, unavailable = false })
 export function ProductCategoryFilter({ categories, value, onChange, counts, disabled = false }) {
   if (!categories?.length) return null;
   return (
-    <Box sx={{ minWidth: 0, maxWidth: '100%', opacity: disabled ? 0.55 : 1 }}>
-      <Box
-        role="toolbar"
-        aria-label="Categorias"
-        sx={{
-          display: 'flex',
-          flexWrap: 'nowrap',
-          gap: 1,
-          overflowX: 'auto',
-          overflowY: 'hidden',
-          pb: 0.5,
-          WebkitOverflowScrolling: 'touch',
-          scrollbarWidth: 'none',
-          '&::-webkit-scrollbar': { display: 'none' },
-        }}
-      >
-        {categories.map((category) => (
-          <CategoryChip
-            key={category.id}
-            label={category.name}
-            count={counts?.[category.id] || 0}
-            selected={value === category.id}
-            unavailable={category.available === false}
-            onSelect={() => onChange(category.id)}
-          />
-        ))}
-      </Box>
-    </Box>
+    <HorizontalScroller
+      itemCount={categories.length}
+      selectedKey={value}
+      dimmed={disabled}
+      labels={{ start: 'Categorias anteriores', end: 'Mais categorias' }}
+      listProps={{ role: 'toolbar', 'aria-label': 'Categorias' }}
+      sx={{ py: 0.25 }}
+    >
+      {categories.map((category) => (
+        <CategoryChip
+          key={category.id}
+          label={category.name}
+          count={counts?.[category.id] || 0}
+          selected={value === category.id}
+          unavailable={category.available === false}
+          onSelect={() => onChange(category.id)}
+        />
+      ))}
+    </HorizontalScroller>
   );
 }

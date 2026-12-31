@@ -1,5 +1,5 @@
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { Box, Button, Container } from '@mui/material';
+import { Box, IconButton, Tooltip } from '@mui/material';
 import * as React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Tables } from '../tables/Tables';
@@ -13,7 +13,9 @@ import { PlaceOrderDialog } from './components/PlaceOrderDialog';
 import { CashBar } from './cash/CashBar';
 import { CashHistory } from './cash/CashHistory';
 import './Atendimento.css';
-import { PageHeader } from '../../../commons/components/PageHeader';
+import { ShellHeaderPortal } from '../../../commons/components/ShellHeaderSlot';
+import { PosPreferencesMenu } from './pos/PosPreferencesMenu';
+import { usePosPreferences } from './pos/posPreferences';
 import { PageTabs } from '../../../commons/components/PageTabs';
 import { isCashier } from '../../../services/accessControl';
 import { getCurrentUser } from '../../../services/session';
@@ -43,6 +45,8 @@ export function Atendimento() {
   const [cashState, setCashState] = useState({ known: false, open: false, openedAt: null, version: 0 });
   const [openOrdersToken, setOpenOrdersToken] = useState(0);
   const refreshTimerRef = useRef(null);
+  // Densidade e demais preferências visuais deste aparelho (só a tela de Atendimento usa).
+  const posPrefs = usePosPreferences({ applyDensity: true });
   // Usuário de caixa só lança produtos com o caixa aberto (o backend também valida).
   const cashBlocked = isCashier(getCurrentUser()) && cashState.known && !cashState.open;
   const handleCashChange = useCallback((session) => {
@@ -89,47 +93,43 @@ export function Atendimento() {
   };
 
   return (
-    <Box className="atendimento-container">
-      <Container maxWidth="xl" className="atendimento-content">
-        <PageHeader title="Atendimento" description="Mesas, comandas, balcão, pedidos por cliente, delivery e pedidos da integração." actions={<Button
-            startIcon={<RefreshIcon className={isRefreshing ? 'atendimento-refresh-icon' : ''} />}
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="atendimento-refresh-btn"
-            sx={{
-              backgroundColor: 'transparent !important',
-              color: 'var(--color-primary) !important',
-              border: '1px solid var(--color-primary) !important',
-              textTransform: 'none',
-              alignSelf: 'flex-start',
-              '&:hover': {
-                backgroundColor: 'var(--color-primary) !important',
-                color: '#fff !important',
-              },
-              '&:disabled': {
-                opacity: 0.7,
-              },
-            }}
-          >
-            {isRefreshing ? 'Atualizando...' : 'Atualizar'}
-          </Button>} />
-        <CashBar floorVersion={floorVersion} onChange={handleCashChange} />
-        <PageTabs
-          className="atendimento-modes"
-          id="service"
-          label="Tipo de atendimento"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: 'counter', label: tabLabel('Balcão', counts.counter) },
-            { value: 'tables', label: 'Mesas' },
-            { value: 'tabs', label: 'Comandas' },
-            { value: 'customer', label: tabLabel('Cliente', counts.customer) },
-            { value: 'delivery', label: tabLabel('Delivery', counts.delivery) },
-            { value: 'orders', label: 'Pedidos' },
-            { value: 'cash', label: 'Caixa' },
-          ]}
-        />
+    <Box className="atendimento-container is-pos-layout">
+      <ShellHeaderPortal>
+        <Box className="atendimento-topbar">
+          <PageTabs
+            className="atendimento-modes"
+            id="service"
+            label="Tipo de atendimento"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: 'counter', label: tabLabel('Balcão', counts.counter) },
+              { value: 'tables', label: 'Mesas' },
+              { value: 'tabs', label: 'Comandas' },
+              { value: 'customer', label: tabLabel('Cliente', counts.customer) },
+              { value: 'delivery', label: tabLabel('Delivery', counts.delivery) },
+              { value: 'orders', label: 'Pedidos' },
+              { value: 'cash', label: 'Caixa' },
+            ]}
+          />
+          <Box className="atendimento-topbar__actions">
+            <CashBar compact floorVersion={floorVersion} onChange={handleCashChange} />
+            <Tooltip title={isRefreshing ? 'Atualizando...' : 'Atualizar'}>
+              <span>
+                <IconButton
+                  aria-label={isRefreshing ? 'Atualizando...' : 'Atualizar'}
+                  onClick={handleRefresh}
+                  disabled={isRefreshing}
+                  className="atendimento-topbar__icon"
+                >
+                  <RefreshIcon fontSize="small" className={isRefreshing ? 'atendimento-refresh-icon' : ''} />
+                </IconButton>
+              </span>
+            </Tooltip>
+            <PosPreferencesMenu prefs={posPrefs.prefs} onChange={posPrefs.update} onReset={posPrefs.reset} />
+          </Box>
+        </Box>
+      </ShellHeaderPortal>
 
         <div role="tabpanel" id="service-panel-tables" aria-labelledby="service-tab-tables" hidden={tab !== 'tables'} className="atendimento-section">
           <Tables onOpenAccount={setAccountTarget} onPlaceOrder={setOrderTarget} floorVersion={floorVersion} />
@@ -158,7 +158,6 @@ export function Atendimento() {
         <div role="tabpanel" id="service-panel-orders" aria-labelledby="service-tab-orders" hidden={tab !== 'orders'} className="atendimento-section">
           <ConnectOrdersPanel refreshKey={floorVersion} />
         </div>
-      </Container>
 
       <CheckoutDialog
         open={Boolean(accountTarget)}

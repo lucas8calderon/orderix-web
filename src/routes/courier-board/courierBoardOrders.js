@@ -1,4 +1,5 @@
 import { mapKitchenOrder } from '../dashboard/kitchen/kitchenOrderMap';
+import { scheduleBucket } from '../../services/orderSchedule';
 import { formatOrderDisplayCode } from '../../services/salesChannel';
 
 /**
@@ -41,6 +42,8 @@ function time(value) {
 export function toCourierBoardOrder(raw) {
   const mapped = mapKitchenOrder(raw);
   if (!isCourierDeliveryOrder(mapped, raw)) return null;
+  // Encomenda de outro dia não é corrida de hoje.
+  if (scheduleBucket(raw) === 'UPCOMING') return null;
   return {
     id: String(mapped.id),
     code: formatOrderDisplayCode(raw) || String(mapped.id),

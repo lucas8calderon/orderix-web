@@ -51,6 +51,22 @@ describe('apiConfig subscription access', () => {
     expect(getSubscriptionNotice()).toMatch(/acesso segue durante a tolerância/i);
   });
 
+  test('falta de módulo abre a oferta e não trata a loja como bloqueada', async () => {
+    const changed = jest.fn();
+    window.addEventListener('weper:addon-changed', changed);
+    await expect(handlers.responseError({
+      response: {
+        status: 403,
+        data: { code: 'ADDON_REQUIRED', addon: 'WEPER_CONNECT', message: 'Ative o módulo em Minha assinatura.' },
+      },
+      config: { url: '/api/whatsapp/settings' },
+    })).rejects.toBeTruthy();
+    window.removeEventListener('weper:addon-changed', changed);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(assignMock).not.toHaveBeenCalled();
+    expect(saveSession).not.toHaveBeenCalled();
+  });
+
   test('day eight denial opens the subscription screen instead of a generic permission error', async () => {
     await expect(handlers.responseError({
       response: {

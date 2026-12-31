@@ -7,6 +7,7 @@ import { formatPrice, getPlanTier, getSignupPlanOptions, TEST_PLAN } from '../..
 import { loadCommercialPlans } from '../../services/commercialPlans';
 import { capturePartnerRef, getStoredPartnerRef, normalizePartnerRef } from '../../services/partnerReferral';
 import { PATHS } from '../../services/accessControl';
+import { getOfferedAddons, WEPER_CONNECT } from '../../services/addonService';
 import { trackMetaEvent } from '../../services/metaPixel';
 import { CONSENT_EVENT } from '../../analytics/analyticsConsent';
 import { EVENTS } from '../../analytics/analyticsEvents';
@@ -213,6 +214,19 @@ export default function SignupPage() {
     };
   }, []);
 
+  // Módulo opcional: só aparece quando está à venda e começa sempre desmarcado.
+  const [connectOffer, setConnectOffer] = useState(null);
+  const [withConnect, setWithConnect] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getOfferedAddons().then((addons) => {
+      if (active) setConnectOffer(addons.find((item) => item.code === WEPER_CONNECT) || null);
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const mercadoPago = checkoutGateway?.gateway === 'MERCADO_PAGO';
   // Pix mensal do Mercado Pago só fica disponível com a conta da Weper conectada.
   const pixUnavailable = mercadoPago && checkoutGateway?.pixAvailable === false;
@@ -245,9 +259,13 @@ export default function SignupPage() {
     && !pixFields.pixPayload
     && !pixQrSrc
     && isPublicAsaasInvoiceUrl(pixFields.invoiceUrl);
-  const ticketPlan = plan ? { ...plan, monthlyPrice: Number(result?.price) || plan.monthlyPrice } : null;
+  // Depois do envio, vale o total devolvido pelo servidor; o módulo aparece separado do plano.
+  const connectPrice = result ? Number(result.connectPrice) || 0
+    : (withConnect && connectOffer ? Number(connectOffer.monthlyPrice) : 0);
+  const totalPrice = Number(result?.price) || (plan ? plan.monthlyPrice + connectPrice : 0);
+  const ticketPlan = plan ? { ...plan, monthlyPrice: result?.price ? totalPrice - connectPrice : plan.monthlyPrice } : null;
   const ticketCard = result ? result.billingType === 'CREDIT_CARD' : card;
-  const price = ticketPlan ? formatPrice(ticketPlan.monthlyPrice) : '';
+  const price = ticketPlan ? formatPrice(totalPrice) : '';
 
   useEffect(() => {
     setQrImageFailed(false);
@@ -432,6 +450,7 @@ export default function SignupPage() {
       postalCode: card ? form.postalCode.trim() : undefined,
       addressNumber: card ? form.addressNumber.trim() : undefined,
       partnerReferralCode: referralCodeInput.trim() || undefined,
+      addons: withConnect && connectOffer ? [connectOffer.code] : undefined,
       card: card && !mercadoPago
         ? {
             holderName,
@@ -479,6 +498,7 @@ export default function SignupPage() {
       justSubmitted.current = true;
       setResult({
         ...response.data,
+        connectPrice,
         pixPayload: pix.pixPayload || response.data?.pixPayload || '',
         pixEncodedImage: pix.pixEncodedImage || response.data?.pixEncodedImage || '',
         invoiceUrl: pix.invoiceUrl || response.data?.invoiceUrl || '',
@@ -683,6 +703,35 @@ export default function SignupPage() {
                   )}
                 </fieldset>
 
+                {connectOffer ? (
+                  <fieldset className="co-group">
+                    <legend>Módulo adicional (opcional)</legend>
+                    <div className="wc-plans-list">
+                      <label className={`wc-plan${withConnect ? ' is-selected' : ''}`}>
+                        <input
+                          type="checkbox"
+                          checked={withConnect}
+                          disabled={pending}
+                          onChange={(event) => setWithConnect(event.target.checked)}
+                          aria-label="Incluir Weper Connect"
+                          aria-describedby="connect-description"
+                        />
+                        <span className="wc-plan-body">
+                          <span className="wc-leader">
+                            <span>Weper Connect</span>
+                            <span>{formatPrice(connectOffer.monthlyPrice)}<small>/mês</small></span>
+                          </span>
+                          <span className="wc-plan-meta" id="connect-description">
+                            Mensagens automáticas e promoções pelo WhatsApp e integração com iFood, 99Food e Keeta em um só sistema.
+                            Cada aplicativo entra em funcionamento conforme a liberação da própria plataforma.
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+                    <p className="wc-note">Você pode cancelar só o módulo quando quiser e manter a assinatura.</p>
+                  </fieldset>
+                ) : null}
+
                 <fieldset className="co-group">
                   <legend>Pagamento</legend>
                   <div className="wc-plans-list">
@@ -815,6 +864,7 @@ export default function SignupPage() {
                 <button type="button" className="wc-link co-change" onClick={openPicker}>Trocar plano</button>
               ) : null}
               lines={[
+                ...(connectPrice ? [['Weper Connect', `+ ${formatPrice(connectPrice)}`]] : []),
                 [paymentConfirmed ? 'Total pago' : 'Total hoje', price],
                 ['Próximos meses', `${price} ${ticketCard ? 'no cartão' : 'por Pix'}`],
                 ['Recursos', 'Todos incluídos'],

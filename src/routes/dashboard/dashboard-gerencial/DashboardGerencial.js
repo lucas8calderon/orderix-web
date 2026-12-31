@@ -20,13 +20,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { orderSchedule } from '../../../services/orderSchedule';
 import { formatCurrency } from '../../../services/accessControl';
 import { formatApiTime } from '../../../services/apiDateTime';
 import { Loading } from '../../../commons/components/Loading';
 import { useDashboardOverview } from './hook/useDashboardOverview';
 import { useStoreGoal } from './hook/useStoreGoal';
 import { StoreGoalCard } from './StoreGoalCard';
+import { StoreGoalDialog } from './StoreGoalDialog';
+import { GrowthPrompt } from '../growth/GrowthPrompt';
+import { GrowthInsights } from '../growth/GrowthInsights';
+import { useGrowthPrompt } from '../growth/useGrowthPrompt';
 import { PeriodFilter } from './PeriodFilter';
+import { CrossSellingResults } from './CrossSellingResults';
 import { comparisonKind, DEFAULT_SELECTION, previousLabel } from './dashboardPeriod';
 import './DashboardGerencial.css';
 import { PageHeader } from '../../../commons/components/PageHeader';
@@ -121,12 +127,15 @@ function CountTooltip({ active, payload, label }) {
   );
 }
 
-export function DashboardGerencial({ onNavigate }) {
+export function DashboardGerencial({ onNavigate, growthEnabled = false, growthCenter = false }) {
   const [selection, setSelection] = useState(DEFAULT_SELECTION);
   const [productSort, setProductSort] = useState('qty');
   const [showAllAlerts, setShowAllAlerts] = useState(false);
   const { overview, loading, updating, error, refetch } = useDashboardOverview(selection);
   const { goal, refetch: refetchGoal, save: saveGoal } = useStoreGoal();
+  const [definingGoal, setDefiningGoal] = useState(false);
+  // Só depois de o painel carregar: o aviso nunca disputa com a primeira tela.
+  const growth = useGrowthPrompt(growthEnabled && !loading && !error);
   const refreshAll = () => {
     refetch();
     refetchGoal();
@@ -205,6 +214,9 @@ export function DashboardGerencial({ onNavigate }) {
     <div className={`dashboard-gerencial ${updating ? 'is-updating' : ''}`} aria-busy={updating}>
 <PageHeader title="Visão geral" description="Vendas do período e prioridades da operação." actions={<Button variant="outlined" startIcon={<RefreshIcon />} onClick={refreshAll}>Atualizar</Button>} />
       <StoreGoalCard goal={goal} onSave={saveGoal} />
+      {growth.prompt ? <GrowthPrompt prompt={growth.prompt} onClose={growth.clear} onNewGoal={() => setDefiningGoal(true)} /> : null}
+      {definingGoal && goal ? <StoreGoalDialog goal={goal} onClose={() => setDefiningGoal(false)} onSave={saveGoal} /> : null}
+      {growthCenter ? <GrowthInsights /> : null}
       {periodFilter}
 
       <Box className="overview-metrics">
@@ -314,7 +326,8 @@ export function DashboardGerencial({ onNavigate }) {
                   <YAxis
                     tickLine={false}
                     axisLine={false}
-                    width={72}
+                    fontSize={12}
+                    width={84}
                     tickFormatter={(value) =>
                       Number(value).toLocaleString('pt-BR', {
                         style: 'currency',
@@ -368,7 +381,10 @@ export function DashboardGerencial({ onNavigate }) {
                 {overview.recentOrders.map((order) => (
                   <div key={order.id} className="overview-orders-row" role="row">
                     <span role="cell" className="overview-order-id">#{order.displayCode || order.id}</span>
-                    <span role="cell">{order.source || '—'}</span>
+                    <span role="cell">
+                      {order.source || '—'}
+                      {orderSchedule(order) ? ` · Agendado ${orderSchedule(order).date} ${orderSchedule(order).time}` : ''}
+                    </span>
                     <span role="cell" className="overview-order-amount">{Number(order.amount) > 0 ? formatCurrency(order.amount) : '—'}</span>
                     <span role="cell">
                       <StatusBadge label={order.statusLabel || order.status} tone={STATUS_CLASS[order.status] || 'neutral'} />
@@ -478,6 +494,8 @@ export function DashboardGerencial({ onNavigate }) {
           </CardContent>
         </Card>
       </Box>
+
+      <CrossSellingResults selection={selection} />
     </div>
   );
 }
