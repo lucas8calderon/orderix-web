@@ -148,6 +148,8 @@ export const PATHS = {
   DEMO_SLUG: '/demo/:slug',
   /** Página institucional do delivery próprio (não confundir com PUBLIC_DELIVERY, a loja do cliente). */
   DELIVERY_LANDING: '/delivery-sem-comissao',
+  /** Página de vendas para anúncios. Fora do menu, do mapa do site e da busca. */
+  SALES_LANDING: '/vendas',
   WAITER_LANDING: '/app-garcom',
   KITCHEN_LANDING: '/cozinha-kds',
   INVENTORY_LANDING: '/controle-de-estoque',
@@ -296,6 +298,7 @@ export const PUBLIC_PATHS = [
   PATHS.TERMS,
   PATHS.DEMO,
   PATHS.DELIVERY_LANDING,
+  PATHS.SALES_LANDING,
   PATHS.WAITER_LANDING,
   PATHS.KITCHEN_LANDING,
   PATHS.INVENTORY_LANDING,

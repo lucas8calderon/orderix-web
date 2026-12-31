@@ -28,6 +28,8 @@ it('só considera as páginas institucionais', () => {
   expect(isMarketingPath('/')).toBe(true);
   expect(isMarketingPath('/demo/weper-burger')).toBe(true);
   expect(isMarketingPath('/contratar')).toBe(true);
+  expect(isMarketingPath('/vendas')).toBe(true);
+  expect(isMarketingPath('/vendasx')).toBe(false);
   expect(isMarketingPath('/delivery/minions')).toBe(false);
   expect(isMarketingPath('/cardapio/minions')).toBe(false);
   expect(isMarketingPath('/entrega/abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNO12')).toBe(false);
@@ -69,4 +71,12 @@ it('com aceite, inicia o pixel sem configuração automática e registra a visit
     ['track', 'PageView'],
     ['track', 'InitiateCheckout', { value: 39.9, currency: 'BRL' }],
   ]);
+});
+
+it('manda o código da conversão para a Meta não contar a mesma compra duas vezes', () => {
+  window.localStorage.setItem(CONSENT_KEY, CONSENT_ACCEPTED);
+  window.fbq = jest.fn();
+  expect(trackMetaEvent('Purchase', { value: 39.9, currency: 'BRL' }, '/contratar', PROD, 'signup-7')).toBe(true);
+  expect(window.fbq).toHaveBeenCalledWith('track', 'Purchase', { value: 39.9, currency: 'BRL' }, { eventID: 'signup-7' });
+  expect(trackMetaEvent('Purchase', {}, '/contratar', 'localhost', 'signup-7')).toBe(false);
 });

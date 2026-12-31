@@ -41,12 +41,14 @@ const DeliveryOrdersPage = lazy(() => import('./routes/public-delivery/DeliveryO
 const DeliveryAccountPage = lazy(() => import('./routes/public-delivery/DeliveryAccountPage'));
 const PartnersPage = lazy(() => import('./routes/partners/PartnersPage'));
 const DeliveryLandingPage = lazy(() => import('./routes/home/DeliveryLandingPage'));
+const SalesPage = lazy(() => import('./routes/sales/SalesPage'));
 const WaiterLandingPage = lazy(() => import('./routes/home/features/WaiterLandingPage'));
 const KitchenLandingPage = lazy(() => import('./routes/home/features/KitchenLandingPage'));
 const InventoryLandingPage = lazy(() => import('./routes/home/features/InventoryLandingPage'));
 const SelfServiceLandingPage = lazy(() => import('./routes/home/features/SelfServiceLandingPage'));
 const DesktopDownloadPage = lazy(() => import('./routes/home/features/DesktopDownloadPage'));
 const FEATURE_LANDING_ROUTES = [
+  [PATHS.SALES_LANDING, SalesPage],
   [PATHS.WAITER_LANDING, WaiterLandingPage],
   [PATHS.KITCHEN_LANDING, KitchenLandingPage],
   [PATHS.INVENTORY_LANDING, InventoryLandingPage],

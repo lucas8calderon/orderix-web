@@ -41,7 +41,7 @@ function setCanonical(href) {
 }
 
 /** Título, descrição, og:* e canonical de uma página institucional. Devolve a função que restaura os anteriores. */
-export function applyDocumentMeta({ title, description, canonical }) {
+export function applyDocumentMeta({ title, description, canonical, robots }) {
   if (typeof document === 'undefined') return () => {};
   const previousTitle = document.title;
   document.title = title;
@@ -54,6 +54,7 @@ export function applyDocumentMeta({ title, description, canonical }) {
     setMeta('property', 'og:description', description),
     setMeta('property', 'og:url', canonical),
     setCanonical(canonical),
+    ...(robots ? [setMeta('name', 'robots', robots)] : []),
   ];
   return () => {
     restores.reverse().forEach((restore) => restore());

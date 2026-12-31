@@ -20,6 +20,7 @@ import PlanPicker from '../../commons/commercial/PlanPicker';
 import PlanTicket from '../../commons/commercial/PlanTicket';
 import { openWhatsApp } from '../home/landingAssets';
 import WeperMark from '../home/components/WeperMark';
+import { backToSalesUrl } from '../sales/salesUrl';
 import SignupConfirmation from './SignupConfirmation';
 import {
   FIELD_LABELS, maskCardNumber, maskCep, maskDocument, maskExpiry, onlyDigits, splitExpiry, validateSignup,
@@ -216,7 +217,7 @@ export default function SignupPage() {
 
   // Módulo opcional: só aparece quando está à venda e começa sempre desmarcado.
   const [connectOffer, setConnectOffer] = useState(null);
-  const [withConnect, setWithConnect] = useState(false);
+  const [withConnect, setWithConnect] = useState(() => params.get('connect') === '1');
   useEffect(() => {
     let active = true;
     getOfferedAddons().then((addons) => {
@@ -301,7 +302,9 @@ export default function SignupPage() {
     } catch {
       return;
     }
-    trackMetaEvent('Subscribe', plan ? { value: plan.monthlyPrice, currency: 'BRL', content_name: plan.code } : {});
+    const conversion = plan ? { value: plan.monthlyPrice, currency: 'BRL', content_name: plan.code } : {};
+    trackMetaEvent('Subscribe', conversion);
+    trackMetaEvent('Purchase', conversion, undefined, undefined, `signup-${result.signupId}`);
   }, [paymentConfirmed, result?.signupId, isTestPlan, plan]);
 
   useEffect(() => {
@@ -487,7 +490,7 @@ export default function SignupPage() {
         whatsapp: form.phone,
         planCode,
         marketingOptIn: false,
-        source: params.get('lead') ? 'homepage_modal' : 'signup_page',
+        source: params.get('lead') ? (stored?.source || 'homepage_modal') : 'signup_page',
         idempotencyKey: sameAttempt ? stored.idempotencyKey : attemptKey(`signup:${planCode}`),
       });
       if (lead.created && !isTestPlan) trackGenerateLead('signup_page', planCode);
@@ -543,7 +546,7 @@ export default function SignupPage() {
       <header className="co-header">
         <div className="co-header-inner">
           <Link to="/" className="co-brand" aria-label="Weper, voltar ao site"><WeperMark size={32} /></Link>
-          <Link to="/#plans" className="co-back">
+          <Link to={params.get('de') === 'vendas' ? backToSalesUrl(params) : '/#plans'} className="co-back">
             <ArrowLeft size={18} strokeWidth={1.75} aria-hidden="true" />
             Voltar aos planos
           </Link>
