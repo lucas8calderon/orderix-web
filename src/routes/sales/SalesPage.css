@@ -1,0 +1,172 @@
+/* Página de vendas. Base visual em commercial.css (.wc); aqui ficam o layout e as medidas desta página. */
+.vd { background: var(--wc-surface); overflow-x: clip; }
+.vd .wp-container { width: min(1120px, calc(100% - 40px)); }
+.vd p { margin: 0; }
+.vd-section { padding: 64px 0; scroll-margin-top: 0; }
+.vd-section--soft { background: var(--wc-page); }
+.vd-head { display: grid; gap: 12px; max-width: 720px; margin-bottom: 32px; }
+.vd .vd-cta { min-height: 56px; font-size: 17px; }
+
+.vd-header { border-bottom: 1px solid var(--wc-line); }
+.vd-header .wp-container { display: flex; align-items: center; justify-content: space-between; min-height: 60px; }
+.wp-site.vd .vd-header .wc-link { min-height: 44px; font-size: 15px; }
+
+/* Abertura */
+.vd-hero { padding: 32px 0 48px; }
+.vd-hero-grid { display: grid; gap: 40px; }
+.vd-hero-copy { display: grid; gap: 20px; align-content: center; }
+.wp-site.vd .vd-hook { margin-bottom: -8px; font-size: 16px; font-weight: 600; color: var(--wc-accent); }
+.vd-hero h1 { font-size: clamp(32px, 4.4vw, 54px); font-weight: 600; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.vd-hero .vd-cta { width: 100%; }
+.wp-site.vd .vd-price { font-size: 16px; line-height: 1.5; color: var(--wc-text); }
+.vd-price strong { font-weight: 600; color: var(--wc-ink); }
+.vd-trust { display: grid; gap: 4px; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--wc-line); list-style: none; font-size: 15px; line-height: 1.5; font-weight: 500; }
+.vd-hero-media { display: grid; gap: 12px; justify-items: center; min-width: 0; }
+.vd-hero-media .wc-note { max-width: 320px; text-align: center; }
+.vd-hero-screen { display: none; }
+.vd-hero-media--screen .vd-hero-screen { display: block; width: 100%; height: auto; border: 1px solid var(--wc-line); border-radius: 12px; }
+
+/* Blocos de texto e imagem */
+.vd-row { display: grid; gap: 40px; align-items: center; }
+.vd-row > * { min-width: 0; }
+.vd-copy { display: grid; gap: 20px; }
+.wp-site.vd .vd-copy > p:not([class]) { font-size: 16px; line-height: 1.6; color: var(--wc-text); }
+.vd-media { display: grid; justify-items: center; }
+.vd-stack { display: grid; gap: 64px; }
+.vd-points { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--wc-line); }
+.vd-points li { padding: 12px 0; border-top: 1px solid var(--wc-line); font-size: 16px; line-height: 1.5; }
+.vd-pairs { display: grid; gap: 20px; margin: 0; }
+.vd-screen + .vd-pairs { margin-top: 28px; }
+.vd-pairs dt { font-size: 17px; font-weight: 600; line-height: 1.4; }
+.vd-pairs dd { margin: 4px 0 0; font-size: 16px; line-height: 1.55; color: var(--wc-text); }
+.vd-phones { min-height: 660px; }
+.vd-laptop { min-height: 460px; }
+.vd-screen { overflow: hidden; aspect-ratio: 16 / 10; border: 1px solid var(--wc-line); border-radius: 12px; }
+.vd-screen img, .vd-segment img, .vd-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
+.vd-segment img, .vd-cover img { object-position: center; }
+.vd-media--video { min-height: 533px; }
+.vd-phone { display: block; width: 100%; max-width: 280px; height: auto; border: 1px solid var(--wc-line); border-radius: 28px; }
+.vd-segment { overflow: hidden; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; }
+
+.vd-pains { margin: 0; padding: 0; list-style: none; }
+.vd-pains li { padding: 16px 0; border-top: 1px solid var(--wc-line); font-size: 18px; font-weight: 500; line-height: 1.45; }
+.wp-site.vd .vd-answer { margin-top: 12px; padding-top: 20px; border-top: 2px solid var(--wc-accent); font-size: 20px; font-weight: 600; line-height: 1.4; color: var(--wc-ink); }
+.wp-site.vd .vd-example { font-size: 20px; font-weight: 500; line-height: 1.45; color: var(--wc-ink); }
+.wp-site.vd .vd-module { padding: 20px; border: 1px solid var(--wc-line); border-radius: 12px; font-size: 17px; line-height: 1.5; color: var(--wc-text); }
+.vd-module strong { font-weight: 600; color: var(--wc-ink); }
+
+/* Calculadora */
+.vd-calc { display: grid; gap: 24px; align-items: start; }
+.vd-calc-fields { display: grid; gap: 24px; }
+.vd .vd-calc-fields .wc-field > label { font-size: 16px; }
+.vd-input { position: relative; display: flex; align-items: center; }
+.vd-input > span { position: absolute; left: 14px; color: var(--wc-muted); pointer-events: none; }
+.vd-input > input + span { left: auto; right: 14px; }
+.vd .vd-input .wc-input { min-height: 56px; padding-inline: 14px 40px; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vd .vd-input > span + .wc-input { padding-left: 46px; }
+.vd-range { display: grid; grid-template-columns: minmax(0, 1fr) 56px; gap: 16px; align-items: center; }
+.vd-range input { width: 100%; height: 44px; margin: 0; accent-color: var(--wc-accent); cursor: pointer; }
+.vd-range output { font-size: 20px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.vd-check { display: flex; gap: 12px; align-items: center; min-height: 44px; font-size: 16px; line-height: 1.4; cursor: pointer; }
+.vd-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--wc-accent); }
+.vd-refine { border-top: 1px solid var(--wc-line); }
+.vd-refine summary { display: flex; align-items: center; min-height: 48px; font-size: 16px; font-weight: 500; color: var(--wc-accent); cursor: pointer; }
+.vd-refine-fields { display: grid; gap: 20px; padding-top: 8px; }
+.vd-calc-result { display: grid; gap: 12px; }
+.wp-site.vd .vd-calc-label { font-size: 16px; font-weight: 500; color: var(--wc-text); }
+.wp-site.vd .vd-calc-net { font-size: clamp(38px, 5vw, 52px); font-weight: 600; line-height: 1; letter-spacing: -0.03em; color: var(--wc-ink); font-variant-numeric: tabular-nums; }
+.vd .vd-calc-result .wc-ticket-lines { margin: 8px 0; padding-top: 20px; font-size: 15px; }
+
+/* Separado ou junto */
+.vd-compare { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
+.vd-compare th { padding: 0 12px 12px 0; font-size: 15px; font-weight: 600; vertical-align: bottom; color: var(--wc-muted); }
+.vd-compare td { padding: 16px 12px 16px 0; border-top: 1px solid var(--wc-line); font-size: 16px; line-height: 1.45; vertical-align: top; color: var(--wc-muted); }
+.vd-compare th:last-child { color: var(--wc-accent); }
+.vd-compare td:last-child { font-weight: 500; color: var(--wc-ink); }
+
+.vd-steps { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; counter-reset: passo; }
+.vd-steps li { counter-increment: passo; display: grid; grid-template-columns: 32px minmax(0, 1fr); }
+.vd-steps li::before { content: counter(passo); grid-row: span 2; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--wc-accent); }
+.vd-steps strong { font-size: 17px; font-weight: 600; line-height: 1.5; }
+.wp-site.vd .vd-steps p { font-size: 16px; line-height: 1.5; color: var(--wc-text); }
+
+.vd-demos { display: grid; gap: 20px; }
+.vd-demos a { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: center; }
+.vd-cover { overflow: hidden; aspect-ratio: 4 / 3; border-radius: 8px; }
+.vd-demos strong { display: block; font-size: 17px; font-weight: 600; }
+.vd-demos a:hover strong { color: var(--wc-accent); }
+.vd-customers { display: grid; gap: 20px; margin: 40px 0 0; padding: 0; list-style: none; }
+
+/* Planos */
+.vd-offer { display: grid; gap: 24px; align-items: start; }
+.vd .vd-addon { margin-top: 16px; border: 1px solid var(--wc-line); border-radius: 12px; background: var(--wc-surface); }
+.vd .vd-addon.is-selected { background: var(--wc-accent-soft); }
+
+.vd-faq { max-width: 800px; border-bottom: 1px solid var(--wc-line); }
+.vd-faq details { border-top: 1px solid var(--wc-line); }
+.vd-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 12px 0; font-size: 17px; font-weight: 500; line-height: 1.4; list-style: none; cursor: pointer; }
+.vd-faq summary::-webkit-details-marker { display: none; }
+.vd-faq svg { color: var(--wc-muted); transition: transform 160ms var(--wc-ease); }
+.vd-faq details[open] svg { transform: rotate(180deg); }
+.wp-site.vd .vd-faq details > p { padding-bottom: 20px; font-size: 16px; line-height: 1.6; color: var(--wc-text); }
+
+.vd-close { padding: 64px 0; background: #13213a; }
+.wp-site.vd .vd-close h2 { max-width: 18ch; color: #fff; }
+.vd-close-actions { display: grid; gap: 12px; margin-top: 28px; }
+.vd .vd-outline { min-height: 56px; background: transparent; border-color: #66758f; }
+.vd .vd-outline:hover { background: #1e2f4d; border-color: #8a99b3; }
+.vd-close .wc-button:focus-visible { outline-color: #fff; }
+
+.vd-footer { padding: 24px 0; font-size: 14px; color: var(--wc-muted); }
+.vd-footer .wp-container { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; justify-content: space-between; }
+.vd-footer nav { display: flex; gap: 24px; }
+.vd-footer a { padding: 10px 0; }
+
+/* Botão fixo, só no celular */
+.vd-sticky { position: fixed; inset: auto 0 0; z-index: 35; padding: 10px 20px calc(10px + env(safe-area-inset-bottom)); background: var(--wc-surface); border-top: 1px solid var(--wc-line); }
+
+@media (max-width: 899px) {
+  .vd-footer { padding-bottom: 96px; }
+  /* O atalho de cookies cede o lugar ao botão fixo e volta na abertura e nos planos. */
+  body:has(.vd-sticky) button[aria-label='Preferências de cookies'] { display: none; }
+  /* Em 350 px a tela inteira seria ilegível: mostra o canto com os números. */
+  .vd .vd-screen { height: 300px; width: 100%; aspect-ratio: auto; }
+  .vd-media--optional { display: none; }
+  .vd .vd-calc-result .wc-button { padding-inline: 12px; font-size: 15px; }
+  .vd .vd-calc-result .wc-button svg { display: none; }
+}
+
+@media (min-width: 640px) {
+  .vd-hero .vd-cta { width: auto; }
+  .vd-trust { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+  .vd-close-actions { display: flex; }
+  .vd-demos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .vd-demos a { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+@media (min-width: 900px) {
+  .vd-section { padding: 104px 0; }
+  .vd-head { margin-bottom: 48px; }
+  .vd-sticky { display: none; }
+  .vd-hero { padding: 56px 0 80px; }
+  .vd-hero-grid { grid-template-columns: minmax(0, 11fr) minmax(0, 10fr); gap: 64px; }
+  .vd-hero-copy { gap: 24px; }
+  .vd-hero-media { position: relative; justify-items: end; }
+  .vd-hero-media .site-video { position: relative; max-width: 300px; }
+  .vd-hero-media .wc-note { width: 300px; }
+  /* A tela do sistema aparece atrás do vídeo e continua para fora da coluna. */
+  .vd-hero-media:not(.vd-hero-media--screen) .vd-hero-screen { position: absolute; display: block; top: 72px; left: 0; width: calc(100% - 150px); height: 390px; object-fit: cover; object-position: left top; border: 1px solid var(--wc-line); border-radius: 12px; }
+  .vd-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 80px; }
+  .vd-row--wide { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 56px; }
+  .vd-stack { gap: 96px; }
+  .vd-pairs--columns { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; }
+  .vd-screen + .vd-pairs { margin-top: 40px; }
+  .vd-pains { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 64px; }
+  .vd-pains li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .vd-calc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; }
+  .vd-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px; }
+  .vd-steps li { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; }
+  .vd-steps li::before { grid-row: auto; font-size: 28px; }
+  .vd-offer { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px; }
+  .vd-compare td, .vd-compare th { padding-right: 40px; }
+}

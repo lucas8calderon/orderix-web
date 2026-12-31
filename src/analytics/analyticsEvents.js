@@ -16,6 +16,11 @@ export const EVENTS = {
   WHATSAPP_CLICK: 'whatsapp_click',
   GENERATE_LEAD: 'generate_lead',
   PURCHASE: 'purchase',
+  VIDEO_START: 'video_start',
+  VIDEO_PROGRESS: 'video_progress',
+  VIDEO_COMPLETE: 'video_complete',
+  CALCULATOR_USED: 'calculator_used',
+  EXPERIMENT_VIEW: 'experiment_view',
 };
 
 const ALLOWED_PARAMS = new Set([
@@ -55,6 +60,12 @@ const ALLOWED_PARAMS = new Set([
   'payment_method',
   'error_fields',
   'error_stage',
+  'campaign_page',
+  'experiment_id',
+  'variant_id',
+  'video_id',
+  'video_percent',
+  'calculator_band',
 ]);
 
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
@@ -105,6 +116,7 @@ export const COMMERCIAL_PATHS = new Set([
   '/contratar',
   '/contratar/retorno',
   '/delivery-sem-comissao',
+  '/vendas',
   '/app-garcom',
   '/cozinha-kds',
   '/controle-de-estoque',

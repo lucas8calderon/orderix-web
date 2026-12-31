@@ -58,7 +58,7 @@ function sessionId() {
 }
 
 function burstKey(name, params) {
-  return [name, params.page_path, params.plan_id, params.transaction_id, params.signup_id].filter(Boolean).join('|');
+  return [name, params.page_path, params.plan_id, params.transaction_id, params.signup_id, params.video_id, params.video_percent].filter(Boolean).join('|');
 }
 
 function isBurst(name, params) {
@@ -127,7 +127,7 @@ export function trackAnalyticsPageView(pathname = window.location.pathname, sear
 export function trackPlansView(pathname = window.location.pathname) {
   return track(EVENTS.PLANS_VIEW, {
     page_path: pathname,
-    source_section: 'homepage_plans',
+    source_section: pathname === '/vendas' ? 'sales_plans' : 'homepage_plans',
   }, { pathname, dedupKey: `plans_view:${pathname}` });
 }
 
@@ -147,7 +147,7 @@ export function trackWhatsAppClick(sourcePath = window.location.pathname) {
   return track(EVENTS.WHATSAPP_CLICK, { source_path: sourcePath }, { pathname: sourcePath });
 }
 
-export function trackSubscriptionModalOpened(planCode) {
+export function trackSubscriptionModalOpened(planCode, sourceSection = 'homepage_plans') {
   const tier = getPlanTier(planCode);
   if (!tier || tier.isTestPlan) return { sent: false, reason: 'plan' };
   return track(EVENTS.OPEN_SUBSCRIPTION_MODAL, {
@@ -155,7 +155,7 @@ export function trackSubscriptionModalOpened(planCode) {
     plan_name: tier.label,
     plan_price: tier.monthlyPrice,
     currency: 'BRL',
-    source_section: 'homepage_plans',
+    source_section: sourceSection,
   });
 }
 
@@ -190,7 +190,27 @@ export function trackGenerateLead(formId = 'commercial', planCode) {
   return track(EVENTS.GENERATE_LEAD, params, tier ? { dedupKey: `generate_lead:${params.form_id}:${tier.code}` } : {});
 }
 
+/** action: start, progress ou complete. Cada marco conta uma vez por sessão. */
+export function trackVideo(action, videoId, percent, campaignPage) {
+  const name = { start: EVENTS.VIDEO_START, progress: EVENTS.VIDEO_PROGRESS, complete: EVENTS.VIDEO_COMPLETE }[action];
+  if (!name || !videoId) return { sent: false, reason: 'video' };
+  return track(name, { video_id: videoId, video_percent: percent, campaign_page: campaignPage }, { dedupKey: `${name}:${videoId}:${percent}` });
+}
+
+/** Recebe só a faixa de vendas, nunca o valor digitado. */
+export function trackCalculatorUsed(band, campaignPage) {
+  return track(EVENTS.CALCULATOR_USED, { calculator_band: band, campaign_page: campaignPage }, { dedupKey: `calculator_used:${band}` });
+}
+
+export function trackExperimentView(experimentId, variantId, campaignPage) {
+  return track(EVENTS.EXPERIMENT_VIEW, {
+    experiment_id: experimentId, variant_id: variantId, campaign_page: campaignPage,
+  }, { dedupKey: `experiment_view:${experimentId}:${variantId}` });
+}
+
 function sourceSection(node) {
+  const marked = node.closest?.('[data-track-section]')?.getAttribute('data-track-section');
+  if (marked) return marked;
   if (node.closest?.('#plans, [data-plans-sentinel]')) return 'homepage_plans';
   if (node.closest?.('header')) return 'header';
   if (node.closest?.('footer')) return 'footer';

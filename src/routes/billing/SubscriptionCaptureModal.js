@@ -16,7 +16,7 @@ import '../../commons/commercial/commercial.css';
 import './SubscriptionCaptureModal.css';
 
 /** Registra o contato no CRM antes do pagamento. O plano já vem escolhido e pode ser trocado em /contratar. */
-export default function SubscriptionCaptureModal({ plan, open, onClose, onReady }) {
+export default function SubscriptionCaptureModal({ plan, open, onClose, onReady, source = 'homepage_modal' }) {
   const titleId = useId();
   const dialogRef = useRef(null);
   const nameRef = useRef(null);
@@ -76,8 +76,8 @@ export default function SubscriptionCaptureModal({ plan, open, onClose, onReady 
         whatsapp,
         planCode: plan.code,
         marketingOptIn: false,
-        source: 'homepage_modal',
-        idempotencyKey: attemptKey(`home:${plan.code}`),
+        source,
+        idempotencyKey: attemptKey(source === 'homepage_modal' ? `home:${plan.code}` : `${source}:${plan.code}`),
       });
       if (lead.created) trackGenerateLead('subscription_modal', plan.code);
       onReady(lead);

@@ -1,7 +1,7 @@
 /**
  * Meta Pixel dos anúncios da Weper.
  *
- * Só roda no domínio de produção, nas páginas institucionais (home, demos e contratação)
+ * Só roda no domínio de produção, nas páginas institucionais (home, vendas, demos e contratação)
  * e depois que a pessoa aceita os cookies de marketing. Nunca roda no painel, no cardápio
  * ou no delivery das lojas clientes, e nunca envia dados pessoais.
  */
@@ -24,7 +24,7 @@ export {
 };
 
 const PIXEL_HOSTS = new Set(['weper.com.br', 'www.weper.com.br']);
-const MARKETING_PREFIXES = ['/demo', '/contratar'];
+const MARKETING_PREFIXES = ['/demo', '/contratar', '/vendas'];
 
 export function isMetaPixelHost(hostname = window.location.hostname) {
   return PIXEL_HOSTS.has(String(hostname || '').toLowerCase());
@@ -63,9 +63,15 @@ export function trackPageView(pathname = window.location.pathname, hostname = wi
   window.fbq('track', 'PageView');
 }
 
-/** Evento padrão da Meta (ex.: InitiateCheckout, Subscribe). Params sem dados pessoais. */
-export function trackMetaEvent(name, params = {}, pathname = window.location.pathname, hostname = window.location.hostname) {
-  if (!name || !canTrack(pathname, hostname)) return;
+/**
+ * Evento padrão da Meta (ex.: InitiateCheckout, Purchase). Params sem dados pessoais.
+ * eventId identifica a mesma conversão no navegador e no servidor, para a Meta não contar em dobro.
+ * Devolve true quando o evento foi enviado.
+ */
+export function trackMetaEvent(name, params = {}, pathname = window.location.pathname, hostname = window.location.hostname, eventId = '') {
+  if (!name || !canTrack(pathname, hostname)) return false;
   loadMetaPixel();
-  window.fbq('track', name, params);
+  if (eventId) window.fbq('track', name, params, { eventID: eventId });
+  else window.fbq('track', name, params);
+  return true;
 }
